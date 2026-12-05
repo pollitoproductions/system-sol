@@ -753,6 +753,24 @@ interface Stick {
 // gnomonic image lands just outside the unwidened frame (the
 // corners combine max azimuth with max elevation), so the render
 // needs the extra headroom the kv factor below provides.
+//
+// The frame is normalised by (tanH, tanV) — the plain perspective
+// tangents — NOT by the Panini x of the frame's edge azimuth. That
+// choice is what keeps worlds round: at the frame's centre the
+// Panini plane advances one unit per radian on both axes (dx/dθ and
+// dy/dφ are both 1 at the centre for any d), so dividing x by tanH
+// and y by tanV gives the two axes the same pixels-per-radian and a
+// sphere stays a sphere. Normalising x by the edge azimuth's Panini
+// x instead squeezes the horizontal scale by pxEdge/tanH — about
+// 0.83 at a landscape phone's aspect — and every world renders
+// ~20% wider than tall, an oval no buffer or viewport fix can
+// touch, because the warp itself draws it that way. (Portrait's
+// narrower azimuth kept the same error near 5%, which is why only
+// landscape looked squished.) The price of the round-preserving
+// normalisation: the azimuth actually shown at the left/right edge
+// is the θ whose Panini x equals tanH — a few degrees wider than
+// the nominal horizontal field of view — and the render headroom
+// below is computed for that θmax.
 
 const PANINI_D = 0.55;
 
@@ -765,25 +783,55 @@ interface PaniniParams {
   tanVr: number;
   /** tan of the render camera's (widened) horizontal half-angle. */
   tanHr: number;
-  /** tanθ at the displayed frame's left/right edge (Panini x there). */
-  pxEdge: number;
+  /** Panini x at the displayed frame's left/right edge (= tanH, so
+   *  the display mapping is isotropic at the centre — see above). */
+  xEdge: number;
+}
+
+/** Panini x of a direction at azimuth θ. */
+function paniniX(theta: number): number {
+  return ((PANINI_D + 1) * Math.sin(theta)) / (PANINI_D + Math.cos(theta));
 }
 
 function paniniParams(fovDeg: number, aspect: number): PaniniParams {
   const tanV = Math.tan(THREE.MathUtils.degToRad(fovDeg / 2));
   const tanH = tanV * aspect;
-  const cosH = 1 / Math.hypot(1, tanH);
-  const sinH = tanH * cosH;
-  // Vertical headroom the corner directions need, plus a hair of
-  // margin so the warp never samples outside the rendered frame.
-  const kv = ((PANINI_D + cosH) / ((PANINI_D + 1) * cosH)) * 1.01;
-  const tanVr = tanV * kv;
+  // θmax: the azimuth the frame's left/right edge actually shows
+  // under the round-preserving normalisation — the θ whose Panini x
+  // reaches tanH. paniniX is monotonic on [0, π/2), so bisect.
+  let lo = 0;
+  let hi = Math.PI / 2 - 1e-4;
+  if (paniniX(hi) <= tanH) {
+    lo = hi;
+  } else {
+    for (let i = 0; i < 48; i++) {
+      const mid = (lo + hi) / 2;
+      if (paniniX(mid) < tanH) lo = mid;
+      else hi = mid;
+    }
+  }
+  const thetaMax = lo;
+  const cosM = Math.cos(thetaMax);
+  // Render headroom: the widened gnomonic frame must contain every
+  // direction the display can sample. Horizontally that is tanθmax;
+  // vertically the worst case is the corner column, where a
+  // direction at azimuth θmax and the frame's top edge lands at
+  // tanφ/(cosθ · tanVr) with tanφ = tanV·(d+cosθ)/(d+1) — the
+  // factor (d/cosθ + 1)/(d+1) grows with θ, so θmax is the worst.
+  // The render camera ties tanHr to tanVr × aspect, so tanVr must
+  // also cover tanθmax / aspect. Plus a hair of margin so the warp
+  // never samples outside the rendered frame.
+  const tanVr =
+    Math.max(
+      (tanV * (PANINI_D / cosM + 1)) / (PANINI_D + 1),
+      Math.tan(thetaMax) / aspect,
+    ) * 1.01;
   return {
     tanV,
     tanH,
     tanVr,
     tanHr: tanVr * aspect,
-    pxEdge: ((PANINI_D + 1) * sinH) / (PANINI_D + cosH),
+    xEdge: tanH,
   };
 }
 
@@ -799,7 +847,7 @@ function displayToRenderNdc(
   out: THREE.Vector2,
 ): THREE.Vector2 {
   const p = paniniParams(fovDeg, aspect);
-  const px = ndc.x * p.pxEdge;
+  const px = ndc.x * p.xEdge;
   const py = ndc.y * p.tanV;
   const r = Math.hypot(PANINI_D + 1, px);
   const theta =
@@ -824,7 +872,7 @@ function renderToDisplayNdc(
   const tanPhi = ndc.y * p.tanVr * cosT;
   const px = ((PANINI_D + 1) * Math.sin(theta)) / (PANINI_D + cosT);
   const py = ((PANINI_D + 1) * tanPhi) / (PANINI_D + cosT);
-  out.set(px / p.pxEdge, py / p.tanV);
+  out.set(px / p.xEdge, py / p.tanV);
   return out;
 }
 
@@ -851,10 +899,10 @@ const WARP_FRAGMENT = /* glsl */ `
   uniform float uD;
   void main() {
     vec2 ndc = vUv * 2.0 - 1.0;
-    float cosH = 1.0 / sqrt(1.0 + uTanH * uTanH);
-    float sinH = uTanH * cosH;
-    float pxEdge = (uD + 1.0) * sinH / (uD + cosH);
-    float px = ndc.x * pxEdge;
+    // The frame's Panini half-width is uTanH itself (not the edge
+    // azimuth's Panini x): that is what makes the mapping isotropic
+    // at the centre, so round worlds stay round — see paniniParams.
+    float px = ndc.x * uTanH;
     float py = ndc.y * uTanV;
     float r = sqrt((uD + 1.0) * (uD + 1.0) + px * px);
     float theta = atan(px, uD + 1.0) + asin(clamp(px * uD / r, -1.0, 1.0));
