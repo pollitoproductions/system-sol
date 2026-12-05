@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "./api";
 import { BODIES, BODY_BY_ID, type BodyDef } from "./planets";
+import { clearLog, loadLog, saveDiscovery } from "./logStore";
 import { ExplorerEngine, type MapFocus, type ProximityInfo, type VelocityInfo } from "./engine";
 import { MiniMap } from "./MiniMap";
 
@@ -64,24 +64,26 @@ export function App() {
     }
   }, []);
 
-  const log = useQuery({ queryKey: ["log"], queryFn: () => api.getLog({}) });
+  // The log loads and saves through logStore: server-backed in the
+  // artifact, browser-storage on the static live site, where there is
+  // no server to reach. Either way a save never surfaces an error —
+  // discovering something should never be answered with a red banner.
+  const log = useQuery({ queryKey: ["log"], queryFn: loadLog, retry: false });
   const logged = new Map(
     (log.data?.discoveries ?? []).map((d) => [d.bodyId, d] as const),
   );
 
   const record = useMutation({
     mutationFn: (args: { bodyId: string; method: "landed" | "orbit" }) =>
-      api.logDiscovery(args),
+      saveDiscovery(args),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["log"] }),
-    onError: (e) => setErrorMsg(e instanceof Error ? e.message : String(e)),
   });
   const reset = useMutation({
-    mutationFn: () => api.resetLog({}),
+    mutationFn: () => clearLog(),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["log"] });
       setConfirmReset(false);
     },
-    onError: (e) => setErrorMsg(e instanceof Error ? e.message : String(e)),
   });
 
   const recordRef = useRef(record.mutate);
@@ -146,6 +148,19 @@ export function App() {
     // Picking a world while the map is open also centres the map's
     // zoom on it, so pinch/scroll zooms into that world, not the Sun.
     if (mode === "map") eng()?.focusMapBody(id);
+  };
+
+  /** WARP TO: jump the shuttle straight to a world and make it the
+   *  course target, from wherever the player is — flying, on the
+   *  map, or standing on another world's surface. */
+  const doWarp = (id: string) => {
+    eng()?.warpTo(id);
+    pickTarget(id);
+    setSurfaceBody(null);
+    setFoundCard(null);
+    setCard(null);
+    setBlurbFor(null);
+    setMode("flight");
   };
 
   const doLand = () => {
@@ -235,7 +250,7 @@ export function App() {
           map mode the map panel owns the top of the screen and
           carries its own ☰ MENU button under ✕ FLY; on the surface
           the surface HUD has its own MENU.) */}
-      <div className="hud-topbar pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2 pt-safe pl-safe pr-safe">
+      <div className="hud-topbar pointer-events-none absolute inset-x-3 top-6 flex items-start justify-between gap-2 pt-safe pl-safe pr-safe">
         <div className="hud-minimap w-[132px] shrink-0">
           {mode !== "map" && mode !== "surface" && (
             <MiniMap engineRef={engineRef} targetId={target?.body.id ?? null} onOpen={openMap} />
@@ -460,7 +475,7 @@ export function App() {
       {/* ---------- surface controls ---------- */}
       {mode === "surface" && surfaceBody && (
         <>
-          <div className="absolute inset-x-0 top-3 flex justify-center px-4 pt-safe pl-safe pr-safe">
+          <div className="absolute inset-x-0 top-6 flex justify-center px-4 pt-safe pl-safe pr-safe">
             <div className="surface-banner border border-[#22314d] bg-[#04060d]/85 px-3 py-2 text-center">
               <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">
                 ON THE SURFACE — {surfaceBody.name.toUpperCase()}
@@ -626,7 +641,7 @@ export function App() {
       {/* ---------- full-screen map ---------- */}
       {mode === "map" && (
         <div className="pointer-events-none absolute inset-0 flex flex-col justify-between">
-          <div className="flex items-start justify-between px-4 pt-4 pt-safe pl-safe pr-safe">
+          <div className="flex items-start justify-between px-4 pt-[calc(env(safe-area-inset-top,0px)+1.75rem)] pl-safe pr-safe">
             <div className="pointer-events-auto border border-[#22314d] bg-[#04060d]/85 px-3 py-2">
               <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">SYSTEM MAP</div>
               <div className="map-desc mt-0.5 max-w-[240px] text-[12px] text-[#c6d2e4]">
@@ -777,7 +792,7 @@ export function App() {
 
       {/* ---------- menu panel: target + how to fly ---------- */}
       {menuOpen && (
-        <div className="absolute inset-0 z-10 overflow-y-auto bg-[#04060d]/97 px-4 py-5 pt-safe pb-safe pl-safe pr-safe">
+        <div className="absolute inset-0 z-10 overflow-y-auto bg-[#04060d]/97 px-4 pt-[calc(env(safe-area-inset-top,0px)+2rem)] pb-[calc(env(safe-area-inset-bottom,0px)+1.25rem)] pl-safe pr-safe">
           <div className="mx-auto max-w-lg">
             <div className="flex items-start justify-between">
               <div>
@@ -809,6 +824,17 @@ export function App() {
                     className="mt-3 w-full border border-[#6fd8e7]/60 px-4 py-3 font-mono text-[13px] tracking-widest text-[#6fd8e7]"
                   >
                     ◎ POINT AT IT
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Warp to ${target.body.name}`}
+                    onClick={() => {
+                      doWarp(target.body.id);
+                      setMenuOpen(false);
+                    }}
+                    className="mt-2 w-full border border-[#f2b544]/70 px-4 py-3 font-mono text-[13px] font-bold tracking-widest text-[#f2b544]"
+                  >
+                    ⚡ WARP TO IT
                   </button>
                 </>
               ) : (
@@ -898,6 +924,7 @@ export function App() {
                 <li>· ANCHOR — it's a gravity anchor: hold it and it kills your speed; the VELOCITY readout (top centre) shows it falling to zero</li>
                 <li>· No drag in space: you coast until you drop the anchor</li>
                 <li>· Get close to any world — planet or moon — then ◎ ENTER ORBIT: the shuttle matches its speed and circles it; then LAND or SCAN</li>
+                <li>· SET COURSE (discovery log or map) marks a world with a pulsing ring and draws your course line on the corner map — or skip the flight: ⚡ WARP TO in the log jumps you straight there</li>
                 <li>· Time warp (in the menu's FLIGHT DECK) speeds up or pauses the planets' orbits</li>
               </ul>
             </div>
@@ -916,7 +943,7 @@ export function App() {
 
       {/* ---------- discovery log panel ---------- */}
       {logOpen && (
-        <div className="absolute inset-0 z-10 overflow-y-auto bg-[#04060d]/97 px-4 py-5 pt-safe pb-safe pl-safe pr-safe">
+        <div className="absolute inset-0 z-10 overflow-y-auto bg-[#04060d]/97 px-4 pt-[calc(env(safe-area-inset-top,0px)+2rem)] pb-[calc(env(safe-area-inset-bottom,0px)+1.25rem)] pl-safe pr-safe">
           <div className="mx-auto max-w-lg">
             <div className="flex items-start justify-between">
               <div>
@@ -924,6 +951,11 @@ export function App() {
                 <h2 className="mt-0.5 font-mono text-xl font-bold">DISCOVERY LOG</h2>
                 <p className="mt-1 font-mono text-[12px] text-[#8fa3bf]">
                   {logged.size} OF {BODIES.length} BODIES · {foundDiscoveries} OF {totalDiscoveries} DISCOVERIES
+                </p>
+                <p className="mt-1.5 max-w-md text-[13px] leading-relaxed text-[#8fa3bf]">
+                  ◎ SET COURSE marks a world: a pulsing ring circles it, and the corner map
+                  draws your course line to it — then you fly there yourself. ⚡ WARP TO skips
+                  the flight and puts you right in front of it.
                 </p>
               </div>
               <button
@@ -979,18 +1011,31 @@ export function App() {
                           : "Too hostile to land — get close and scan it from orbit."}
                       </p>
                     )}
-                    <button
-                      type="button"
-                      aria-label={`Set course for ${b.name}`}
-                      onClick={() => {
-                        pickTarget(b.id);
-                        setLogOpen(false);
-                        if (mode === "map") closeMap();
-                      }}
-                      className="mt-2 border border-[#22314d] px-3 py-1.5 font-mono text-[11px] tracking-widest text-[#6fd8e7]"
-                    >
-                      ◎ SET COURSE
-                    </button>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        aria-label={`Set course for ${b.name}`}
+                        onClick={() => {
+                          pickTarget(b.id);
+                          setLogOpen(false);
+                          if (mode === "map") closeMap();
+                        }}
+                        className="border border-[#22314d] px-3 py-1.5 font-mono text-[11px] tracking-widest text-[#6fd8e7]"
+                      >
+                        ◎ SET COURSE
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Warp to ${b.name}`}
+                        onClick={() => {
+                          doWarp(b.id);
+                          setLogOpen(false);
+                        }}
+                        className="border border-[#f2b544]/70 px-3 py-1.5 font-mono text-[11px] font-bold tracking-widest text-[#f2b544]"
+                      >
+                        ⚡ WARP TO
+                      </button>
+                    </div>
                   </div>
                 );
               })}
@@ -1043,7 +1088,7 @@ export function App() {
 
       {/* ---------- error banner ---------- */}
       {errorMsg && (
-        <div className="absolute inset-x-0 top-16 flex justify-center px-4 pl-safe pr-safe">
+        <div className="absolute inset-x-0 top-24 flex justify-center px-4 pl-safe pr-safe">
           <button
             type="button"
             aria-label="Dismiss error"
@@ -1097,7 +1142,7 @@ export function App() {
            word, tighter stacks — so the view gets its height back.
            Portrait and tall screens are untouched. */
         @media (orientation: landscape) and (max-height: 500px) {
-          .hud-topbar { top: 8px; }
+          .hud-topbar { top: 12px; }
           .hud-minimap { width: 92px; }
           .hud-minimap button { width: 92px; height: 92px; }
           .hud-velocity { padding-top: 4px; padding-bottom: 4px; }

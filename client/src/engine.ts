@@ -218,6 +218,24 @@ function discTexture(inner: string, outer: string): THREE.Texture {
   return t;
 }
 
+/** A plain stroked ring, drawn once, for the nav target marker: a
+ *  sprite wearing this always faces the camera, so the ring reads as
+ *  a circle around the target world from any angle. */
+function targetRingTexture(): THREE.Texture {
+  const { c, g } = makeCanvas(128, 128);
+  g.strokeStyle = "rgba(111,216,231,0.95)";
+  g.lineWidth = 7;
+  g.beginPath();
+  g.arc(64, 64, 54, 0, Math.PI * 2);
+  g.stroke();
+  g.strokeStyle = "rgba(111,216,231,0.35)";
+  g.lineWidth = 16;
+  g.beginPath();
+  g.arc(64, 64, 50, 0, Math.PI * 2);
+  g.stroke();
+  return new THREE.CanvasTexture(c);
+}
+
 // ---------------------------------------------------------------------
 // The sky: a painted equirectangular star texture — the constellations
 // that are actually around us, kept quiet. Not a JWST wall of nebula:
@@ -942,6 +960,9 @@ export class ExplorerEngine {
   private mapTapStart: { x: number; y: number; pointerId: number } | null = null;
 
   private target: BodyNode | null = null;
+  /** Cyan ring sprite riding the nav target's world, so a set course
+   *  is something you can SEE out there, not just a name in the menu. */
+  private targetMark: THREE.Sprite | null = null;
   // Map zoom focus: the point OrbitControls zooms toward. Without one
   // the controls target stays at the origin, so every pinch zoom dives
   // straight at the Sun no matter where you're looking. A focus follows
@@ -1125,6 +1146,14 @@ export class ExplorerEngine {
     );
     glow.scale.setScalar(192000);
     scene.add(glow);
+
+    // The nav target marker: a pulsing cyan ring around whichever
+    // world the course is set for (hidden until one is).
+    this.targetMark = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: targetRingTexture(), transparent: true, depthWrite: false }),
+    );
+    this.targetMark.visible = false;
+    scene.add(this.targetMark);
 
     // The sky: a painted star texture — the real constellations at
     // their real places, a faint Milky Way, thousands of field stars
@@ -1414,6 +1443,7 @@ export class ExplorerEngine {
 
     if (this.mode !== "map" && this.mode !== "surface") this.updateProximity();
     this.updateTargetInfo();
+    this.updateTargetMark();
     this.updateOrbitInfo();
     this.updateVelocityInfo();
 
@@ -1651,6 +1681,23 @@ export class ExplorerEngine {
   private updateTargetInfo() {
     if (!this.target) return;
     this.events.onTarget(this.target.def, this.shipPos.distanceTo(this.target.group.position));
+  }
+
+  /** Keep the target ring glued to its world, gently pulsing so the
+   *  eye catches it against the starfield. On foot it stands down —
+   *  you're standing on a world, not navigating to one. */
+  private updateTargetMark() {
+    const mark = this.targetMark;
+    if (!mark) return;
+    if (!this.target || this.mode === "surface") {
+      mark.visible = false;
+      return;
+    }
+    const r = displayRadius(this.target.def.radiusEarth);
+    const pulse = 1 + 0.07 * Math.sin(this.clock.elapsedTime * 3);
+    mark.position.copy(this.target.group.position);
+    mark.scale.setScalar(r * 3.1 * pulse);
+    mark.visible = true;
   }
 
   // ------------------------------------------------------- orbit capture
@@ -1919,6 +1966,60 @@ export class ExplorerEngine {
     this.shipPos.set(p.x + 34000, p.y + 12000, p.z + 37000);
     this.vel.copy(earth.vel); // arrive travelling with Earth, not left behind
     this.capture = null;
+    const to = p.clone().sub(this.shipPos);
+    this.shipYaw = Math.atan2(to.x, to.z);
+    this.shipPitch = Math.asin(THREE.MathUtils.clamp(-to.y / to.length(), -1, 1));
+    this.rotateShuttle(0, 0);
+    this.mode = "flight";
+    this.camSmoothInit = false; // teleported: chase cam re-anchors at once
+    this.camPos.copy(this.shipPos).add(new THREE.Vector3(0, 2000, 6400));
+  }
+
+  /**
+   * Warp the ship straight to a body (the discovery log's WARP TO):
+   * the worlds are spread over millions of units and a new pilot can
+   * hunt for one a long time, so the log offers the jump outright.
+   * The berth sits three radii out on the body's SUNWARD side,
+   * tilted up out of the orbital plane and a step sideways, so the
+   * world hangs lit in front of the nose at a size worth arriving
+   * for — and three radii is already inside approach range, so
+   * ENTER ORBIT / LAND / SCAN are on offer the moment you arrive.
+   * The ship arrives with the body's own velocity, riding along
+   * beside it instead of watching it sail away. Works from anywhere:
+   * on foot (the surface is packed up first), in the map (the map
+   * closes), or mid-flight.
+   */
+  warpTo(id: string) {
+    const node = this.nodes.get(id);
+    if (!node) return;
+    if (this.surface) {
+      this.surface.dispose();
+      this.surface = null;
+    }
+    this.landedBody = null;
+    if (this.mode === "map") {
+      this.controls.enabled = false;
+      for (const line of this.orbitLines) {
+        (line.material as THREE.LineBasicMaterial).opacity = 0.13;
+      }
+    }
+    this.capture = null;
+    this.landAnim = 0;
+    const p = node.group.position;
+    const r = displayRadius(node.def.radiusEarth);
+    const sunward = p.clone().multiplyScalar(-1);
+    sunward.y = 0;
+    if (sunward.lengthSq() < 0.001) sunward.set(1, 0, 0);
+    sunward.normalize();
+    const side = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), sunward).normalize();
+    const berth = sunward
+      .multiplyScalar(0.78)
+      .addScaledVector(side, 0.38)
+      .add(new THREE.Vector3(0, 0.34, 0))
+      .normalize();
+    this.shipPos.copy(p).addScaledVector(berth, r * 3);
+    this.ship.position.copy(this.shipPos);
+    this.vel.copy(node.vel); // arrive travelling with the body, not left behind
     const to = p.clone().sub(this.shipPos);
     this.shipYaw = Math.atan2(to.x, to.z);
     this.shipPitch = Math.asin(THREE.MathUtils.clamp(-to.y / to.length(), -1, 1));
