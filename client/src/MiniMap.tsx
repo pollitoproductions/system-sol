@@ -48,7 +48,7 @@ export function MiniMap({
         scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), ringMat));
       }
       const dot = new THREE.Mesh(
-        new THREE.SphereGeometry(Math.max(32000, 32000 * Math.pow(def.radiusEarth, 0.62)), 12, 10),
+        new THREE.SphereGeometry(Math.max(32000, 32000 * Math.pow(def.radiusEarth, 0.62)) * (def.sizeScale ?? 1), 12, 10),
         new THREE.MeshBasicMaterial({ color: def.color }),
       );
       scene.add(dot);

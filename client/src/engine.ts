@@ -68,7 +68,9 @@
 //                                             units out, Pluto ≈
 //                                             11,284,000)
 //   orbital period       = 720 s * periodYears^0.55 at 1x time warp
-//   display radius       = 8000 * radiusEarth^0.62 (min 2560)
+//   display radius       = 8000 * radiusEarth^0.62 (min 2560),
+//                          times the body's sizeScale where one is
+//                          set (Jupiter and Saturn draw at 2x)
 // The wide orbits made the planets FAST in units/s — at the old
 // 90 s base period Earth swept along at ~56,000 units/s, and even
 // launching with Earth's own velocity you watched it curve away
@@ -185,10 +187,14 @@ export interface EngineEvents {
 }
 
 const orbitRadius = (au: number) => 800000 * Math.pow(au, 0.72);
-const displayRadius = (re: number) => Math.max(2560, 8000 * Math.pow(re, 0.62));
+const displayRadius = (def: BodyDef) =>
+  Math.max(2560, 8000 * Math.pow(def.radiusEarth, 0.62)) * (def.sizeScale ?? 1);
 const periodSeconds = (years: number) => 720 * Math.pow(years, 0.55);
 
-const SUN_R = 54400;
+// The Sun at four times its original display diameter (player's call,
+// Dec 5): radius 217,600. Mercury's orbit (~404,000) still clears the
+// surface by ~186,000 units, so no orbit had to move.
+const SUN_R = 217600;
 const LANDABLE_APPROACH = 3.2; // multiples of body radius
 const SCAN_APPROACH = 4.2;
 const WORLD_LIMIT = 14400000; // soft wall, far past Pluto's orbit (~11284000)
@@ -1189,7 +1195,8 @@ export class ExplorerEngine {
     const glow = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
     );
-    glow.scale.setScalar(192000);
+    // Halo keeps its old proportion to the Sun (~3.53 radii across).
+    glow.scale.setScalar(SUN_R * 3.53);
     scene.add(glow);
 
     // No marker is drawn around the nav target in the flight view:
@@ -1207,7 +1214,7 @@ export class ExplorerEngine {
     // Bodies.
     for (const def of BODIES) {
       const group = new THREE.Group();
-      const r = displayRadius(def.radiusEarth);
+      const r = displayRadius(def);
       const baseTex = planetTexture(def);
       const mat = new THREE.MeshStandardMaterial({
         map: baseTex,
@@ -1623,7 +1630,7 @@ export class ExplorerEngine {
       this.camPos.copy(camAt);
       this.flightCam.position.copy(this.camPos);
       this.flightCam.up.copy(out);
-      const horizon = center.clone().add(out.clone().multiplyScalar(displayRadius(body.def.radiusEarth) + 60));
+      const horizon = center.clone().add(out.clone().multiplyScalar(displayRadius(body.def) + 60));
       this.flightCam.lookAt(horizon.x, this.shipPos.y + 1, horizon.z);
     }
     if (t >= 1) {
@@ -1658,7 +1665,7 @@ export class ExplorerEngine {
     // orbits, so takeoff starts where the player left it.
     const body = this.landedBody;
     if (body) {
-      const r = displayRadius(body.def.radiusEarth);
+      const r = displayRadius(body.def);
       this.shipPos.copy(body.group.position).addScaledVector(this.landOut, r + 0.4);
       this.ship.position.copy(this.shipPos);
       const upM = new THREE.Matrix4().lookAt(
@@ -1706,14 +1713,14 @@ export class ExplorerEngine {
     let best: BodyNode | null = null;
     let bestDist = Infinity;
     for (const node of this.nodes.values()) {
-      const d = this.shipPos.distanceTo(node.group.position) - displayRadius(node.def.radiusEarth);
+      const d = this.shipPos.distanceTo(node.group.position) - displayRadius(node.def);
       if (d < bestDist) {
         bestDist = d;
         best = node;
       }
     }
     const inRange =
-      best && bestDist < displayRadius(best.def.radiusEarth) * (best.def.landable ? LANDABLE_APPROACH : SCAN_APPROACH)
+      best && bestDist < displayRadius(best.def) * (best.def.landable ? LANDABLE_APPROACH : SCAN_APPROACH)
         ? best
         : null;
     const id = inRange?.def.id ?? null;
@@ -1750,7 +1757,7 @@ export class ExplorerEngine {
     let best: BodyNode | null = null;
     let bestSurf = Infinity;
     for (const node of this.nodes.values()) {
-      const r = displayRadius(node.def.radiusEarth);
+      const r = displayRadius(node.def);
       const d = this.shipPos.distanceTo(node.group.position);
       if (d < captureRange(r) && d - r < bestSurf) {
         bestSurf = d - r;
@@ -1815,7 +1822,7 @@ export class ExplorerEngine {
       if (
         node &&
         this.shipPos.distanceTo(node.group.position) <
-          captureRange(displayRadius(node.def.radiusEarth))
+          captureRange(displayRadius(node.def))
       ) {
         cand = node;
       }
@@ -1832,7 +1839,7 @@ export class ExplorerEngine {
     if (tangent.lengthSq() < 0.01) tangent.set(1, 0, 0);
     tangent.normalize();
     const axis = new THREE.Vector3().crossVectors(radial, tangent).normalize();
-    const r = displayRadius(cand.def.radiusEarth);
+    const r = displayRadius(cand.def);
     // Inside landing / scan range, clear of the surface — and, for
     // Saturn, clear of the rings, which reach out to 2.4 radii.
     const orbitR = cand.def.id === "saturn" ? r * 2.55 + 6 : r * 1.9 + 1.5;
@@ -2041,7 +2048,7 @@ export class ExplorerEngine {
     this.capture = null;
     this.landAnim = 0;
     const p = node.group.position;
-    const r = displayRadius(node.def.radiusEarth);
+    const r = displayRadius(node.def);
     const sunward = p.clone().multiplyScalar(-1);
     sunward.y = 0;
     if (sunward.lengthSq() < 0.001) sunward.set(1, 0, 0);
@@ -2086,9 +2093,9 @@ export class ExplorerEngine {
     if (!body || this.mode !== "flight") return;
     if (bodyId) {
       const surfaceDist =
-        this.shipPos.distanceTo(body.group.position) - displayRadius(body.def.radiusEarth);
+        this.shipPos.distanceTo(body.group.position) - displayRadius(body.def);
       const limit =
-        displayRadius(body.def.radiusEarth) * (body.def.landable ? LANDABLE_APPROACH : SCAN_APPROACH) * 1.15;
+        displayRadius(body.def) * (body.def.landable ? LANDABLE_APPROACH : SCAN_APPROACH) * 1.15;
       if (surfaceDist > limit) return;
     }
     this.capture = null;
@@ -2096,7 +2103,7 @@ export class ExplorerEngine {
     const out = this.shipPos.clone().sub(center);
     if (out.lengthSq() < 0.01) out.set(0, 1, 0);
     out.normalize();
-    const r = displayRadius(body.def.radiusEarth);
+    const r = displayRadius(body.def);
     this.landOut.copy(out);
     this.landFrom.copy(this.shipPos);
     this.landTo.copy(center).addScaledVector(out, r + 0.4);
@@ -2111,7 +2118,7 @@ export class ExplorerEngine {
     this.surface?.dispose();
     this.surface = null;
     const center = body.group.position.clone();
-    const r = displayRadius(body.def.radiusEarth);
+    const r = displayRadius(body.def);
     this.landFrom.copy(center).addScaledVector(this.landOut, r + 0.4);
     this.shipPos.copy(this.landFrom);
     this.landTo.copy(center).addScaledVector(this.landOut, r * 4 + 10);
@@ -2212,7 +2219,7 @@ export class ExplorerEngine {
     const node = this.nodes.get(id);
     if (!node || this.mode !== "map") return;
     this.setTargetById(id);
-    const r = displayRadius(node.def.radiusEarth);
+    const r = displayRadius(node.def);
     const dist = THREE.MathUtils.clamp(r * 6 + 9000, 14000, 420000);
     this.controls.target.copy(node.group.position);
     this.mapCam.position

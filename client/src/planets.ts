@@ -19,6 +19,10 @@ export interface BodyDef {
   periodYears: number;
   /** Radius in Earth radii. */
   radiusEarth: number;
+  /** Display-only diameter multiplier on top of the compressed
+   *  display radius (engine.ts). The real radiusEarth above stays
+   *  untouched — this only makes the drawn sphere bigger. */
+  sizeScale?: number;
   /** Hex color used for the sphere / fallback texture tint. */
   color: number;
   /** Can the shuttle set down here? Rocky/icy surface, survivable conditions. */
@@ -154,6 +158,7 @@ export const BODIES: BodyDef[] = [
     au: 5.203,
     periodYears: 11.86,
     radiusEarth: 11.21,
+    sizeScale: 2,
     color: 0xd8b48f,
     landable: false,
     hazard:
@@ -178,6 +183,7 @@ export const BODIES: BodyDef[] = [
     au: 9.537,
     periodYears: 29.45,
     radiusEarth: 9.45,
+    sizeScale: 2,
     color: 0xe3cf9e,
     landable: false,
     hazard:
