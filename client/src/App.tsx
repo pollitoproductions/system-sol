@@ -788,23 +788,42 @@ export function App() {
             <div className="font-mono text-[11px] tracking-[0.3em] text-[#6fd8e7]">DEEP SPACE NAVIGATION</div>
             <h1 className="mt-1 font-mono text-2xl font-bold tracking-wide">SYSTEM: SOL</h1>
             <p className="mt-2 text-sm leading-relaxed text-[#c6d2e4]">
-              The planets are out there on their real orbits — they won't wait in a line for you,
-              and the system is huge: your shuttle is a speck next to even the Moon, from one
-              planet the next is a tiny disc, and crossing the system takes real flying. Fly
-              the shuttle out (it flies like the Generation Ship's: one drive, no drag in
-              space, and a gravity anchor to stop you), catch each world, and log what's unique about it. Where
-              landing is survivable you set down and explore the surface on foot; the giants
-              and Venus you scan from orbit.
+              Fly a shuttle through the real solar system — every world on its own orbit,
+              wearing its real photograph, each with two discoveries to log. Land where
+              you can, scan the giants from orbit, and explore the surfaces on foot.
             </p>
-            <ul className="mt-3 space-y-1 font-mono text-[12px] text-[#8fa3bf]">
-              <li>· TAP THE MAP (TOP LEFT) to swing the whole system in 3D, pick a target — and zoom right in on any world, not just the Sun</li>
-              <li>· LEFT STICK / W S thrust · DRAG / RIGHT STICK steers · ANCHOR stops you</li>
-              <li>· VELOCITY (TOP CENTRE, BETWEEN THE MAP AND THE MENU): if it isn't 0.0 you're drifting — there's no drag in space, so hold ANCHOR until it reads ANCHORED</li>
-              <li>· SOUND: the Generation Ship's engine hum and thruster burn — the volume slider is in the menu</li>
-              <li>· GET CLOSE TO ANY WORLD — PLANET OR MOON — THEN ◎ ENTER ORBIT: the shuttle matches its speed and circles it; then LAND or SCAN</li>
-              <li>· ON FOOT: walk to the light beams · SPACE / JUMP hops (floatier on small worlds)</li>
-              <li>· {BODIES.length} bodies · {totalDiscoveries} discoveries to log</li>
+            <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-2">
+              <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">
+                WORLDS YOU'LL ENCOUNTER
+              </div>
+              <div className="font-mono text-[10px] tracking-widest text-[#8fa3bf]">
+                {BODIES.length} BODIES · {totalDiscoveries} DISCOVERIES
+              </div>
+            </div>
+            <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5">
+              {BODIES.map((b) => (
+                <li key={b.id} className="flex items-baseline gap-1.5 text-[13px] leading-snug">
+                  <span
+                    className="inline-block h-2 w-2 shrink-0 rounded-full"
+                    style={{ backgroundColor: `#${b.color.toString(16).padStart(6, "0")}` }}
+                  />
+                  <span>
+                    <span className="font-medium">{b.name}</span>{" "}
+                    <span className="whitespace-nowrap font-mono text-[9px] tracking-wider text-[#8fa3bf]">
+                      {b.kind === "moon"
+                        ? `MOON OF ${(BODY_BY_ID[b.parent ?? ""]?.name ?? "").toUpperCase()}`
+                        : b.kind === "dwarf"
+                          ? "DWARF PLANET"
+                          : "PLANET"}{" "}
+                      · {b.landable ? "▽ LAND" : "◎ SCAN"}
+                    </span>
+                  </span>
+                </li>
+              ))}
             </ul>
+            <p className="mt-3 font-mono text-[11px] leading-relaxed tracking-wider text-[#8fa3bf]">
+              THE CONTROLS & THE FULL BRIEFING LIVE IN THE ☰ MENU (TOP RIGHT).
+            </p>
             <button
               type="button"
               aria-label="Start exploring"
@@ -1038,6 +1057,23 @@ export function App() {
               )}
             </div>
 
+            {/* The full briefing lives here in the menu, not on the
+                home screen: the start card keeps only a short about
+                and the roster of worlds, so the first thing a player
+                sees is the system itself, not a wall of text. */}
+            <div className="mt-3 border border-[#22314d] bg-[#0b1220] px-4 py-3">
+              <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">ABOUT THIS GAME</div>
+              <p className="mt-2 text-sm leading-relaxed text-[#c6d2e4]">
+                The planets are out there on their real orbits — they won't wait in a line
+                for you, and the system is huge: your shuttle is a speck next to even the
+                Moon, from one planet the next is a tiny disc, and crossing the system
+                takes real flying. Fly out, catch each world, and log what's unique about
+                it. Where landing is survivable you set down and explore the surface on
+                foot; the giants and Venus you scan from orbit. One drive, no drag in
+                space — and a gravity anchor to stop you.
+              </p>
+            </div>
+
             {/* The log, full screen, time warp, and discoveries count
                 live ONLY here, in the menu's FLIGHT DECK — they were
                 removed from the flight screen's top-right stack so the
@@ -1110,20 +1146,23 @@ export function App() {
             </div>
 
             <div className="mt-3 border border-[#22314d] bg-[#0b1220] px-4 py-3">
-              <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">HOW TO FLY</div>
+              <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">CONTROLS — HOW TO FLY</div>
               <ul className="mt-2 space-y-1.5 text-sm leading-relaxed text-[#c6d2e4]">
                 <li>· LEFT STICK / W S — thrust forward and back</li>
                 <li>· DRAG or RIGHT STICK — steer (STEER mode) or look around (LOOK mode); tap the round button bottom right to switch</li>
                 <li>· ANCHOR — it's a gravity anchor: hold it and it kills your speed; the VELOCITY readout (top centre) shows it falling to zero</li>
+                <li>· VELOCITY (top centre, between the map and the menu) — if it isn't 0.0 you're drifting: there's no drag in space, so hold ANCHOR until it reads ANCHORED</li>
                 <li>· No drag in space: you coast until you drop the anchor</li>
+                <li>· TAP THE MAP (top left) — swing the whole system in 3D, pick a target, and zoom right in on any world, not just the Sun</li>
                 <li>· Get close to any world — planet or moon — then ◎ ENTER ORBIT: the shuttle matches its speed and circles it; then LAND or SCAN</li>
                 <li>· SET COURSE (discovery log or map) marks a world with a pulsing ring and draws your course line on the corner map — or skip the flight: ⚡ WARP TO in the log jumps you straight there</li>
+                <li>· SOUND — the engine hum and thruster burn are made live; the volume slider is in the FLIGHT DECK above</li>
                 <li>· Time warp (in the menu's FLIGHT DECK) speeds up or pauses the planets' orbits</li>
               </ul>
             </div>
 
             <div className="mt-3 border border-[#22314d] bg-[#0b1220] px-4 py-3">
-              <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">ON FOOT</div>
+              <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">CONTROLS — ON FOOT</div>
               <ul className="mt-2 space-y-1.5 text-sm leading-relaxed text-[#c6d2e4]">
                 <li>· LEFT STICK / WASD — walk · DRAG — look around</li>
                 <li>· SPACE / JUMP — hop (floatier on small worlds) · RUN — hold to sprint</li>
