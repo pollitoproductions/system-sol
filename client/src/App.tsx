@@ -287,89 +287,97 @@ export function App() {
       <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" aria-label="Solar system flight view" />
 
       {/* ---------- top bar: mini map · speedometer · menu ---------- */}
-      {/* One row across the top of the flight view: the mini-map on
-          the left, the ☰ MENU button on the right, and the velocity
-          readout — the speedometer — in the space between them, up
-          where the pilot's eye already is. The log, full screen, time
-          warp, and discoveries count used to sit in a stack under the
-          MENU button, but the player asked for them off the flight
-          screen entirely: they live only in the menu's FLIGHT DECK
-          section now, so this ☰ MENU button is the one way in. (In
-          map mode the map panel owns the top of the screen and
-          carries its own ☰ MENU button under ✕ FLY; on the surface
-          the surface HUD has its own MENU.) */}
-      <div className="hud-topbar pointer-events-none absolute inset-x-3 top-6 flex items-start justify-between gap-2 pt-safe pl-safe pr-safe">
+      {/* One cluster across the top of the flight view: the mini-map
+          on the left, and everything else in a column beside it — a
+          row with the velocity readout (the speedometer) flexing
+          beside the ☰ MENU button, and the approach / orbit prompt
+          stack directly underneath that row (see the stack below).
+          The log, full screen, time warp, and discoveries count used
+          to sit in a stack under the MENU button, but the player
+          asked for them off the flight screen entirely: they live
+          only in the menu's FLIGHT DECK section now, so this ☰ MENU
+          button is the one way in. (In map mode the map panel owns
+          the top of the screen and carries its own ☰ MENU button
+          under ✕ FLY; on the surface the surface HUD has its own
+          MENU.) */}
+      <div className="hud-topbar pointer-events-none absolute inset-x-3 top-6 flex items-start gap-2 pt-safe pl-safe pr-safe">
         <div className="hud-minimap w-[132px] shrink-0">
           {mode !== "map" && mode !== "surface" && (
             <MiniMap engineRef={engineRef} targetId={target?.body.id ?? null} onOpen={openMap} />
           )}
         </div>
-        {/* Velocity readout: the Generation Ship's always-on nav
-            number. Space has no drag, so without this the only way to
-            tell you're drifting is watching the stars crawl — now the
-            number and the DRIFTING / ANCHORED state say it outright.
-            The box flexes into whatever room the map and the MENU
-            button leave it, so a long state word wraps inside the box
-            instead of pushing either neighbour around. */}
-        {started && inFlight && !card && (
-          <div
-            className="hud-velocity min-w-0 flex-1 border border-[#22314d] bg-[#04060d]/80 px-2 py-2 text-center"
-            role="status"
-            aria-label={`Velocity ${velText} kilometres per second — ${velState.text}`}
-          >
-            <div className="vel-label font-mono text-[10px] tracking-widest text-[#8fa3bf]">VELOCITY</div>
-            <div
-              className="vel-num font-mono text-xl font-bold leading-tight text-[#6fd8e7]"
-              style={{ textShadow: "0 0 10px rgba(111,216,231,0.55)" }}
-            >
-              {velText} <span className="text-[12px] font-normal">km/s</span>
-            </div>
-            <div className={`font-mono text-[11px] leading-snug tracking-widest ${velState.cls}`}>
-              {velState.text}
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <div className="flex items-start gap-2">
+            {/* Velocity readout: the Generation Ship's always-on nav
+                number. Space has no drag, so without this the only
+                way to tell you're drifting is watching the stars
+                crawl — now the number and the DRIFTING / ANCHORED
+                state say it outright. The box flexes into whatever
+                room the map and the MENU button leave it, so a long
+                state word wraps inside the box instead of pushing
+                either neighbour around. It is deliberately slim —
+                tight padding, a one-step-smaller number — because
+                the prompt stack underneath it has to fit in the
+                same top band beside the mini-map. */}
+            {started && inFlight && !card && (
+              <div
+                className="hud-velocity min-w-0 flex-1 border border-[#22314d] bg-[#04060d]/80 px-2 py-1.5 text-center"
+                role="status"
+                aria-label={`Velocity ${velText} kilometres per second — ${velState.text}`}
+              >
+                <div className="vel-label font-mono text-[10px] tracking-widest text-[#8fa3bf]">VELOCITY</div>
+                <div
+                  className="vel-num font-mono text-lg font-bold leading-tight text-[#6fd8e7]"
+                  style={{ textShadow: "0 0 10px rgba(111,216,231,0.55)" }}
+                >
+                  {velText} <span className="text-[12px] font-normal">km/s</span>
+                </div>
+                <div className={`font-mono text-[11px] leading-snug tracking-widest ${velState.cls}`}>
+                  {velState.text}
+                </div>
+              </div>
+            )}
+            <div className="ml-auto shrink-0">
+              {mode !== "surface" && mode !== "map" && (
+                <button
+                  type="button"
+                  aria-label="Open menu"
+                  onClick={() => setMenuOpen(true)}
+                  className="pointer-events-auto border border-[#22314d] bg-[#04060d]/80 px-3 py-2 font-mono text-[12px] tracking-widest text-[#eef2ff]"
+                >
+                  ☰ MENU
+                </button>
+              )}
             </div>
           </div>
-        )}
-        <div className="shrink-0">
-          {mode !== "surface" && mode !== "map" && (
-            <button
-              type="button"
-              aria-label="Open menu"
-              onClick={() => setMenuOpen(true)}
-              className="pointer-events-auto border border-[#22314d] bg-[#04060d]/80 px-3 py-2 font-mono text-[12px] tracking-widest text-[#eef2ff]"
-            >
-              ☰ MENU
-            </button>
-          )}
-        </div>
-      </div>
 
       {/* ---------- top action stack: approach / orbit prompts ---------- */}
-      {/* The approach prompt used to be a tall card floating mid-screen,
-          then a slim bar pinned just above the flight buttons; the
-          player asked for it up top instead, as an information bar
-          directly underneath the top bar. In portrait it hangs with
-          its top edge flush with the bottom of the mini-map; in
-          landscape — where the shrunk top bar leaves a dead band
-          beside the mini-map, under the speedometer — the stack
-          rises into that band, flush under the velocity readout and
-          starting right of the map (see .hud-stack-top in the style
-          block). Either way the top of the screen is one instrument
-          cluster and the middle of the view stays clear. The orbit
-          banner and the enter-orbit prompt share the same stack so
-          the three never overlap each other — and in landscape the
-          stack lays out as a row, so the approach bar and the orbit
-          banner sit side by side on one line instead of stacking
-          into two rows (they wrap back to stacked only if a narrow
-          screen truly can't fit them both). */}
+      {/* The approach prompt used to be a tall card floating
+          mid-screen, then a slim bar pinned just above the flight
+          buttons, then a full-width bar hanging below the whole top
+          bar. The player pointed at the dead band beside the
+          mini-map — under the speedometer and the MENU button — and
+          asked for the prompts THERE instead: so the stack now lives
+          inside the top bar's right-hand column, directly under the
+          velocity row, in every orientation. The velocity box was
+          slimmed down a step to make the band tall enough, the
+          approach bar's buttons wrap under the body's name when the
+          column is narrow, and the middle of the view stays clear.
+          The orbit banner and the enter-orbit prompt share the same
+          stack so the three never overlap each other — and in short
+          landscape the stack lays out as a row, so the approach bar
+          and the orbit banner sit side by side on one line instead
+          of stacking into two rows (they wrap back to stacked only
+          if a narrow screen truly can't fit them both). */}
       {inFlight && started && !card && (showApproach || orbitInfo.captured || orbitInfo.available) && (
-        <div className="hud-stack-top absolute inset-x-0 flex flex-col items-center gap-2 px-3 pl-safe pr-safe">
+        <div className="hud-stack-top pointer-events-auto flex w-full flex-col items-center gap-2">
           {showApproach && (
             <div
               className={`approach-bar w-full max-w-md border bg-[#04060d]/90 px-3 py-2 shadow-[0_0_24px_rgba(0,0,0,0.6)] ${
                 proximity.body.landable ? "border-[#f2b544]/60" : "border-[#6fd8e7]/60"
               }`}
             >
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <div className="min-w-0 flex-1">
                   <div
                     className={`font-mono text-[10px] tracking-widest ${
@@ -450,7 +458,7 @@ export function App() {
 
           {/* ---------- orbit capture ---------- */}
           {orbitInfo.captured && (
-            <div className="flex items-center gap-2 border border-[#6fd8e7]/60 bg-[#04060d]/90 py-1.5 pl-3 pr-1.5">
+            <div className="flex flex-wrap items-center justify-center gap-2 border border-[#6fd8e7]/60 bg-[#04060d]/90 py-1.5 pl-3 pr-1.5">
               <span className="font-mono text-[12px] tracking-widest text-[#6fd8e7]">
                 ◎ IN ORBIT — {orbitInfo.captured.name.toUpperCase()}
               </span>
@@ -476,6 +484,8 @@ export function App() {
           )}
         </div>
       )}
+        </div>
+      </div>
 
       {/* ---------- landing status ---------- */}
       {mode === "landing" && (
@@ -1195,15 +1205,13 @@ export function App() {
            just above the round buttons: button height + gap. */
         .hud-stack { bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
 
-        /* The flight prompt stack is an information bar up top.
-           Portrait: it hangs from the top bar with its top edge
-           FLUSH with the bottom of the mini-map — top-bar offset
-           (top-6 = 24px, plus the safe-area inset the bar's pt-safe
-           adds) + the mini-map's 132px; the band beside the map is
-           too narrow for the card there. Landscape overrides this
-           in the media query below: the stack rises into the band
-           directly under the top bar, beside the shrunk map. */
-        .hud-stack-top { top: calc(24px + env(safe-area-inset-top, 0px) + 132px); }
+        /* The flight prompt stack is an information bar up top: it
+           flows inside the top bar's right-hand column, directly
+           under the velocity row and beside the mini-map, so it
+           needs no positioning of its own — the column puts it in
+           the band the player pointed at, in portrait and landscape
+           alike. Short landscape turns it into a row in the media
+           query below. */
 
         /* The surface status bar is flush with the top edge, so its
            text needs the notch clearance in its own top padding:
@@ -1236,27 +1244,18 @@ export function App() {
           }
           .ctl-second { right: 80px; }
           .hud-stack { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
-          /* Landscape: the prompt stack rises into the band directly
-             underneath the top bar, beside the mini-map. Its top edge
-             sits flush with the bottom of the velocity readout —
-             12px bar offset + the shrunk box (4px pads top and
-             bottom, a 20px number line, a 15px state line, 2px of
-             border ≈ 45px) — and its content starts right of the
-             92px mini-map (12px bar inset + 92px map + 8px gap, plus
-             the left safe-area inset the pl-safe class would have
-             added), so the card fills that dead band instead of
-             floating mid-screen below the map. */
+          /* Landscape: the prompt stack already sits in the band
+             beside the mini-map (it flows in the top bar's right
+             column, under the velocity row); here it lays out as a
+             row, so the approach bar and the orbit banner share ONE
+             line — the band right of the mini-map is wide enough
+             for both, and stacking them spent a second row of the
+             short landscape view on chrome. The approach bar drops
+             its full-width sizing so it hugs its content, the two
+             boxes sit side by side tops-aligned, and flex-wrap
+             falls back to stacking only on a screen too narrow to
+             hold them both. */
           .hud-stack-top {
-            top: calc(12px + env(safe-area-inset-top, 0px) + 45px);
-            padding-left: calc(112px + env(safe-area-inset-left, 0px));
-            /* The approach bar and the orbit banner share ONE line
-               here: the band right of the mini-map is wide enough for
-               both, and stacking them spent a second row of the
-               short landscape view on chrome. The approach bar drops
-               its full-width sizing so it hugs its content, the two
-               boxes sit side by side tops-aligned, and flex-wrap
-               falls back to stacking only on a screen too narrow to
-               hold them both. */
             flex-direction: row;
             flex-wrap: wrap;
             align-items: flex-start;
