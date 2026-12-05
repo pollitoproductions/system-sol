@@ -825,6 +825,26 @@ export class ExplorerEngine {
   private soundThrust = 0;
   private onVisibility = () => this.audio.setSuspended(document.hidden);
 
+  // The CSS size the render buffer was last fitted to. The render
+  // loop compares the canvas's live size against these every frame:
+  // a WebView can rotate or settle its layout without a resize event
+  // the page ever hears (or with one that fires before the new size
+  // is readable), and a buffer left at the old shape stretches the
+  // whole scene — planets as wide ovals — while the DOM HUD, laid
+  // out fresh, looks fine. The per-frame check makes a stale buffer
+  // impossible no matter which events the host delivers.
+  private fittedW = 0;
+  private fittedH = 0;
+  private onResize = () => this.resize();
+  private onOrientation = () => {
+    this.resize();
+    // iOS settles the new layout a beat after orientationchange;
+    // re-check on the next frame and once more shortly after, so a
+    // size that was still mid-rotation at the event gets refitted.
+    requestAnimationFrame(() => this.resize());
+    window.setTimeout(() => this.resize(), 350);
+  };
+
   constructor(
     private canvas: HTMLCanvasElement,
     private events: EngineEvents,
@@ -869,6 +889,14 @@ export class ExplorerEngine {
       if (this.disposed) return;
       this.raf = requestAnimationFrame(loop);
       try {
+        // Refit the buffer if the canvas's CSS box changed size
+        // without a resize() having run for it (see fittedW/fittedH).
+        if (
+          this.canvas.clientWidth !== this.fittedW ||
+          this.canvas.clientHeight !== this.fittedH
+        ) {
+          this.resize();
+        }
         const dt = Math.min(this.clock.getDelta(), 0.05);
         this.step(dt);
         if (this.mode === "map") {
@@ -2082,7 +2110,12 @@ export class ExplorerEngine {
       if (k === " " && this.mode === "surface") this.jumpLatch = true;
     });
     window.addEventListener("keyup", (ev) => this.keys.delete(ev.key.toLowerCase()));
-    window.addEventListener("resize", () => this.resize());
+    window.addEventListener("resize", this.onResize);
+    window.addEventListener("orientationchange", this.onOrientation);
+    // The visual viewport is what the WebView actually shows; its
+    // resize fires for rotations and chrome changes the window event
+    // can lag or miss.
+    window.visualViewport?.addEventListener("resize", this.onResize);
     // The hum must not drone on in a background tab.
     document.addEventListener("visibilitychange", this.onVisibility);
   }
@@ -2125,6 +2158,8 @@ export class ExplorerEngine {
   resize() {
     const w = this.canvas.clientWidth || window.innerWidth;
     const h = this.canvas.clientHeight || window.innerHeight;
+    this.fittedW = this.canvas.clientWidth;
+    this.fittedH = this.canvas.clientHeight;
     this.renderer.setSize(w, h, false);
     const aspect = w / h;
     this.flightCam.aspect = aspect;
@@ -2156,6 +2191,9 @@ export class ExplorerEngine {
   dispose() {
     this.disposed = true;
     cancelAnimationFrame(this.raf);
+    window.removeEventListener("resize", this.onResize);
+    window.removeEventListener("orientationchange", this.onOrientation);
+    window.visualViewport?.removeEventListener("resize", this.onResize);
     document.removeEventListener("visibilitychange", this.onVisibility);
     this.audio.dispose();
     this.controls.dispose();

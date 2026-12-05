@@ -221,7 +221,7 @@ export function App() {
       className="fixed left-0 top-0 h-full w-full overflow-hidden bg-[#04060d] text-[#eef2ff] select-none"
       style={{ height: "100dvh" }}
     >
-      <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-label="Solar system flight view" />
+      <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" aria-label="Solar system flight view" />
 
       {/* ---------- top bar: mini map · speedometer · menu ---------- */}
       {/* One row across the top of the flight view: the mini-map on

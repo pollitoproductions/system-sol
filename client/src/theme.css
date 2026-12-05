@@ -55,6 +55,19 @@
   }
 }
 
+/* The flight canvas must fill its box exactly, with no intrinsic-ratio
+   sizing: the Muse apps inject an unlayered `canvas { height: auto }`,
+   which beats Tailwind's layered height utility, so in a wide-short
+   (landscape) box the canvas kept its drawing buffer's aspect ratio
+   and letterboxed — the 3D scene rendered squished flat while the DOM
+   HUD stayed correct. This rule is unlayered with higher specificity
+   than the injected one, so the canvas's CSS box always matches the
+   size the engine reads for its buffer and camera aspect. */
+html body canvas {
+  width: 100%;
+  height: 100%;
+}
+
 /* Phone tap targets: at least 32px tall. */
 @layer base {
   button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
