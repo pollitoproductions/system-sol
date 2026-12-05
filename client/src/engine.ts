@@ -16,13 +16,17 @@
 //    drag and the right stick between steering and looking around.
 //  - The camera never leaves the shuttle: it sits behind the NOSE
 //    (never the velocity, so reversing thrust can't flip the view) at
-//    a fixed height above the craft, looking down at it. Its position
-//    is anchored to the shuttle's current position every frame and
-//    only its orientation is smoothed, in the shuttle's own frame —
-//    an earlier build lerped the camera position in world space, and
-//    at speed that lag grew until the camera trailed the VELOCITY
-//    vector instead of the nose, so the pilot couldn't swing the
-//    view around to look behind the ship no matter how they steered.
+//    a fixed height above the craft, looking down at it. It is pinned
+//    RIGID to the shuttle — position AND orientation are recomputed
+//    from the shuttle's current position and nose every frame, with
+//    no smoothing anywhere (the Generation Ship's Dec 4 fix, applied
+//    here the same way). Any lag in the camera — a lerped position,
+//    or a smoothed forward vector chasing the nose — grows with
+//    speed until the view trails the direction of travel instead of
+//    the nose, and a LOOK drag can't swing the view around to look
+//    behind the ship. Dragging is split the same way too: in LOOK
+//    mode a drag turns the camera only and never steers; in STEER
+//    mode a drag steers the ship and the camera offsets never move.
 //
 // Map mode: OrbitControls (pinch / two-finger zoom, drag to rotate).
 // Zoom runs at double speed and, with no centre locked, dives toward
@@ -967,11 +971,8 @@ export class ExplorerEngine {
   private camPos = new THREE.Vector3(0, 8, 100);
   private camYaw = 0; // LOOK-mode offsets, relative to the shuttle frame
   private camPitch = 0;
-  // Chase-camera orientation, smoothed in the shuttle's frame (see
-  // updateChaseCamera). Position is never smoothed in world space.
-  private camFwdSmooth = new THREE.Vector3(0, 0, 1);
-  private camUpSmooth = new THREE.Vector3(0, 1, 0);
-  private camSmoothInit = false;
+  // No chase-camera smoothing state: the flight camera is recomputed
+  // rigid from the shuttle every frame (see updateChaseCamera).
   lookSteer: "steer" | "look" = "steer";
   brakeHeld = false;
   // Velocity readout bookkeeping: the HUD number is re-sent only when
@@ -1566,49 +1567,37 @@ export class ExplorerEngine {
     this.sideR.visible = yawIn > 0.05; // left turn fires the right pod
     this.sideL.visible = yawIn < -0.05;
 
-    this.updateChaseCamera(dt, fwd);
+    this.updateChaseCamera(fwd);
   }
 
-  private updateChaseCamera(dt: number, fwd: THREE.Vector3) {
-    // Chase camera anchored to the SHIP, not the velocity. The camera
-    // offset (behind + above the nose, swung by any LOOK offsets) is
-    // applied to the shuttle's CURRENT position every frame, so no
-    // amount of speed can drag the camera around behind the direction
-    // of travel. Only the offset's orientation is smoothed, and that
-    // smoothing happens on the offset direction itself — its lag is
-    // a few degrees behind the NOSE at turn rates, independent of how
-    // fast the shuttle is moving, so steering the nose (or dragging
-    // in LOOK mode all the way around to look behind the ship) works
-    // the same at full burn as at a standstill.
+  private updateChaseCamera(fwd: THREE.Vector3) {
+    // Rigid chase camera, Generation Ship pattern (its Dec 4 fix):
+    // the camera is pinned to the SHIP, never the velocity, and
+    // NOTHING about it is smoothed. The offset direction (behind +
+    // above the nose, swung by any LOOK offsets) is recomputed from
+    // the shuttle's current attitude every frame and the camera is
+    // placed exactly on it. This build used to smooth the offset
+    // direction with a 10/s lerp, and that was the drag bug: the
+    // smoothed forward chased the true one a beat behind, so at
+    // speed the view hung back along the direction of travel, and
+    // dragging in LOOK mode to swing the camera around — all the
+    // way behind the ship — dragged the smoothed vector through the
+    // near-zero midpoint between opposite directions, where it
+    // whipped and wallowed instead of following the drag. With no
+    // lag anywhere, the camera answers a drag exactly, the same at
+    // full burn as at a standstill, and steering (which never
+    // touches the LOOK offsets in STEER mode) can't fight it.
     const upS = new THREE.Vector3(0, 1, 0).applyQuaternion(this.shipQuat);
     const camFwd = fwd.clone().applyAxisAngle(upS, this.camYaw);
     const camRight = new THREE.Vector3().crossVectors(upS, camFwd).normalize();
     camFwd.applyAxisAngle(camRight, -this.camPitch);
     const camUp = upS.clone().applyAxisAngle(camRight, -this.camPitch);
-    if (!this.camSmoothInit) {
-      this.camFwdSmooth.copy(camFwd);
-      this.camUpSmooth.copy(camUp);
-      this.camSmoothInit = true;
-    } else if (dt > 0) {
-      const t = 1 - Math.exp(-10 * dt);
-      this.camFwdSmooth.lerp(camFwd, t);
-      if (this.camFwdSmooth.lengthSq() < 1e-6) this.camFwdSmooth.copy(camFwd);
-      this.camFwdSmooth.normalize();
-      this.camUpSmooth.lerp(camUp, t);
-      // Keep up perpendicular to forward so the frame can't twist.
-      this.camUpSmooth.addScaledVector(
-        this.camFwdSmooth,
-        -this.camUpSmooth.dot(this.camFwdSmooth),
-      );
-      if (this.camUpSmooth.lengthSq() < 1e-6) this.camUpSmooth.copy(camUp);
-      this.camUpSmooth.normalize();
-    }
     this.camPos
       .copy(this.shipPos)
-      .addScaledVector(this.camFwdSmooth, -CAM_BACK)
-      .addScaledVector(this.camUpSmooth, CAM_UP);
+      .addScaledVector(camFwd, -CAM_BACK)
+      .addScaledVector(camUp, CAM_UP);
     this.flightCam.position.copy(this.camPos);
-    this.flightCam.up.copy(this.camUpSmooth);
+    this.flightCam.up.copy(camUp);
     this.flightCam.lookAt(this.shipPos);
   }
 
@@ -1626,7 +1615,12 @@ export class ExplorerEngine {
       const center = body.group.position;
       const out = this.landOut;
       const camAt = this.shipPos.clone().addScaledVector(out, 7).add(new THREE.Vector3(3.5, 2, 0));
-      this.camPos.lerp(camAt, 1 - Math.pow(0.001, dt));
+      // Rigid here too (same rule as the chase camera): the framing
+      // point is derived from the ship's current position, and the
+      // ship's own path is already eased, so copying it outright
+      // still moves smoothly — lerping toward it only trailed the
+      // camera behind the rising ship on takeoff.
+      this.camPos.copy(camAt);
       this.flightCam.position.copy(this.camPos);
       this.flightCam.up.copy(out);
       const horizon = center.clone().add(out.clone().multiplyScalar(displayRadius(body.def.radiusEarth) + 60));
@@ -1639,7 +1633,8 @@ export class ExplorerEngine {
         this.mode = "flight";
         this.landedBody = null;
         this.flame.visible = false;
-        this.camSmoothInit = false; // chase cam snaps back behind the nose
+        // No camera hand-off work: the rigid chase camera re-derives
+        // itself from the nose on the very next flight frame.
       }
     }
   }
@@ -1926,7 +1921,7 @@ export class ExplorerEngine {
     this.soundThrust = closing > 2500 ? 0.7 : 0;
     this.retroL.visible = this.retroR.visible = false;
     this.sideL.visible = this.sideR.visible = false;
-    this.updateChaseCamera(dt, this.forward());
+    this.updateChaseCamera(this.forward());
     return true;
   }
 
@@ -2009,7 +2004,9 @@ export class ExplorerEngine {
     this.shipPitch = Math.asin(THREE.MathUtils.clamp(-to.y / to.length(), -1, 1));
     this.rotateShuttle(0, 0);
     this.mode = "flight";
-    this.camSmoothInit = false; // teleported: chase cam re-anchors at once
+    // Teleported: the rigid chase camera re-anchors behind the nose
+    // on the next frame by construction; camPos is only pre-seeded
+    // so nothing reads a stale spot in between.
     this.camPos.copy(this.shipPos).add(new THREE.Vector3(0, 2000, 6400));
   }
 
@@ -2063,7 +2060,9 @@ export class ExplorerEngine {
     this.shipPitch = Math.asin(THREE.MathUtils.clamp(-to.y / to.length(), -1, 1));
     this.rotateShuttle(0, 0);
     this.mode = "flight";
-    this.camSmoothInit = false; // teleported: chase cam re-anchors at once
+    // Teleported: the rigid chase camera re-anchors behind the nose
+    // on the next frame by construction; camPos is only pre-seeded
+    // so nothing reads a stale spot in between.
     this.camPos.copy(this.shipPos).add(new THREE.Vector3(0, 2000, 6400));
   }
 
@@ -2145,8 +2144,9 @@ export class ExplorerEngine {
     for (const line of this.orbitLines) {
       (line.material as THREE.LineBasicMaterial).opacity = 0.13;
     }
-    // Snap the chase camera back behind the ship so there's no lurch.
-    this.camSmoothInit = false;
+    // The rigid chase camera re-derives itself behind the nose on
+    // the first flight frame; pre-seed camPos there so nothing
+    // reads a stale spot in between.
     const fwd = this.forward();
     this.camPos.copy(this.shipPos).addScaledVector(fwd, -CAM_BACK).add(new THREE.Vector3(0, CAM_UP, 0));
   }
