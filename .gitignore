@@ -3,5 +3,6 @@ dist/
 dist-cvm/
 .space-build/
 .bun-cache/
-app.db
+app.db*
+icon.webp
 .tsbuildinfo*

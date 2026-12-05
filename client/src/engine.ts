@@ -82,39 +82,37 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { BODIES, type BodyDef } from "./planets";
 import { SurfaceWorld, type SurfaceControl } from "./surface";
 import { buildShipModel } from "./shipModel";
-import sunPhotoUrl from "./assets/sun.jpg";
-import mercuryPhotoUrl from "./assets/mercury.jpg";
-import venusPhotoUrl from "./assets/venus.jpg";
-import earthPhotoUrl from "./assets/earth.jpg";
-import earthCloudsPhotoUrl from "./assets/earth-clouds.jpg";
-import moonPhotoUrl from "./assets/moon.jpg";
-import marsPhotoUrl from "./assets/mars.jpg";
-import jupiterPhotoUrl from "./assets/jupiter.jpg";
-import saturnPhotoUrl from "./assets/saturn.jpg";
-import saturnRingPhotoUrl from "./assets/saturn-ring.png";
-import titanPhotoUrl from "./assets/titan.jpg";
-import uranusPhotoUrl from "./assets/uranus.jpg";
-import neptunePhotoUrl from "./assets/neptune.jpg";
-import plutoPhotoUrl from "./assets/pluto.jpg";
-
-/** Real photo maps for every sphere, keyed by body id (plus "sun").
- *  Built from NASA mission imagery — see DATA-PLAN.md for sources.
- *  Each sphere starts on its procedural canvas texture and swaps the
- *  photograph in the moment it has loaded, so a slow connection never
- *  leaves a world blank and a failed photo leaves the painted texture. */
+/** Real photo maps for every sphere, keyed by body id (plus "sun",
+ *  "earthClouds" and "saturnRing"). Built from NASA mission imagery —
+ *  see DATA-PLAN.md for sources.
+ *
+ *  The photos load from the web at runtime; no photo files ship with
+ *  the game. The original hosts (Solar System Scope, Omnilude) don't
+ *  send the CORS headers WebGL needs, so each request goes through
+ *  the images.weserv.nl cache, which serves the same photo with
+ *  `Access-Control-Allow-Origin: *`. Each sphere starts on its
+ *  procedural canvas texture and swaps the photograph in the moment
+ *  it has loaded, so a slow connection never leaves a world blank
+ *  and a failed photo leaves the painted texture. */
+const SSS_TEXTURE =
+  "https://images.weserv.nl/?url=www.solarsystemscope.com%2Ftextures%2Fdownload%2F";
+const OMNILUDE_TEXTURE =
+  "https://images.weserv.nl/?url=omnilude.com%2Ftextures%2Fcosmos%2F";
 const PHOTO_TEXTURES: Record<string, string> = {
-  sun: sunPhotoUrl,
-  mercury: mercuryPhotoUrl,
-  venus: venusPhotoUrl,
-  earth: earthPhotoUrl,
-  moon: moonPhotoUrl,
-  mars: marsPhotoUrl,
-  jupiter: jupiterPhotoUrl,
-  saturn: saturnPhotoUrl,
-  titan: titanPhotoUrl,
-  uranus: uranusPhotoUrl,
-  neptune: neptunePhotoUrl,
-  pluto: plutoPhotoUrl,
+  sun: `${SSS_TEXTURE}2k_sun.jpg`,
+  mercury: `${SSS_TEXTURE}2k_mercury.jpg`,
+  venus: `${SSS_TEXTURE}2k_venus_atmosphere.jpg`,
+  earth: `${SSS_TEXTURE}2k_earth_daymap.jpg`,
+  earthClouds: `${SSS_TEXTURE}2k_earth_clouds.jpg`,
+  moon: `${SSS_TEXTURE}2k_moon.jpg`,
+  mars: `${SSS_TEXTURE}2k_mars.jpg`,
+  jupiter: `${SSS_TEXTURE}2k_jupiter.jpg`,
+  saturn: `${SSS_TEXTURE}2k_saturn.jpg`,
+  saturnRing: `${SSS_TEXTURE}2k_saturn_ring_alpha.png&output=png`,
+  titan: `${OMNILUDE_TEXTURE}titan.jpg`,
+  uranus: `${SSS_TEXTURE}2k_uranus.jpg`,
+  neptune: `${SSS_TEXTURE}2k_neptune.jpg`,
+  pluto: `${OMNILUDE_TEXTURE}pluto.jpg`,
 };
 
 /** Load a photo map and swap it onto a material when it arrives. */
@@ -672,7 +670,7 @@ export class ExplorerEngine {
         // Real satellite cloud cover: the photo is white clouds on
         // black, so it drives the alpha of a plain white shell.
         const clouds = this.clouds;
-        new THREE.TextureLoader().load(earthCloudsPhotoUrl, (tex) => {
+        new THREE.TextureLoader().load(PHOTO_TEXTURES.earthClouds!, (tex) => {
           tex.colorSpace = THREE.SRGBColorSpace;
           tex.anisotropy = 4;
           const m = clouds.material as THREE.MeshStandardMaterial;
@@ -693,7 +691,7 @@ export class ExplorerEngine {
         });
         const ring = new THREE.Mesh(ringGeo, ringMat);
         // The real ring strip (Cassini imagery) over the painted one.
-        swapInPhoto(ringMat, saturnRingPhotoUrl);
+        swapInPhoto(ringMat, PHOTO_TEXTURES.saturnRing!);
         ring.rotation.x = -Math.PI / 2 + 0.32;
         ring.renderOrder = 1;
         group.add(ring);
