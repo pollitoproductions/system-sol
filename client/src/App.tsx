@@ -1429,6 +1429,16 @@ export function App() {
             align-items: center;
             column-gap: 10px;
             row-gap: 6px;
+            /* The box hugs its contents instead of stretching the
+               band's full width: when the only thing in it is the
+               lone ◎ ENTER ORBIT button, a full-width box left a
+               big empty bordered rectangle to the button's right.
+               fit-content sizes the box to its widest line (the
+               header + buttons row when the approach section is
+               showing), still capped by the max-w-xl utility and
+               by the band itself, wrapping as before when a line
+               doesn't fit. */
+            width: fit-content;
           }
           .prompt-box > div { margin-top: 0; }
           .prompt-box > .prompt-wide { flex-basis: 100%; }
