@@ -1053,16 +1053,49 @@ export class ExplorerEngine {
     scene.add(this.ship);
     this.placeBodies(0);
 
-    // Spawn just off Earth, nose pointed at it — clear of the
-    // approach ring around the (now much bigger) Earth, but well
-    // inside its orbit-capture range.
+    // Spawn just off Earth — clear of the approach ring around the
+    // (now much bigger) Earth, but well inside its orbit-capture
+    // range. The berth is picked for the opening shot: out ahead of
+    // Earth on its orbit, past the terminator, so home shows a fat
+    // sunlit crescent (about a third lit) instead of its night side,
+    // and the nose is aimed between Earth and the Sun so both share
+    // the first frame — Earth low in the view, the Sun up and off to
+    // the side, the light visibly raking across the crescent.
+    //
+    // That geometry only fits a wide frame: from the landscape berth
+    // the pair sits ~72° apart, and a portrait phone's frame is far
+    // narrower across than tall (see resize). So in portrait the
+    // berth swings further behind Earth and much further out, and
+    // rides high above the orbital plane: Earth still shows a lit
+    // crescent (~18%), but the pair subtends only ~42°, their line
+    // tips ~12° off horizontal so it runs partway up the tall axis,
+    // and with the wider portrait field of view both bodies fit —
+    // Earth low in the frame, the Sun high. The aim bisects the pair
+    // exactly there; landscape keeps its Earth-favoured blend.
     const earth = this.nodes.get("earth");
     if (earth) {
       const p = earth.group.position;
-      this.shipPos.set(p.x + 34000, p.y + 12000, p.z + 37000);
-      const to = p.clone().sub(this.shipPos);
+      const sunward = p.clone().multiplyScalar(-1).normalize(); // Earth -> Sun
+      const alongOrbit = new THREE.Vector3(-Math.sin(earth.angle), 0, Math.cos(earth.angle));
+      // buildScene runs before the constructor's first resize(), so
+      // read the frame shape off the canvas/window directly.
+      const frameW = this.canvas.clientWidth || window.innerWidth;
+      const frameH = this.canvas.clientHeight || window.innerHeight;
+      const portrait = frameW < frameH;
+      const berthAngle = THREE.MathUtils.degToRad(portrait ? 131 : 105);
+      const berth = sunward
+        .multiplyScalar(Math.cos(berthAngle))
+        .addScaledVector(alongOrbit, Math.sin(berthAngle));
+      this.shipPos.copy(p).addScaledVector(berth, portrait ? 190000 : 52000);
+      this.shipPos.y = portrait ? 52000 : 12000;
+      // Aim between the two: Earth dead ahead would put the Sun ~72°
+      // off-axis (out of frame); the blend keeps Earth prominent with
+      // the Sun still inside the frame.
+      const toEarth = p.clone().sub(this.shipPos).normalize();
+      const toSun = this.shipPos.clone().multiplyScalar(-1).normalize();
+      const to = toEarth.addScaledVector(toSun, portrait ? 1 : 0.9).normalize();
       this.shipYaw = Math.atan2(to.x, to.z);
-      this.shipPitch = Math.asin(THREE.MathUtils.clamp(-to.y / to.length(), -1, 1));
+      this.shipPitch = Math.asin(THREE.MathUtils.clamp(-to.y, -1, 1));
       this.rotateShuttle(0, 0);
       this.ship.position.copy(this.shipPos);
       this.camPos.copy(this.shipPos).add(new THREE.Vector3(0, 2000, 6400));
@@ -2093,7 +2126,27 @@ export class ExplorerEngine {
     const w = this.canvas.clientWidth || window.innerWidth;
     const h = this.canvas.clientHeight || window.innerHeight;
     this.renderer.setSize(w, h, false);
-    this.flightCam.aspect = w / h;
+    const aspect = w / h;
+    this.flightCam.aspect = aspect;
+    // A portrait frame squeezes the horizontal field of view: at the
+    // landscape 58° vertical angle an iPhone-width screen sees barely
+    // 29° across, so worlds the wide frame holds easily fall out of
+    // it sideways. In portrait, widen the vertical angle until the
+    // frame is ~53° across (capped at 96° vertical) — the narrow
+    // screen gets back the sideways vision the wide one takes for
+    // granted. Landscape keeps the original 58°.
+    this.flightCam.fov =
+      aspect >= 1
+        ? 58
+        : Math.min(
+            96,
+            Math.max(
+              58,
+              THREE.MathUtils.radToDeg(
+                2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(26.5)) / aspect),
+              ),
+            ),
+          );
     this.flightCam.updateProjectionMatrix();
     this.mapCam.aspect = w / h;
     this.mapCam.updateProjectionMatrix();
