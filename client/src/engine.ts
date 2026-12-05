@@ -127,6 +127,14 @@ function swapInPhoto(
     tex.anisotropy = 4;
     const old = mat.map;
     mat.map = tex;
+    // Planet materials carry the same map as a faint emissive so
+    // their night sides stay readable (see buildScene); keep the
+    // emissive in step with the photograph when it lands.
+    if (mat instanceof THREE.MeshStandardMaterial && mat.emissiveMap) {
+      const oldEmissive = mat.emissiveMap;
+      mat.emissiveMap = tex;
+      if (oldEmissive && oldEmissive !== old) oldEmissive.dispose();
+    }
     if (untint) mat.color.set(0xffffff);
     mat.needsUpdate = true;
     old?.dispose();
@@ -1156,10 +1164,19 @@ export class ExplorerEngine {
     const scene = this.scene;
     scene.background = new THREE.Color(0x04060d);
 
-    // Sun light + a whisper of ambient so night sides aren't pure void.
+    // Sun light + a deliberate fill so night sides stay readable.
+    // In reality the dark side gets almost no light, but for play
+    // the player should still be able to make out the world they're
+    // approaching: a lifted ambient plus a soft hemisphere fill
+    // (starlight / earthshine, in effect) keeps the night side at
+    // roughly a fifth of the day side's brightness — clearly night,
+    // never a pure black void. The planets also carry a faint
+    // emissive copy of their own map (below), so surface detail
+    // survives on the dark side instead of flattening to one tone.
     const sunLight = new THREE.PointLight(0xfff2d8, 2.6, 0, 0);
     scene.add(sunLight);
-    scene.add(new THREE.AmbientLight(0x445577, 1.0));
+    scene.add(new THREE.AmbientLight(0x8fa3c7, 1.55));
+    scene.add(new THREE.HemisphereLight(0x9db4d6, 0x1e2a3d, 0.65));
 
     // The Sun — a real photo of its boiling surface swaps in over the
     // warm base colour as soon as it loads.
@@ -1190,8 +1207,16 @@ export class ExplorerEngine {
     for (const def of BODIES) {
       const group = new THREE.Group();
       const r = displayRadius(def.radiusEarth);
+      const baseTex = planetTexture(def);
       const mat = new THREE.MeshStandardMaterial({
-        map: planetTexture(def),
+        map: baseTex,
+        // Faint self-glow from the world's own texture: this is
+        // what keeps continents, bands and craters legible on the
+        // night side. Kept low (0.24) so the dark side still reads
+        // as night against the lit face.
+        emissive: 0xffffff,
+        emissiveMap: baseTex,
+        emissiveIntensity: 0.24,
         roughness: 0.95,
         metalness: 0,
       });
