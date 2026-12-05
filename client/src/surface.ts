@@ -68,6 +68,41 @@ const PALETTES: Record<string, Palette> = {
     water: 0.30, waterColor: 0x274b4f, sky: 0x4a2f10,
     scatter: "rock", scatterColor: 0x9c6a24, scatterAccent: 0x75501c,
   },
+  ceres: {
+    low: 0x554c42, mid: 0x7d7264, high: 0xa29885, peak: 0xd8cfb8,
+    water: null, waterColor: 0, sky: 0x070605,
+    scatter: "rock", scatterColor: 0x776c5e, scatterAccent: 0x554c42,
+  },
+  io: {
+    low: 0x8a6d1f, mid: 0xc9a227, high: 0xe3cf6a, peak: 0xf7ecc8,
+    water: null, waterColor: 0, sky: 0x0a0803,
+    scatter: "rock", scatterColor: 0x4a3a20, scatterAccent: 0xd96c2c,
+  },
+  europa: {
+    low: 0x9a8a76, mid: 0xcfc0a8, high: 0xe8e0cc, peak: 0xffffff,
+    water: null, waterColor: 0, sky: 0x060608,
+    scatter: "crystal", scatterColor: 0xdfe8ee, scatterAccent: 0xb08954,
+  },
+  ganymede: {
+    low: 0x5d564c, mid: 0x8a8175, high: 0xb5ab9c, peak: 0xe8e2d4,
+    water: null, waterColor: 0, sky: 0x050505,
+    scatter: "rock", scatterColor: 0x7d7466, scatterAccent: 0x5d564c,
+  },
+  callisto: {
+    low: 0x4a423a, mid: 0x6e6459, high: 0x948a7c, peak: 0xcfc6b4,
+    water: null, waterColor: 0, sky: 0x050505,
+    scatter: "rock", scatterColor: 0x655b4f, scatterAccent: 0x4a423a,
+  },
+  enceladus: {
+    low: 0xb9c8d4, mid: 0xdfe9f2, high: 0xf2f7fb, peak: 0xffffff,
+    water: null, waterColor: 0, sky: 0x04060a,
+    scatter: "crystal", scatterColor: 0xeaf4fc, scatterAccent: 0x9fc4de,
+  },
+  charon: {
+    low: 0x5f564c, mid: 0x877c6e, high: 0xada191, peak: 0xd9d0bf,
+    water: null, waterColor: 0, sky: 0x070608,
+    scatter: "rock", scatterColor: 0x7a7061, scatterAccent: 0x5f564c,
+  },
   pluto: {
     low: 0x7d6244, mid: 0xab8c60, high: 0xdbc49c, peak: 0xf8efdb,
     water: null, waterColor: 0, sky: 0x0b0d12,
@@ -88,6 +123,7 @@ const COLLECT_ANG = 0.05; // rad from a beacon centre that counts as found
 const JUMP_V = 9; // units/s at takeoff
 const GRAVITY: Record<string, number> = {
   earth: 22, mars: 11, moon: 6, mercury: 10, titan: 7, pluto: 4.5,
+  ceres: 5, io: 7, europa: 6, ganymede: 6, callisto: 6, enceladus: 4, charon: 4.5,
 };
 const DEFAULT_GRAVITY = 14;
 

@@ -105,6 +105,7 @@ const SSS_TEXTURE =
   "https://images.weserv.nl/?url=www.solarsystemscope.com%2Ftextures%2Fdownload%2F";
 const OMNILUDE_TEXTURE =
   "https://images.weserv.nl/?url=omnilude.com%2Ftextures%2Fcosmos%2F";
+const BJJ_TEXTURE = "https://images.weserv.nl/?url=bjj.mmedia.is%2Fdata%2F";
 const PHOTO_TEXTURES: Record<string, string> = {
   sun: `${SSS_TEXTURE}2k_sun.jpg`,
   mercury: `${SSS_TEXTURE}2k_mercury.jpg`,
@@ -113,13 +114,21 @@ const PHOTO_TEXTURES: Record<string, string> = {
   earthClouds: `${SSS_TEXTURE}2k_earth_clouds.jpg`,
   moon: `${SSS_TEXTURE}2k_moon.jpg`,
   mars: `${SSS_TEXTURE}2k_mars.jpg`,
+  ceres: `${OMNILUDE_TEXTURE}ceres.jpg`,
   jupiter: `${SSS_TEXTURE}2k_jupiter.jpg`,
+  io: `${BJJ_TEXTURE}io%2Fio.jpg`,
+  europa: `${OMNILUDE_TEXTURE}europa.jpg`,
+  ganymede: `${BJJ_TEXTURE}ganymede%2Fganymede.jpg`,
+  callisto: `${BJJ_TEXTURE}callisto%2Fcallisto.jpg`,
   saturn: `${SSS_TEXTURE}2k_saturn.jpg`,
   saturnRing: `${SSS_TEXTURE}2k_saturn_ring_alpha.png&output=png`,
+  enceladus: `${OMNILUDE_TEXTURE}enceladus.jpg`,
   titan: `${OMNILUDE_TEXTURE}titan.jpg`,
   uranus: `${SSS_TEXTURE}2k_uranus.jpg`,
   neptune: `${SSS_TEXTURE}2k_neptune.jpg`,
   pluto: `${OMNILUDE_TEXTURE}pluto.jpg`,
+  charon:
+    "https://images.weserv.nl/?url=speedydelete.com%2Fspace%2Fdata%2Ftextures%2Fnasa%2Fcharon.jpg",
 };
 
 /** Load a photo map and swap it onto a material when it arrives. */
@@ -619,6 +628,72 @@ function planetTexture(def: BodyDef): THREE.Texture {
       blob("#e8b95e", 18, 12, 36, 0.5);
       break;
     }
+    case "io": {
+      // Sulfur plains, frost patches, dark volcanic pits, and the
+      // orange ring of Pele's plume deposits.
+      blob("#b8860b", 26, 16, 52, 0.5);
+      blob("#e8d44d", 24, 12, 40, 0.55);
+      blob("#f2ecd8", 18, 10, 30, 0.6); // sulfur-dioxide frost
+      blob("#5d4a1f", 16, 3, 8, 0.7); // paterae
+      blob("#2e2410", 12, 2, 5, 0.8);
+      g.fillStyle = "#d96c2c";
+      g.globalAlpha = 0.55;
+      g.beginPath();
+      g.ellipse(390, 150, 26, 16, 0.3, 0, Math.PI * 2);
+      g.fill();
+      g.globalAlpha = 1;
+      break;
+    }
+    case "europa": {
+      // Pale ice sheet crossed by rusty lineae.
+      blob("#b8a888", 18, 14, 44, 0.4);
+      blob("#efe8d8", 20, 12, 36, 0.5);
+      g.strokeStyle = "#a05a34";
+      g.globalAlpha = 0.65;
+      for (let i = 0; i < 14; i++) {
+        g.lineWidth = 1 + rnd() * 2.2;
+        g.beginPath();
+        const y0 = rnd() * 256;
+        g.moveTo(rnd() * 160, y0);
+        g.bezierCurveTo(180, y0 + (rnd() - 0.5) * 70, 340, y0 + (rnd() - 0.5) * 70, 512, y0 + (rnd() - 0.5) * 40);
+        g.stroke();
+      }
+      g.globalAlpha = 1;
+      break;
+    }
+    case "ganymede": {
+      // Dark ancient terrain cut by bright grooved bands.
+      blob("#6e6252", 22, 16, 50, 0.55);
+      blob("#c9bfa9", 20, 10, 34, 0.5);
+      blob("#e8e2d2", 26, 2, 6, 0.5); // bright ray craters
+      break;
+    }
+    case "callisto": {
+      // The darkest, most speckled face: bright ice spots on old
+      // dark ground, everywhere.
+      blob("#5d5348", 20, 14, 46, 0.5);
+      blob("#cfc6b2", 90, 1.5, 5, 0.65);
+      blob("#efe9da", 40, 1, 3, 0.7);
+      break;
+    }
+    case "enceladus": {
+      // Near-white fresh ice with faint blue cracks.
+      blob("#c3d5e2", 16, 14, 44, 0.45);
+      blob("#ffffff", 20, 12, 36, 0.5);
+      g.strokeStyle = "#7fa8c4";
+      g.globalAlpha = 0.5;
+      for (let i = 0; i < 7; i++) {
+        g.lineWidth = 1 + rnd() * 1.6;
+        g.beginPath();
+        const y0 = 170 + rnd() * 80;
+        g.moveTo(rnd() * 120, y0);
+        g.lineTo(200 + rnd() * 160, y0 + (rnd() - 0.5) * 24);
+        g.lineTo(420 + rnd() * 92, y0 + (rnd() - 0.5) * 24);
+        g.stroke();
+      }
+      g.globalAlpha = 1;
+      break;
+    }
     case "pluto": {
       blob("#a98d68", 20, 12, 40, 0.6);
       blob("#e6d7bd", 14, 10, 30, 0.7);
@@ -632,7 +707,7 @@ function planetTexture(def: BodyDef): THREE.Texture {
       break;
     }
     default: {
-      // Rocky cratered worlds: Mercury, the Moon.
+      // Rocky cratered worlds: Mercury, the Moon, Ceres, Charon.
       blob("#00000033", 60, 3, 12, 0.35);
       blob("#ffffff2e", 40, 3, 10, 0.3);
       blob("#00000026", 26, 8, 20, 0.3);

@@ -152,6 +152,28 @@ export const BODIES: BodyDef[] = [
     ],
   },
   {
+    id: "ceres",
+    name: "Ceres",
+    kind: "dwarf",
+    au: 2.767,
+    periodYears: 4.6,
+    radiusEarth: 0.0737,
+    color: 0x9a8f83,
+    landable: true,
+    startAngle: 5.5,
+    blurb: "The belt's dwarf planet — the biggest world between Mars and Jupiter, and the only dwarf planet in the inner system.",
+    discoveries: [
+      {
+        title: "The bright spots of Occator",
+        text: "The white patches shining inside Occator crater are salt — left behind when briny water welled up from deep below, reached the surface, and boiled away into space. NASA's Dawn spacecraft mapped them in 2015.",
+      },
+      {
+        title: "Ahuna Mons, the ice volcano",
+        text: "A lone mountain about 4 km tall, standing by itself on the plains — a cryovolcano that once oozed cold, salty mud instead of lava, and may have been active only a few hundred million years ago.",
+      },
+    ],
+  },
+  {
     id: "jupiter",
     name: "Jupiter",
     kind: "planet",
@@ -177,6 +199,98 @@ export const BODIES: BodyDef[] = [
     ],
   },
   {
+    id: "io",
+    name: "Io",
+    kind: "moon",
+    parent: "jupiter",
+    au: 149000,
+    periodYears: 1.769 / 365.25,
+    radiusEarth: 0.2857,
+    color: 0xd9b84a,
+    landable: true,
+    startAngle: 0.7,
+    blurb: "The most volcanic world known — over 400 volcanoes repaint its face without pause.",
+    discoveries: [
+      {
+        title: "Loki Patera",
+        text: "The most powerful volcano in the solar system: a lava lake about 200 km across that periodically overturns, flooding itself with fresh lava in a wave that takes months to cross it.",
+      },
+      {
+        title: "A world with no craters",
+        text: "Io has essentially no impact craters. Its volcanoes bury every scar so fast that the surface is the youngest in the solar system — in places, younger than the spacecraft that photographed it.",
+      },
+    ],
+  },
+  {
+    id: "europa",
+    name: "Europa",
+    kind: "moon",
+    parent: "jupiter",
+    au: 237000,
+    periodYears: 3.551 / 365.25,
+    radiusEarth: 0.2449,
+    color: 0xd8cbb2,
+    landable: true,
+    startAngle: 2.6,
+    blurb: "An ice shell over a global salt ocean — one of the most promising places anywhere to look for life.",
+    discoveries: [
+      {
+        title: "The hidden ocean",
+        text: "Beneath Europa's cracked ice shell hides a global salt-water ocean — possibly twice the volume of all Earth's oceans combined, kept liquid by Jupiter's tidal squeezing.",
+      },
+      {
+        title: "The red cracks",
+        text: "The rusty lines criss-crossing Europa are cracks in the ice, stained by salts that welled up from the ocean below — the sea, signing its name on the surface.",
+      },
+    ],
+  },
+  {
+    id: "ganymede",
+    name: "Ganymede",
+    kind: "moon",
+    parent: "jupiter",
+    au: 379000,
+    periodYears: 7.155 / 365.25,
+    radiusEarth: 0.4132,
+    color: 0x9a8d7a,
+    landable: true,
+    startAngle: 4.4,
+    blurb: "The largest moon in the solar system — bigger than Mercury, and the only moon with its own magnetic field.",
+    discoveries: [
+      {
+        title: "Bigger than a planet",
+        text: "At 5,268 km across, Ganymede is the largest moon in the solar system — wider than the planet Mercury, and only a little smaller than Mars.",
+      },
+      {
+        title: "Auroras that rock",
+        text: "Ganymede generates its own magnetic field, and auroras dance at its poles. The way those auroras rock back and forth revealed a salty ocean hiding about 100 km under the ice.",
+      },
+    ],
+  },
+  {
+    id: "callisto",
+    name: "Callisto",
+    kind: "moon",
+    parent: "jupiter",
+    au: 666000,
+    periodYears: 16.689 / 365.25,
+    radiusEarth: 0.3781,
+    color: 0x8a7d6d,
+    landable: true,
+    startAngle: 5.6,
+    blurb: "The most cratered world known — an ancient surface that has sat nearly unchanged for four billion years.",
+    discoveries: [
+      {
+        title: "Valhalla",
+        text: "The bright bullseye rings of the Valhalla impact basin spread some 3,800 km across Callisto's face — one of the largest impact structures in the solar system, from a blow struck billions of years ago.",
+      },
+      {
+        title: "The oldest landscape",
+        text: "Callisto's dark, crater-saturated ground is about four billion years old — the oldest, least changed landscape in the solar system. Nothing has resurfaced it since the planets were young.",
+      },
+    ],
+  },
+  {
     id: "saturn",
     name: "Saturn",
     kind: "planet",
@@ -187,7 +301,7 @@ export const BODIES: BodyDef[] = [
     color: 0xe3cf9e,
     landable: false,
     hazard:
-      "Saturn is a gas giant with no solid surface to stand on. The shuttle scans it from orbit — and can hop down to its moon Titan.",
+      "Saturn is a gas giant with no solid surface to stand on. The shuttle scans it from orbit — and can hop down to its moons Enceladus and Titan.",
     startAngle: 4.6,
     blurb: "The ringed jewel of the outer system.",
     discoveries: [
@@ -198,6 +312,29 @@ export const BODIES: BodyDef[] = [
       {
         title: "A world that floats",
         text: "Saturn's average density is lower than water — in a big enough ocean, the whole planet would float.",
+      },
+    ],
+  },
+  {
+    id: "enceladus",
+    name: "Enceladus",
+    kind: "moon",
+    parent: "saturn",
+    au: 215000,
+    periodYears: 1.37 / 365.25,
+    radiusEarth: 0.0395,
+    color: 0xe8f1f8,
+    landable: true,
+    startAngle: 4.9,
+    blurb: "A brilliant white ice moon spraying its ocean into space from cracks at its south pole.",
+    discoveries: [
+      {
+        title: "The tiger stripes",
+        text: "Four long cracks near the south pole — the 'tiger stripes' — spray jets of salty ocean water into space. NASA's Cassini spacecraft flew straight through the spray and tasted the sea it came from.",
+      },
+      {
+        title: "The brightest world",
+        text: "Fresh ice constantly repaves Enceladus, making it the most reflective body in the solar system — its surface bounces back nearly all the sunlight that falls on it, brighter than fresh snow.",
       },
     ],
   },
@@ -291,6 +428,29 @@ export const BODIES: BodyDef[] = [
       {
         title: "A wobbling family",
         text: "Pluto and its largest moon Charon are so close in size that they orbit a point in empty space between them, waltzing around each other like a double planet.",
+      },
+    ],
+  },
+  {
+    id: "charon",
+    name: "Charon",
+    kind: "moon",
+    parent: "pluto",
+    au: 46500,
+    periodYears: 6.387 / 365.25,
+    radiusEarth: 0.0951,
+    color: 0xa79a86,
+    landable: true,
+    startAngle: 0.9,
+    blurb: "Pluto's great companion — half its size, so the two waltz around a point in empty space between them.",
+    discoveries: [
+      {
+        title: "Mordor Macula",
+        text: "Charon's north pole wears a dark red cap, nicknamed Mordor. Gas escaping from Pluto settles there and freezes through the century-long winter; when spring sunlight returns, it bakes the frost into red tar.",
+      },
+      {
+        title: "The great chasm",
+        text: "A system of canyons over 1,600 km long — and in places twice as deep as the Grand Canyon — cuts across Charon, as if the little moon once stretched and cracked its own crust apart.",
       },
     ],
   },

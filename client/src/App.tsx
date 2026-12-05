@@ -525,24 +525,25 @@ export function App() {
                     <p className="text-sm leading-snug text-[#c6d2e4]">
                       {proximity.body.blurb}
                     </p>
-                    {/* Saturn's Titan course-setter lives in the
-                        dropdown now, under the blurb: as a fourth
-                        button on the resting row it always wrapped
-                        to a second row and pushed the box below the
-                        mini-map's bottom line. In the opened
-                        dropdown — which only exists while the
-                        player is reading about Saturn — it costs
-                        the resting layout nothing. */}
-                    {!proximity.body.landable && proximity.body.id === "saturn" && (
+                    {/* A parent world's moon course-setters live in
+                        the dropdown, under the blurb: as extra buttons
+                        on the resting row they wrapped to a second row
+                        and pushed the box below the mini-map's bottom
+                        line (the old Saturn/Titan button did exactly
+                        that). In the opened dropdown — which only
+                        exists while the player is reading about the
+                        world — they cost the resting layout nothing. */}
+                    {BODIES.filter((m) => m.parent === proximity.body.id).map((m) => (
                       <button
+                        key={m.id}
                         type="button"
-                        aria-label="Set course for Titan"
-                        onClick={() => pickTarget("titan")}
-                        className="mt-2 border border-[#6fd8e7]/60 px-2 py-1.5 font-mono text-[10px] tracking-wide text-[#6fd8e7]"
+                        aria-label={`Set course for ${m.name}`}
+                        onClick={() => pickTarget(m.id)}
+                        className="mt-2 mr-2 border border-[#6fd8e7]/60 px-2 py-1.5 font-mono text-[10px] tracking-wide text-[#6fd8e7]"
                       >
-                        ITS MOON TITAN IS LANDABLE — SET COURSE →
+                        ITS MOON {m.name.toUpperCase()} IS LANDABLE — SET COURSE →
                       </button>
-                    )}
+                    ))}
                   </div>
                 )}
               </>
@@ -818,7 +819,9 @@ export function App() {
             <p className="mt-3 font-mono text-[10px] leading-relaxed text-[#5f7189]">
               Every sphere wears its real photograph, from NASA mission imagery:
               Sun, planets, Moon & Saturn's rings via Solar System Scope (CC BY 4.0);
-              Titan (Cassini) & Pluto (New Horizons) via Omnilude Cosmos.
+              Titan, Europa, Enceladus, Ceres & Pluto via Omnilude Cosmos;
+              Io, Ganymede & Callisto maps by Björn Jónsson (Voyager & Galileo images);
+              Charon (New Horizons) via the SpeedyDelete texture archive.
             </p>
             <p className="mt-2 font-mono text-[10px] tracking-widest text-[#8fa3bf]">
               © 2026 Brant Fuller
