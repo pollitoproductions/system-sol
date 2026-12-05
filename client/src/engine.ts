@@ -218,24 +218,6 @@ function discTexture(inner: string, outer: string): THREE.Texture {
   return t;
 }
 
-/** A plain stroked ring, drawn once, for the nav target marker: a
- *  sprite wearing this always faces the camera, so the ring reads as
- *  a circle around the target world from any angle. */
-function targetRingTexture(): THREE.Texture {
-  const { c, g } = makeCanvas(128, 128);
-  g.strokeStyle = "rgba(111,216,231,0.95)";
-  g.lineWidth = 7;
-  g.beginPath();
-  g.arc(64, 64, 54, 0, Math.PI * 2);
-  g.stroke();
-  g.strokeStyle = "rgba(111,216,231,0.35)";
-  g.lineWidth = 16;
-  g.beginPath();
-  g.arc(64, 64, 50, 0, Math.PI * 2);
-  g.stroke();
-  return new THREE.CanvasTexture(c);
-}
-
 // ---------------------------------------------------------------------
 // The sky: a painted equirectangular star texture — the constellations
 // that are actually around us, kept quiet. Not a JWST wall of nebula:
@@ -960,9 +942,6 @@ export class ExplorerEngine {
   private mapTapStart: { x: number; y: number; pointerId: number } | null = null;
 
   private target: BodyNode | null = null;
-  /** Cyan ring sprite riding the nav target's world, so a set course
-   *  is something you can SEE out there, not just a name in the menu. */
-  private targetMark: THREE.Sprite | null = null;
   // Map zoom focus: the point OrbitControls zooms toward. Without one
   // the controls target stays at the origin, so every pinch zoom dives
   // straight at the Sun no matter where you're looking. A focus follows
@@ -1147,13 +1126,11 @@ export class ExplorerEngine {
     glow.scale.setScalar(192000);
     scene.add(glow);
 
-    // The nav target marker: a pulsing cyan ring around whichever
-    // world the course is set for (hidden until one is).
-    this.targetMark = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: targetRingTexture(), transparent: true, depthWrite: false }),
-    );
-    this.targetMark.visible = false;
-    scene.add(this.targetMark);
+    // No marker is drawn around the nav target in the flight view:
+    // a ring or glow halo around a world reads as an aura hanging on
+    // it, and the player asked for it gone. A set course is shown on
+    // the mini-map instead (blinking ring + course line), where a
+    // marker belongs.
 
     // The sky: a painted star texture — the real constellations at
     // their real places, a faint Milky Way, thousands of field stars
@@ -1412,6 +1389,12 @@ export class ExplorerEngine {
     return this.shipPos.clone();
   }
 
+  /** World-space velocity (units/s) — the mini-map's caret points
+   *  along it, so the arrow shows the direction of travel. */
+  shipVelocity(): THREE.Vector3 {
+    return this.vel.clone();
+  }
+
   getTargetDistance(): number | null {
     if (!this.target) return null;
     return this.shipPos.distanceTo(this.target.group.position);
@@ -1443,7 +1426,6 @@ export class ExplorerEngine {
 
     if (this.mode !== "map" && this.mode !== "surface") this.updateProximity();
     this.updateTargetInfo();
-    this.updateTargetMark();
     this.updateOrbitInfo();
     this.updateVelocityInfo();
 
@@ -1681,23 +1663,6 @@ export class ExplorerEngine {
   private updateTargetInfo() {
     if (!this.target) return;
     this.events.onTarget(this.target.def, this.shipPos.distanceTo(this.target.group.position));
-  }
-
-  /** Keep the target ring glued to its world, gently pulsing so the
-   *  eye catches it against the starfield. On foot it stands down —
-   *  you're standing on a world, not navigating to one. */
-  private updateTargetMark() {
-    const mark = this.targetMark;
-    if (!mark) return;
-    if (!this.target || this.mode === "surface") {
-      mark.visible = false;
-      return;
-    }
-    const r = displayRadius(this.target.def.radiusEarth);
-    const pulse = 1 + 0.07 * Math.sin(this.clock.elapsedTime * 3);
-    mark.position.copy(this.target.group.position);
-    mark.scale.setScalar(r * 3.1 * pulse);
-    mark.visible = true;
   }
 
   // ------------------------------------------------------- orbit capture

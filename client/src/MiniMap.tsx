@@ -54,16 +54,30 @@ export function MiniMap({
       scene.add(dot);
       dots.set(def.id, dot);
     }
+    // Your blip is a caret — a flat arrowhead lying in the system's
+    // plane — not a dot: it POINTS along your direction of travel, so
+    // the map answers "which way am I going" as well as "where am I".
+    // It renders on top of everything (no depth test): the old round
+    // blip spawned inside Earth's much bigger dot and was swallowed
+    // by it, so your own mark was the one thing the map hid.
+    const caretGeo = new THREE.ConeGeometry(120000, 420000, 20);
+    caretGeo.rotateX(-Math.PI / 2); // tip from +Y to -Z: up-screen at yaw 0
     const shipMark = new THREE.Mesh(
-      new THREE.OctahedronGeometry(20000),
-      new THREE.MeshBasicMaterial({ color: 0xf2b544 }),
+      caretGeo,
+      new THREE.MeshBasicMaterial({ color: 0xf2b544, depthTest: false, transparent: true }),
     );
+    shipMark.renderOrder = 20;
     scene.add(shipMark);
+    let caretYaw = 0; // kept while nearly stopped, so the arrow holds its heading
+    const targetRingMat = new THREE.MeshBasicMaterial({
+      color: 0x6fd8e7, side: THREE.DoubleSide, transparent: true, depthTest: false,
+    });
     const targetRing = new THREE.Mesh(
-      new THREE.RingGeometry(70400, 83200, 32),
-      new THREE.MeshBasicMaterial({ color: 0x6fd8e7, side: THREE.DoubleSide, transparent: true }),
+      new THREE.RingGeometry(190000, 235000, 40),
+      targetRingMat,
     );
     targetRing.rotation.x = -Math.PI / 2;
+    targetRing.renderOrder = 19;
     scene.add(targetRing);
     // The course line: a straight cyan thread from your blip to the
     // target's, so "where am I, where is it, which way do I fly" is
@@ -93,20 +107,27 @@ export function MiniMap({
         }
         const sp = engine.shipPosition();
         shipMark.position.copy(sp);
-        shipMark.rotation.y += 0.05;
+        // Point the caret along the horizontal direction of travel.
+        // Below ~0.5 km/s the heading is noise, so the last real
+        // heading is kept — an anchored ship's arrow stays put
+        // instead of spinning on rounding error.
+        const v = engine.shipVelocity();
+        if (Math.hypot(v.x, v.z) > 500) {
+          caretYaw = Math.atan2(-v.x, -v.z);
+        }
+        shipMark.rotation.y = caretYaw;
         // A gentle breathing pulse on your own blip — it's the one
         // mark on this map that is YOU, it should be findable at a
         // glance among eleven still dots.
-        shipMark.scale.setScalar(1 + 0.22 * Math.sin(performance.now() / 280));
+        shipMark.scale.setScalar(1 + 0.18 * Math.sin(performance.now() / 280));
         if (targetId) {
           const tp = engine.bodyPosition(targetId);
           if (tp) {
             targetRing.position.copy(tp);
             targetRing.visible = true;
-            // The target ring pulses too, slower and wider than the
-            // ship's, so the two ends of the course read differently.
-            const s = 1 + 0.3 * Math.sin(performance.now() / 420);
-            targetRing.scale.setScalar(s);
+            // The marked world BLINKS — a hard on/off, not a fade —
+            // so the eye catches it among the steady planet dots.
+            targetRingMat.opacity = performance.now() % 1000 < 620 ? 1 : 0.07;
             coursePos.setXYZ(0, sp.x, sp.y, sp.z);
             coursePos.setXYZ(1, tp.x, tp.y, tp.z);
             coursePos.needsUpdate = true;

@@ -11,6 +11,7 @@ const WARP_STEPS = [0, 1, 5, 20] as const;
 
 export function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<ExplorerEngine | null>(null);
   const queryClient = useQueryClient();
 
@@ -48,6 +49,50 @@ export function App() {
     const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener("fullscreenchange", onFsChange);
     return () => document.removeEventListener("fullscreenchange", onFsChange);
+  }, []);
+
+  // Pin the game root to the VISUAL viewport — the rectangle the
+  // player actually sees — and keep it pinned as that rectangle
+  // moves. CSS sizes (100dvh, 100%) resolve against the LAYOUT
+  // viewport; in a phone WebView, landscape above all, the two can
+  // disagree (browser chrome coming and going, the host shell's
+  // scrollable wrapper, a viewport that settles a beat after
+  // rotation). When they do, the game is drawn into the
+  // wrong-shaped box — the scene stretches flat — while taps are
+  // hit-tested in visual coordinates and land beside the buttons
+  // they were aimed at: the two complaints always arrived together
+  // because they are one bug. Sizing the root from visualViewport
+  // (position AND size, re-applied on its resize and scroll) makes
+  // the drawn frame and the hit frame the same frame by
+  // construction — the canvas the engine refits every frame and
+  // every button live inside this one box. The 100dvh inline style
+  // stays as the fallback for the first paint and for any browser
+  // without a visualViewport.
+  useEffect(() => {
+    const el = rootRef.current;
+    const vv = window.visualViewport;
+    if (!el || !vv) return;
+    let raf = 0;
+    const apply = () => {
+      el.style.left = `${vv.offsetLeft}px`;
+      el.style.top = `${vv.offsetTop}px`;
+      el.style.width = `${vv.width}px`;
+      el.style.height = `${vv.height}px`;
+    };
+    const onChange = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(apply);
+    };
+    apply();
+    vv.addEventListener("resize", onChange);
+    vv.addEventListener("scroll", onChange);
+    window.addEventListener("orientationchange", onChange);
+    return () => {
+      cancelAnimationFrame(raf);
+      vv.removeEventListener("resize", onChange);
+      vv.removeEventListener("scroll", onChange);
+      window.removeEventListener("orientationchange", onChange);
+    };
   }, []);
 
   const toggleFullscreen = useCallback(() => {
@@ -235,6 +280,7 @@ export function App() {
 
   return (
     <div
+      ref={rootRef}
       className="fixed left-0 top-0 h-full w-full overflow-hidden bg-[#04060d] text-[#eef2ff] select-none"
       style={{ height: "100dvh" }}
     >
