@@ -343,17 +343,18 @@ export function App() {
         </div>
       </div>
 
-      {/* ---------- bottom action stack: approach / orbit prompts ---------- */}
-      {/* One slim stack pinned just above the flight buttons. The approach
-          prompt used to be a tall card floating mid-screen that covered the
-          ship and the body ahead; now it is a compact bar — range label,
-          body name, an ABOUT toggle for the blurb, and the LAND / SCAN
-          button on one row, with secondary actions on a short row of
-          their own. The orbit banner and the enter-orbit prompt share the
-          same stack so the three never overlap each other or the
-          LOOK / ANCHOR buttons below. */}
+      {/* ---------- top action stack: approach / orbit prompts ---------- */}
+      {/* The approach prompt used to be a tall card floating mid-screen,
+          then a slim bar pinned just above the flight buttons; the
+          player asked for it up top instead, as an information bar:
+          it now hangs directly underneath the top bar — under the
+          speedometer — with its top edge flush with the bottom of the
+          mini-map, so the top of the screen is one instrument cluster
+          and the middle of the view stays clear. The orbit banner and
+          the enter-orbit prompt share the same stack so the three
+          never overlap each other. */}
       {inFlight && started && !card && (showApproach || orbitInfo.captured || orbitInfo.available) && (
-        <div className="hud-stack absolute inset-x-0 flex flex-col items-center gap-2 px-3 pl-safe pr-safe">
+        <div className="hud-stack-top absolute inset-x-0 flex flex-col items-center gap-2 px-3 pl-safe pr-safe">
           {showApproach && (
             <div
               className={`w-full max-w-md border bg-[#04060d]/90 px-3 py-2 shadow-[0_0_24px_rgba(0,0,0,0.6)] ${
@@ -1175,9 +1176,17 @@ export function App() {
         }
         .ctl-round:active { background: #6fd8e7; color: #04060d; }
 
-        /* Prompt stacks (approach bar, surface discovery card) float
+        /* Prompt stacks (surface discovery card) float
            just above the round buttons: button height + gap. */
         .hud-stack { bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
+
+        /* The flight prompt stack is an information bar up top: it
+           hangs from the top bar with its top edge FLUSH with the
+           bottom of the mini-map — top-bar offset (top-6 = 24px,
+           plus the safe-area inset the bar's pt-safe adds) + the
+           mini-map's 132px. No gap: the card touches the map's
+           bottom edge, one cluster of instruments. */
+        .hud-stack-top { top: calc(24px + env(safe-area-inset-top, 0px) + 132px); }
 
         /* Short landscape screens — a phone on its side is only
            ~360–430px tall. At full size the HUD spends that height
@@ -1203,6 +1212,9 @@ export function App() {
           }
           .ctl-second { right: 80px; }
           .hud-stack { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+          /* Same flush fit in the shrunk landscape chrome: top bar
+             drops to 12px and the mini-map to 92px. */
+          .hud-stack-top { top: calc(12px + env(safe-area-inset-top, 0px) + 92px); }
           .map-desc { display: none; }
           .start-card { max-width: 620px; padding: 14px 18px; }
           .surface-banner { padding-top: 6px; padding-bottom: 6px; }

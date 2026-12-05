@@ -60,13 +60,31 @@ export function MiniMap({
     // It renders on top of everything (no depth test): the old round
     // blip spawned inside Earth's much bigger dot and was swallowed
     // by it, so your own mark was the one thing the map hid.
-    const caretGeo = new THREE.ConeGeometry(120000, 420000, 20);
+    // SIZE IS LOAD-BEARING: the camera frames ~23 million units
+    // across 132 px (~177k units per pixel), so the first caret —
+    // 420k long, 240k wide — drew at barely 2×1 px and was for all
+    // practical purposes invisible (worse in landscape, where the
+    // map shrinks to 92 px). This one is ~1.3M long (~7 px) with a
+    // slightly larger near-black twin underneath as an outline, so
+    // the amber head reads against bright planet dots and the pale
+    // orbit rings alike.
+    const shipMark = new THREE.Group();
+    const outlineGeo = new THREE.ConeGeometry(500000, 1560000, 20);
+    outlineGeo.rotateX(-Math.PI / 2); // tip from +Y to -Z: up-screen at yaw 0
+    const outline = new THREE.Mesh(
+      outlineGeo,
+      new THREE.MeshBasicMaterial({ color: 0x04060d, depthTest: false, transparent: true }),
+    );
+    outline.renderOrder = 19;
+    shipMark.add(outline);
+    const caretGeo = new THREE.ConeGeometry(380000, 1300000, 20);
     caretGeo.rotateX(-Math.PI / 2); // tip from +Y to -Z: up-screen at yaw 0
-    const shipMark = new THREE.Mesh(
+    const caret = new THREE.Mesh(
       caretGeo,
       new THREE.MeshBasicMaterial({ color: 0xf2b544, depthTest: false, transparent: true }),
     );
-    shipMark.renderOrder = 20;
+    caret.renderOrder = 20;
+    shipMark.add(caret);
     scene.add(shipMark);
     let caretYaw = 0; // kept while nearly stopped, so the arrow holds its heading
     const targetRingMat = new THREE.MeshBasicMaterial({
