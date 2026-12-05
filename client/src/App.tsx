@@ -223,19 +223,34 @@ export function App() {
     >
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-label="Solar system flight view" />
 
-      {/* ---------- top-left: mini map + target readout ---------- */}
-      <div className="pointer-events-none absolute left-3 top-3 flex flex-col gap-2 pt-safe pl-safe">
-        {mode !== "map" && mode !== "surface" && (
-          <MiniMap engineRef={engineRef} targetId={target?.body.id ?? null} onOpen={openMap} />
-        )}
+      {/* ---------- top bar: mini map · speedometer · menu ---------- */}
+      {/* One row across the top of the flight view: the mini-map on
+          the left, the ☰ MENU button on the right, and the velocity
+          readout — the speedometer — in the space between them, up
+          where the pilot's eye already is. The log, full screen, time
+          warp, and discoveries count used to sit in a stack under the
+          MENU button, but the player asked for them off the flight
+          screen entirely: they live only in the menu's FLIGHT DECK
+          section now, so this ☰ MENU button is the one way in. (In
+          map mode the map panel owns the top of the screen and
+          carries its own ☰ MENU button under ✕ FLY; on the surface
+          the surface HUD has its own MENU.) */}
+      <div className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2 pt-safe pl-safe pr-safe">
+        <div className="w-[132px] shrink-0">
+          {mode !== "map" && mode !== "surface" && (
+            <MiniMap engineRef={engineRef} targetId={target?.body.id ?? null} onOpen={openMap} />
+          )}
+        </div>
         {/* Velocity readout: the Generation Ship's always-on nav
-            number, under the map where that game's lives too. Space
-            has no drag, so without this the only way to tell you're
-            drifting is watching the stars crawl — now the number and
-            the DRIFTING / ANCHORED state say it outright. */}
+            number. Space has no drag, so without this the only way to
+            tell you're drifting is watching the stars crawl — now the
+            number and the DRIFTING / ANCHORED state say it outright.
+            The box flexes into whatever room the map and the MENU
+            button leave it, so a long state word wraps inside the box
+            instead of pushing either neighbour around. */}
         {started && inFlight && !card && (
           <div
-            className="border border-[#22314d] bg-[#04060d]/80 px-3 py-2"
+            className="min-w-0 flex-1 border border-[#22314d] bg-[#04060d]/80 px-2 py-2 text-center"
             role="status"
             aria-label={`Velocity ${velText} kilometres per second — ${velState.text}`}
           >
@@ -246,33 +261,24 @@ export function App() {
             >
               {velText} <span className="text-[12px] font-normal">km/s</span>
             </div>
-            <div className={`font-mono text-[11px] tracking-widest ${velState.cls}`}>
+            <div className={`font-mono text-[11px] leading-snug tracking-widest ${velState.cls}`}>
               {velState.text}
             </div>
           </div>
         )}
+        <div className="shrink-0">
+          {mode !== "surface" && mode !== "map" && (
+            <button
+              type="button"
+              aria-label="Open menu"
+              onClick={() => setMenuOpen(true)}
+              className="pointer-events-auto border border-[#22314d] bg-[#04060d]/80 px-3 py-2 font-mono text-[12px] tracking-widest text-[#eef2ff]"
+            >
+              ☰ MENU
+            </button>
+          )}
+        </div>
       </div>
-
-      {/* ---------- top-right: menu button only ---------- */}
-      {/* The log, full screen, time warp, and discoveries count used to
-          sit in a stack under this button, but the player asked for them
-          off the flight screen entirely: they live only in the menu's
-          FLIGHT DECK section now. This ☰ MENU button is the one way in,
-          so the flight view stays clean. (In map mode the map panel owns
-          the top of the screen and carries its own ☰ MENU button under
-          ✕ FLY; on the surface the surface HUD has its own MENU.) */}
-      {mode !== "surface" && mode !== "map" && (
-      <div className="absolute right-3 top-3 flex flex-col items-end gap-2 pt-safe pr-safe">
-        <button
-          type="button"
-          aria-label="Open menu"
-          onClick={() => setMenuOpen(true)}
-          className="border border-[#22314d] bg-[#04060d]/80 px-3 py-2 font-mono text-[12px] tracking-widest text-[#eef2ff]"
-        >
-          ☰ MENU
-        </button>
-      </div>
-      )}
 
       {/* ---------- bottom action stack: approach / orbit prompts ---------- */}
       {/* One slim stack pinned just above the flight buttons. The approach
@@ -593,7 +599,7 @@ export function App() {
             <ul className="mt-3 space-y-1 font-mono text-[12px] text-[#8fa3bf]">
               <li>· TAP THE MAP (TOP LEFT) to swing the whole system in 3D, pick a target — and zoom right in on any world, not just the Sun</li>
               <li>· LEFT STICK / W S thrust · DRAG / RIGHT STICK steers · ANCHOR stops you</li>
-              <li>· VELOCITY (TOP LEFT): if it isn't 0.0 you're drifting — there's no drag in space, so hold ANCHOR until it reads ANCHORED</li>
+              <li>· VELOCITY (TOP CENTRE, BETWEEN THE MAP AND THE MENU): if it isn't 0.0 you're drifting — there's no drag in space, so hold ANCHOR until it reads ANCHORED</li>
               <li>· SOUND: the Generation Ship's engine hum and thruster burn — the volume slider is in the menu</li>
               <li>· GET CLOSE TO ANY WORLD — PLANET OR MOON — THEN ◎ ENTER ORBIT: the shuttle matches its speed and circles it; then LAND or SCAN</li>
               <li>· ON FOOT: walk to the light beams · SPACE / JUMP hops (floatier on small worlds)</li>
@@ -895,7 +901,7 @@ export function App() {
               <ul className="mt-2 space-y-1.5 text-sm leading-relaxed text-[#c6d2e4]">
                 <li>· LEFT STICK / W S — thrust forward and back</li>
                 <li>· DRAG or RIGHT STICK — steer (STEER mode) or look around (LOOK mode); tap the round button bottom right to switch</li>
-                <li>· ANCHOR — it's a gravity anchor: hold it and it kills your speed; the VELOCITY readout (top left) shows it falling to zero</li>
+                <li>· ANCHOR — it's a gravity anchor: hold it and it kills your speed; the VELOCITY readout (top centre) shows it falling to zero</li>
                 <li>· No drag in space: you coast until you drop the anchor</li>
                 <li>· Get close to any world — planet or moon — then ◎ ENTER ORBIT: the shuttle matches its speed and circles it; then LAND or SCAN</li>
                 <li>· Time warp (in the menu's FLIGHT DECK) speeds up or pauses the planets' orbits</li>

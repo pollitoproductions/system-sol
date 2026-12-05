@@ -1568,7 +1568,9 @@ export class ExplorerEngine {
     const center = cap.node.group.position;
     // The intercept: whatever offset you captured from decays away
     // while the orbit point itself rides along with the moving body.
-    cap.residual.multiplyScalar(Math.exp(-1.6 * dt));
+    // It settles fast — capture is a placement, not a voyage, and a
+    // long spiral-in would mean a long burn to sit and listen to.
+    cap.residual.multiplyScalar(Math.exp(-3.2 * dt));
     if (cap.residual.lengthSq() < 0.002) cap.residual.set(0, 0, 0);
     this.shipPos.copy(center).addScaledVector(dir, cap.orbitR).add(cap.residual);
     // Velocity = the body's own + the orbital swing, so releasing the
@@ -1585,8 +1587,15 @@ export class ExplorerEngine {
       this.shipPitch = Math.asin(THREE.MathUtils.clamp(-to.y / to.length(), -1, 1));
       this.rotateShuttle(0, 0);
     }
-    this.flame.visible = cap.residual.lengthSq() > 0.05; // burning during the intercept
-    this.soundThrust = this.flame.visible ? 0.7 : 0; // the burn sounds too
+    // The intercept flame shows while the ship settles onto its
+    // orbit path, but the BURN SOUND only covers the first stretch of
+    // the settle — while there is still real distance to close. Once
+    // the offset is small the capture goes quiet: a held orbit is
+    // just the low flight hum, not a burn you have to listen to the
+    // whole time you're circling a world.
+    const closing = cap.residual.length();
+    this.flame.visible = closing > 0.25;
+    this.soundThrust = closing > 2500 ? 0.7 : 0;
     this.retroL.visible = this.retroR.visible = false;
     this.sideL.visible = this.sideR.visible = false;
     this.updateChaseCamera(dt, this.forward());
