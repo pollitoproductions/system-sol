@@ -1,0 +1,7 @@
+node_modules/
+dist/
+dist-cvm/
+.space-build/
+.bun-cache/
+app.db
+.tsbuildinfo*

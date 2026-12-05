@@ -1,0 +1,1003 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "./api";
+import { BODIES, BODY_BY_ID, type BodyDef } from "./planets";
+import { ExplorerEngine, type MapFocus, type ProximityInfo } from "./engine";
+import { MiniMap } from "./MiniMap";
+
+type UiMode = "flight" | "map" | "landing" | "surface" | "takeoff";
+
+const WARP_STEPS = [0, 1, 5, 20] as const;
+
+function distLabel(units: number): string {
+  // Earth's orbit radius = 800000 units = 1 AU ≈ 150M km.
+  const mkm = (units / 800000) * 150;
+  if (mkm >= 100) return `${Math.round(mkm)}M km`;
+  return `${mkm.toFixed(1)}M km`;
+}
+
+export function App() {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const engineRef = useRef<ExplorerEngine | null>(null);
+  const queryClient = useQueryClient();
+
+  const [started, setStarted] = useState(false);
+  const [mode, setMode] = useState<UiMode>("flight");
+  const [proximity, setProximity] = useState<ProximityInfo | null>(null);
+  const [orbitInfo, setOrbitInfo] = useState<{ available: BodyDef | null; captured: BodyDef | null }>({
+    available: null,
+    captured: null,
+  });
+  const [target, setTarget] = useState<{ body: BodyDef; dist: number } | null>(null);
+  const [warp, setWarp] = useState<number>(1);
+  const [card, setCard] = useState<{ body: BodyDef; method: "orbit" } | null>(null);
+  const [lookSteer, setLookSteer] = useState<"steer" | "look">("steer");
+  const [surfaceBody, setSurfaceBody] = useState<BodyDef | null>(null);
+  const [surfaceFound, setSurfaceFound] = useState(0);
+  const [foundCard, setFoundCard] = useState<{ body: BodyDef; index: number } | null>(null);
+  const [logOpen, setLogOpen] = useState(false);
+  const [mapFocus, setMapFocus] = useState<MapFocus>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  // Body id whose blurb is expanded in the slim approach bar (null = the
+  // bar stays one row tall so the view ahead stays clear).
+  const [blurbFor, setBlurbFor] = useState<string | null>(null);
+  const lastTargetPush = useRef(0);
+
+  useEffect(() => {
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => document.removeEventListener("fullscreenchange", onFsChange);
+  }, []);
+
+  const toggleFullscreen = useCallback(() => {
+    try {
+      if (document.fullscreenElement) {
+        void document.exitFullscreen().catch(() => {});
+      } else {
+        const p = document.documentElement.requestFullscreen?.();
+        if (p) void p.catch(() => {});
+      }
+    } catch {
+      // Fullscreen unsupported (e.g. iPhone Safari for non-video content):
+      // the layout already fills the visible screen via 100dvh sizing.
+    }
+  }, []);
+
+  const log = useQuery({ queryKey: ["log"], queryFn: () => api.getLog({}) });
+  const logged = new Map(
+    (log.data?.discoveries ?? []).map((d) => [d.bodyId, d] as const),
+  );
+
+  const record = useMutation({
+    mutationFn: (args: { bodyId: string; method: "landed" | "orbit" }) =>
+      api.logDiscovery(args),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["log"] }),
+    onError: (e) => setErrorMsg(e instanceof Error ? e.message : String(e)),
+  });
+  const reset = useMutation({
+    mutationFn: () => api.resetLog({}),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["log"] });
+      setConfirmReset(false);
+    },
+    onError: (e) => setErrorMsg(e instanceof Error ? e.message : String(e)),
+  });
+
+  const recordRef = useRef(record.mutate);
+  recordRef.current = record.mutate;
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const engine = new ExplorerEngine(canvas, {
+      onProximity: (info) => setProximity(info),
+      onOrbitInfo: (info) => setOrbitInfo(info),
+      onTarget: (body, dist) => {
+        const now = performance.now();
+        if (!body) {
+          setTarget(null);
+          return;
+        }
+        if (now - lastTargetPush.current > 200) {
+          lastTargetPush.current = now;
+          setTarget({ body, dist });
+        }
+      },
+      onEnterSurface: (body) => {
+        setMode("surface");
+        setSurfaceBody(body);
+        setSurfaceFound(0);
+        setFoundCard(null);
+      },
+      onDiscoveryFound: (body, index, foundCount) => {
+        setSurfaceFound(foundCount);
+        setFoundCard({ body, index });
+        // Reaching the first discovery site on foot is what logs the body.
+        if (foundCount === 1) {
+          recordRef.current({ bodyId: body.id, method: "landed" });
+        }
+      },
+      onLookSteerChange: (m) => setLookSteer(m),
+      onMapFocus: (f) => setMapFocus(f),
+      onError: (m) => setErrorMsg(m),
+    });
+    engineRef.current = engine;
+    engine.setTargetById("earth");
+    return () => {
+      engine.dispose();
+      engineRef.current = null;
+    };
+  }, []);
+
+  const eng = useCallback(() => engineRef.current, []);
+
+  const openMap = () => {
+    eng()?.enterMap();
+    setMode("map");
+  };
+  const closeMap = () => {
+    eng()?.exitMap();
+    setMode("flight");
+  };
+  const pickTarget = (id: string) => {
+    eng()?.setTargetById(id);
+    const b = BODY_BY_ID[id];
+    if (b) setTarget({ body: b, dist: eng()?.getTargetDistance() ?? 0 });
+    // Picking a world while the map is open also centres the map's
+    // zoom on it, so pinch/scroll zooms into that world, not the Sun.
+    if (mode === "map") eng()?.focusMapBody(id);
+  };
+
+  const doLand = () => {
+    if (!proximity) return;
+    // Land on the body the card names, not whatever is nearest by the
+    // time the tap lands (Earth and the Moon are often in range at once).
+    eng()?.beginLanding(proximity.body.id);
+    setMode("landing");
+  };
+  const doScan = () => {
+    if (!proximity) return;
+    record.mutate({ bodyId: proximity.body.id, method: "orbit" });
+    setCard({ body: proximity.body, method: "orbit" });
+  };
+  const doOrbit = () => {
+    if (!proximity) return;
+    // Orbit the body the card names — the Moon included, even with
+    // Earth nearby (the engine captures the named body, not a target).
+    eng()?.engageOrbit(proximity.body.id);
+  };
+  const doTakeoff = () => {
+    eng()?.takeOff();
+    setFoundCard(null);
+    setSurfaceBody(null);
+    setMode("takeoff");
+    window.setTimeout(() => setMode("flight"), 2800);
+  };
+
+  const holdProps = (set: (on: boolean) => void) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      e.preventDefault();
+      set(true);
+    },
+    onPointerUp: () => set(false),
+    onPointerLeave: () => set(false),
+    onPointerCancel: () => set(false),
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  });
+
+  const totalDiscoveries = BODIES.reduce((n, b) => n + b.discoveries.length, 0);
+  const foundDiscoveries = BODIES.reduce(
+    (n, b) => n + (logged.has(b.id) ? b.discoveries.length : 0),
+    0,
+  );
+
+  const inFlight = mode === "flight";
+  // The scan-results card is a bottom sheet: while it is open, the approach
+  // bar, orbit banner, and flight buttons all stand down so nothing stacks
+  // on top of it or hides behind it.
+  const showApproach = inFlight && proximity && started && !card;
+
+  return (
+    <div
+      className="fixed left-0 top-0 h-full w-full overflow-hidden bg-[#04060d] text-[#eef2ff] select-none"
+      style={{ height: "100dvh" }}
+    >
+      <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-label="Solar system flight view" />
+
+      {/* ---------- top-left: mini map + target readout ---------- */}
+      <div className="pointer-events-none absolute left-3 top-3 flex flex-col gap-2 pt-safe pl-safe">
+        {mode !== "map" && mode !== "surface" && (
+          <MiniMap engineRef={engineRef} targetId={target?.body.id ?? null} onOpen={openMap} />
+        )}
+      </div>
+
+      {/* ---------- top-right: menu button only ---------- */}
+      {/* The log, full screen, time warp, and discoveries count used to
+          sit in a stack under this button, but the player asked for them
+          off the flight screen entirely: they live only in the menu's
+          FLIGHT DECK section now. This ☰ MENU button is the one way in,
+          so the flight view stays clean. (In map mode the map panel owns
+          the top of the screen and carries its own ☰ MENU button under
+          ✕ FLY; on the surface the surface HUD has its own MENU.) */}
+      {mode !== "surface" && mode !== "map" && (
+      <div className="absolute right-3 top-3 flex flex-col items-end gap-2 pt-safe pr-safe">
+        <button
+          type="button"
+          aria-label="Open menu"
+          onClick={() => setMenuOpen(true)}
+          className="border border-[#22314d] bg-[#04060d]/80 px-3 py-2 font-mono text-[12px] tracking-widest text-[#eef2ff]"
+        >
+          ☰ MENU
+        </button>
+      </div>
+      )}
+
+      {/* ---------- bottom action stack: approach / orbit prompts ---------- */}
+      {/* One slim stack pinned just above the flight buttons. The approach
+          prompt used to be a tall card floating mid-screen that covered the
+          ship and the body ahead; now it is a compact bar — range label,
+          body name, an ABOUT toggle for the blurb, and the LAND / SCAN
+          button on one row, with secondary actions on a short row of
+          their own. The orbit banner and the enter-orbit prompt share the
+          same stack so the three never overlap each other or the
+          LOOK / BRAKE buttons below. */}
+      {inFlight && started && !card && (showApproach || orbitInfo.captured || orbitInfo.available) && (
+        <div
+          className="absolute inset-x-0 flex flex-col items-center gap-2 px-3"
+          style={{ bottom: "calc(104px + env(safe-area-inset-bottom, 0px))" }}
+        >
+          {showApproach && (
+            <div
+              className={`w-full max-w-md border bg-[#04060d]/90 px-3 py-2 shadow-[0_0_24px_rgba(0,0,0,0.6)] ${
+                proximity.body.landable ? "border-[#f2b544]/60" : "border-[#6fd8e7]/60"
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <div
+                    className={`font-mono text-[10px] tracking-widest ${
+                      proximity.body.landable ? "text-[#f2b544]" : "text-[#6fd8e7]"
+                    }`}
+                  >
+                    {proximity.body.landable ? "IN LANDING RANGE" : "IN SCAN RANGE"}
+                  </div>
+                  <div className="truncate text-base font-semibold leading-tight">
+                    {proximity.body.name}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  aria-label={`About ${proximity.body.name}`}
+                  aria-expanded={blurbFor === proximity.body.id}
+                  onClick={() =>
+                    setBlurbFor(blurbFor === proximity.body.id ? null : proximity.body.id)
+                  }
+                  className="shrink-0 border border-[#22314d] px-2.5 py-2 font-mono text-[11px] tracking-widest text-[#c6d2e4]"
+                >
+                  ⓘ ABOUT
+                </button>
+                {proximity.body.landable ? (
+                  <button
+                    type="button"
+                    aria-label={`Land on ${proximity.body.name}`}
+                    onClick={doLand}
+                    className="shrink-0 bg-[#f2b544] px-4 py-2.5 font-mono text-sm font-bold tracking-widest text-[#04060d]"
+                  >
+                    ▼ LAND
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    aria-label={`Scan ${proximity.body.name} from orbit`}
+                    onClick={doScan}
+                    className="shrink-0 bg-[#6fd8e7] px-4 py-2.5 font-mono text-sm font-bold tracking-widest text-[#04060d]"
+                  >
+                    ◎ SCAN
+                  </button>
+                )}
+              </div>
+              {blurbFor === proximity.body.id && (
+                <p className="mt-1.5 text-sm leading-snug text-[#c6d2e4]">
+                  {proximity.body.blurb}
+                </p>
+              )}
+              {(orbitInfo.captured?.id !== proximity.body.id ||
+                (!proximity.body.landable && proximity.body.id === "saturn")) && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {orbitInfo.captured?.id !== proximity.body.id && (
+                    <button
+                      type="button"
+                      aria-label={`Enter orbit around ${proximity.body.name}`}
+                      onClick={doOrbit}
+                      className="border border-[#6fd8e7]/60 px-3 py-2 font-mono text-[11px] tracking-widest text-[#6fd8e7]"
+                    >
+                      {proximity.body.landable
+                        ? `◎ ORBIT ${proximity.body.name.toUpperCase()} FIRST`
+                        : `◎ ENTER ORBIT — ${proximity.body.name.toUpperCase()}`}
+                    </button>
+                  )}
+                  {!proximity.body.landable && proximity.body.id === "saturn" && (
+                    <button
+                      type="button"
+                      aria-label="Set course for Titan"
+                      onClick={() => pickTarget("titan")}
+                      className="border border-[#6fd8e7]/60 px-3 py-2 font-mono text-[11px] tracking-widest text-[#6fd8e7]"
+                    >
+                      ITS MOON TITAN IS LANDABLE →
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ---------- orbit capture ---------- */}
+          {orbitInfo.captured && (
+            <div className="flex items-center gap-2 border border-[#6fd8e7]/60 bg-[#04060d]/90 py-1.5 pl-3 pr-1.5">
+              <span className="font-mono text-[12px] tracking-widest text-[#6fd8e7]">
+                ◎ IN ORBIT — {orbitInfo.captured.name.toUpperCase()}
+              </span>
+              <button
+                type="button"
+                aria-label={`Release orbit around ${orbitInfo.captured.name}`}
+                onClick={() => eng()?.releaseOrbit()}
+                className="border border-[#22314d] px-2.5 py-1.5 font-mono text-[11px] tracking-widest text-[#c6d2e4]"
+              >
+                RELEASE
+              </button>
+            </div>
+          )}
+          {!orbitInfo.captured && orbitInfo.available && !showApproach && (
+            <button
+              type="button"
+              aria-label={`Enter orbit around ${orbitInfo.available.name}`}
+              onClick={() => eng()?.engageOrbit()}
+              className="border border-[#6fd8e7] bg-[#04060d]/90 px-4 py-3 font-mono text-[13px] font-bold tracking-widest text-[#6fd8e7] shadow-[0_0_24px_rgba(0,0,0,0.6)]"
+            >
+              ◎ ENTER ORBIT — {orbitInfo.available.name.toUpperCase()}
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* ---------- landing status ---------- */}
+      {mode === "landing" && (
+        <div className="absolute inset-x-0 top-[22%] flex justify-center">
+          <div className="border border-[#22314d] bg-[#04060d]/85 px-4 py-2 font-mono text-[13px] tracking-widest text-[#6fd8e7]">
+            DESCENDING…
+          </div>
+        </div>
+      )}
+      {mode === "takeoff" && (
+        <div className="absolute inset-x-0 top-[22%] flex justify-center">
+          <div className="border border-[#22314d] bg-[#04060d]/85 px-4 py-2 font-mono text-[13px] tracking-widest text-[#6fd8e7]">
+            LIFTOFF…
+          </div>
+        </div>
+      )}
+
+      {/* ---------- flight controls (Generation Ship layout) ---------- */}
+      {inFlight && started && !card && (
+        <>
+          <button
+            type="button"
+            aria-label={lookSteer === "steer" ? "Drag steering on — tap to switch drag to look mode" : "Look mode on — tap to switch drag to steering"}
+            aria-pressed={lookSteer === "steer"}
+            onClick={() => eng()?.toggleLookSteer()}
+            className="ctl-round right-[104px]"
+          >
+            {lookSteer === "steer" ? "STEER" : "LOOK"}
+          </button>
+          <button
+            type="button"
+            aria-label="Brake — hold to kill your speed"
+            {...holdProps((on) => eng()?.setBrake(on))}
+            className="ctl-round right-4"
+          >
+            BRAKE
+          </button>
+        </>
+      )}
+
+      {/* ---------- surface controls ---------- */}
+      {mode === "surface" && surfaceBody && (
+        <>
+          <div className="absolute inset-x-0 top-3 flex justify-center px-4 pt-safe">
+            <div className="border border-[#22314d] bg-[#04060d]/85 px-3 py-2 text-center">
+              <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">
+                ON THE SURFACE — {surfaceBody.name.toUpperCase()}
+              </div>
+              <div className="mt-0.5 font-mono text-[11px] text-[#8fa3bf]">
+                {surfaceFound >= 2
+                  ? "BOTH DISCOVERIES FOUND"
+                  : `FOLLOW THE LIGHT BEAMS · ${surfaceFound}/2 DISCOVERIES · SPACE / JUMP TO HOP`}
+              </div>
+            </div>
+          </div>
+          {/* Bottom-left actions are stacked, not one wide row: a single
+              row of TAKE OFF + MENU + LOG ran under the round JUMP/RUN
+              buttons pinned bottom-right and overlapped them at phone
+              widths (portrait and landscape alike). The stack keeps the
+              left column narrow enough to clear the circles everywhere.
+              While the discovery card is open it stands down — the card
+              carries its own TAKE OFF and LOG buttons. */}
+          {!foundCard && (
+          <div className="absolute bottom-5 left-4 flex flex-col items-start gap-2 pb-safe pl-safe">
+            <button
+              type="button"
+              aria-label={`Take off from ${surfaceBody.name}`}
+              onClick={doTakeoff}
+              className="border border-[#f2b544] bg-[#04060d]/85 px-3 py-3 font-mono text-[12px] font-bold tracking-widest text-[#f2b544]"
+            >
+              ▲ TAKE OFF
+            </button>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                aria-label="Open menu"
+                onClick={() => setMenuOpen(true)}
+                className="border border-[#22314d] bg-[#04060d]/85 px-3 py-3 font-mono text-[12px] tracking-widest text-[#c6d2e4]"
+              >
+                ☰ MENU
+              </button>
+              <button
+                type="button"
+                aria-label="Open discovery log"
+                onClick={() => setLogOpen(true)}
+                className="border border-[#22314d] bg-[#04060d]/85 px-3 py-3 font-mono text-[12px] tracking-widest text-[#c6d2e4]"
+              >
+                ▤ LOG
+              </button>
+            </div>
+          </div>
+          )}
+          <button
+            type="button"
+            aria-label="Jump — hold to hop"
+            {...holdProps((on) => eng()?.setJump(on))}
+            className="ctl-round right-[104px]"
+          >
+            JUMP
+          </button>
+          <button
+            type="button"
+            aria-label="Sprint — hold to run"
+            {...holdProps((on) => eng()?.setSprint(on))}
+            className="ctl-round right-4"
+          >
+            RUN
+          </button>
+        </>
+      )}
+
+      {/* ---------- surface discovery card ---------- */}
+      {mode === "surface" && foundCard && (
+        <div
+          className="absolute inset-x-0 flex justify-center px-3"
+          style={{ bottom: "calc(104px + env(safe-area-inset-bottom, 0px))" }}
+        >
+          <div className="w-full max-w-md border border-[#6fd8e7]/50 bg-[#04060d]/94 px-4 py-4">
+            <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">
+              ▽ DISCOVERY LOGGED — {surfaceFound}/2 ON {foundCard.body.name.toUpperCase()}
+            </div>
+            <div className="mt-1.5 text-base font-semibold text-[#ffd98a]">
+              {foundCard.body.discoveries[foundCard.index]?.title}
+            </div>
+            <p className="mt-0.5 text-sm leading-relaxed text-[#c6d2e4]">
+              {foundCard.body.discoveries[foundCard.index]?.text}
+            </p>
+            <div className="mt-3 flex gap-2">
+              {surfaceFound >= 2 ? (
+                <button
+                  type="button"
+                  aria-label={`Take off from ${foundCard.body.name}`}
+                  onClick={doTakeoff}
+                  className="flex-1 bg-[#f2b544] px-4 py-3 font-mono text-sm font-bold tracking-widest text-[#04060d]"
+                >
+                  ▲ TAKE OFF
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  aria-label="Keep exploring the surface"
+                  onClick={() => setFoundCard(null)}
+                  className="flex-1 bg-[#6fd8e7] px-4 py-3 font-mono text-sm font-bold tracking-widest text-[#04060d]"
+                >
+                  KEEP EXPLORING
+                </button>
+              )}
+              <button
+                type="button"
+                aria-label="Open discovery log"
+                onClick={() => setLogOpen(true)}
+                className="border border-[#22314d] px-4 py-3 font-mono text-sm tracking-widest text-[#c6d2e4]"
+              >
+                LOG
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ---------- start card ---------- */}
+      {!started && (
+        <div className="absolute inset-0 overflow-y-auto bg-gradient-to-t from-[#04060d] via-transparent to-transparent">
+          <div className="flex min-h-full items-end justify-center px-4 pb-6 pt-4 pb-safe sm:items-center">
+          <div className="w-full max-w-md border border-[#22314d] bg-[#04060d]/92 px-5 py-5">
+            <div className="font-mono text-[11px] tracking-[0.3em] text-[#6fd8e7]">DEEP SPACE NAVIGATION</div>
+            <h1 className="mt-1 font-mono text-2xl font-bold tracking-wide">SYSTEM: SOL</h1>
+            <p className="mt-2 text-sm leading-relaxed text-[#c6d2e4]">
+              The planets are out there on their real orbits — they won't wait in a line for you,
+              and the system is huge: your shuttle is a speck next to even the Moon, from one
+              planet the next is a tiny disc, and crossing the system takes real flying. Fly
+              the shuttle out (it flies like the Generation Ship's: one drive, no drag in
+              space, BRAKE to stop), catch each world, and log what's unique about it. Where
+              landing is survivable you set down and explore the surface on foot; the giants
+              and Venus you scan from orbit.
+            </p>
+            <ul className="mt-3 space-y-1 font-mono text-[12px] text-[#8fa3bf]">
+              <li>· TAP THE MAP (TOP LEFT) to swing the whole system in 3D, pick a target — and zoom right in on any world, not just the Sun</li>
+              <li>· LEFT STICK / W S thrust · DRAG / RIGHT STICK steers · BRAKE stops you</li>
+              <li>· GET CLOSE TO ANY WORLD — PLANET OR MOON — THEN ◎ ENTER ORBIT: the shuttle matches its speed and circles it; then LAND or SCAN</li>
+              <li>· ON FOOT: walk to the light beams · SPACE / JUMP hops (floatier on small worlds)</li>
+              <li>· {BODIES.length} bodies · {totalDiscoveries} discoveries to log</li>
+            </ul>
+            <button
+              type="button"
+              aria-label="Start exploring"
+              onClick={() => setStarted(true)}
+              className="mt-4 w-full bg-[#f2b544] px-4 py-3.5 font-mono text-sm font-bold tracking-widest text-[#04060d]"
+            >
+              ▶ START EXPLORING
+            </button>
+            <p className="mt-3 font-mono text-[10px] leading-relaxed text-[#5f7189]">
+              Every sphere wears its real photograph, from NASA mission imagery:
+              Sun, planets, Moon & Saturn's rings via Solar System Scope (CC BY 4.0);
+              Titan (Cassini) & Pluto (New Horizons) via Omnilude Cosmos.
+            </p>
+            <p className="mt-2 font-mono text-[10px] tracking-widest text-[#8fa3bf]">
+              © 2026 Brant Fuller
+            </p>
+          </div>
+          </div>
+        </div>
+      )}
+
+      {/* ---------- full-screen map ---------- */}
+      {mode === "map" && (
+        <div className="pointer-events-none absolute inset-0 flex flex-col justify-between">
+          <div className="flex items-start justify-between px-4 pt-4 pt-safe">
+            <div className="pointer-events-auto border border-[#22314d] bg-[#04060d]/85 px-3 py-2">
+              <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">SYSTEM MAP</div>
+              <div className="mt-0.5 max-w-[240px] text-[12px] text-[#c6d2e4]">
+                Drag to rotate · pinch or scroll to zoom — the zoom dives toward the spot under
+                your fingers, so you can zoom right into any world. Tap a planet — or pick one
+                below — to centre the zoom on it and follow it as it orbits.
+              </div>
+              <div className="mt-2 font-mono text-[11px] tracking-widest text-[#8fa3bf]">
+                ZOOM CENTRED ON:{" "}
+                <span className="text-[#eef2ff]">
+                  {mapFocus?.type === "body"
+                    ? mapFocus.body.name.toUpperCase()
+                    : mapFocus?.type === "ship"
+                      ? "YOUR SHUTTLE"
+                      : mapFocus?.type === "sun"
+                        ? "THE SUN"
+                        : "WHOLE SYSTEM"}
+                </span>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  aria-label="Centre map zoom on the whole system"
+                  aria-pressed={!mapFocus}
+                  onClick={() => eng()?.resetMapView()}
+                  className={`border px-2.5 py-2 font-mono text-[11px] tracking-widest ${
+                    !mapFocus
+                      ? "border-[#6fd8e7] bg-[#6fd8e7] text-[#04060d]"
+                      : "border-[#22314d] text-[#c6d2e4]"
+                  }`}
+                >
+                  WHOLE SYSTEM
+                </button>
+                <button
+                  type="button"
+                  aria-label="Centre map zoom on the Sun"
+                  aria-pressed={mapFocus?.type === "sun"}
+                  onClick={() => eng()?.focusMapSun()}
+                  className={`border px-2.5 py-2 font-mono text-[11px] tracking-widest ${
+                    mapFocus?.type === "sun"
+                      ? "border-[#6fd8e7] bg-[#6fd8e7] text-[#04060d]"
+                      : "border-[#22314d] text-[#c6d2e4]"
+                  }`}
+                >
+                  SUN
+                </button>
+                <button
+                  type="button"
+                  aria-label="Centre map zoom on your shuttle"
+                  aria-pressed={mapFocus?.type === "ship"}
+                  onClick={() => eng()?.focusMapShip()}
+                  className={`border px-2.5 py-2 font-mono text-[11px] tracking-widest ${
+                    mapFocus?.type === "ship"
+                      ? "border-[#6fd8e7] bg-[#6fd8e7] text-[#04060d]"
+                      : "border-[#22314d] text-[#c6d2e4]"
+                  }`}
+                >
+                  YOUR SHUTTLE
+                </button>
+              </div>
+            </div>
+            <div className="flex flex-col items-end gap-2">
+              <button
+                type="button"
+                aria-label="Close map and fly"
+                onClick={closeMap}
+                className="pointer-events-auto bg-[#f2b544] px-4 py-3 font-mono text-[13px] font-bold tracking-widest text-[#04060d]"
+              >
+                ✕ FLY
+              </button>
+              <button
+                type="button"
+                aria-label="Open menu"
+                onClick={() => setMenuOpen(true)}
+                className="pointer-events-auto border border-[#22314d] bg-[#04060d]/80 px-3 py-2 font-mono text-[12px] tracking-widest text-[#eef2ff]"
+              >
+                ☰ MENU
+              </button>
+            </div>
+          </div>
+          <div className="pointer-events-auto flex gap-1.5 overflow-x-auto px-3 pb-4 pb-safe">
+            {BODIES.map((b) => (
+              <button
+                key={b.id}
+                type="button"
+                aria-label={`Set course for ${b.name} and centre the map zoom on it`}
+                aria-pressed={target?.body.id === b.id}
+                onClick={() => pickTarget(b.id)}
+                className={`shrink-0 border px-3 py-2.5 font-mono text-[12px] tracking-wider ${
+                  target?.body.id === b.id
+                    ? "border-[#6fd8e7] bg-[#6fd8e7] text-[#04060d]"
+                    : "border-[#22314d] bg-[#04060d]/85 text-[#c6d2e4]"
+                }`}
+              >
+                {b.name}
+                {logged.has(b.id) ? " ✓" : ""}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ---------- orbital scan card ---------- */}
+      {card && mode !== "map" && (
+        <div className="absolute inset-x-0 bottom-0 flex justify-center px-3 pb-4 pb-safe">
+          <div className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto border border-[#6fd8e7]/50 bg-[#04060d]/94 px-4 py-4">
+            <div className="flex items-baseline justify-between">
+              <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">
+                ◎ ORBITAL SCAN — LOGGED
+              </div>
+              <div className="font-mono text-[11px] text-[#8fa3bf]">
+                {logged.size}/{BODIES.length}
+              </div>
+            </div>
+            <h2 className="mt-1 text-xl font-semibold">{card.body.name}</h2>
+            {card.body.hazard && (
+              <p className="mt-1 text-[13px] leading-relaxed text-[#f2b544]">{card.body.hazard}</p>
+            )}
+            <div className="mt-2 space-y-2.5">
+              {card.body.discoveries.map((d) => (
+                <div key={d.title}>
+                  <div className="text-sm font-semibold text-[#ffd98a]">{d.title}</div>
+                  <p className="text-sm leading-relaxed text-[#c6d2e4]">{d.text}</p>
+                </div>
+              ))}
+            </div>
+            <div className="mt-3 flex gap-2">
+              <button
+                type="button"
+                aria-label="Continue flying"
+                onClick={() => setCard(null)}
+                className="flex-1 bg-[#6fd8e7] px-4 py-3 font-mono text-sm font-bold tracking-widest text-[#04060d]"
+              >
+                CONTINUE FLYING
+              </button>
+              <button
+                type="button"
+                aria-label="Open discovery log"
+                onClick={() => setLogOpen(true)}
+                className="border border-[#22314d] px-4 py-3 font-mono text-sm tracking-widest text-[#c6d2e4]"
+              >
+                LOG
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ---------- menu panel: target + how to fly ---------- */}
+      {menuOpen && (
+        <div className="absolute inset-0 z-10 overflow-y-auto bg-[#04060d]/97 px-4 py-5 pt-safe pb-safe">
+          <div className="mx-auto max-w-lg">
+            <div className="flex items-start justify-between">
+              <div>
+                <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">NAVIGATION</div>
+                <h2 className="mt-0.5 font-mono text-xl font-bold">MENU</h2>
+              </div>
+              <button
+                type="button"
+                aria-label="Close menu"
+                onClick={() => setMenuOpen(false)}
+                className="border border-[#22314d] px-3 py-2 font-mono text-[13px] text-[#c6d2e4]"
+              >
+                ✕ CLOSE
+              </button>
+            </div>
+
+            <div className="mt-4 border border-[#22314d] bg-[#0b1220] px-4 py-3">
+              <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">TARGET</div>
+              {target ? (
+                <>
+                  <div className="mt-1 text-lg font-semibold">{target.body.name}</div>
+                  <div className="font-mono text-[12px] text-[#8fa3bf]">{distLabel(target.dist)} away</div>
+                  <button
+                    type="button"
+                    aria-label={`Point ship at ${target.body.name}`}
+                    onClick={() => {
+                      eng()?.aimAtTarget();
+                      setMenuOpen(false);
+                    }}
+                    className="mt-3 w-full border border-[#6fd8e7]/60 px-4 py-3 font-mono text-[13px] tracking-widest text-[#6fd8e7]"
+                  >
+                    ◎ POINT AT IT
+                  </button>
+                </>
+              ) : (
+                <p className="mt-1 text-sm leading-relaxed text-[#c6d2e4]">
+                  No course set. Tap the mini-map (top left) to open the system map and pick a
+                  world, or set a course from the discovery log.
+                </p>
+              )}
+            </div>
+
+            {/* The log, full screen, time warp, and discoveries count
+                live ONLY here, in the menu's FLIGHT DECK — they were
+                removed from the flight screen's top-right stack so the
+                view stays clean while flying. */}
+            <div className="mt-3 border border-[#22314d] bg-[#0b1220] px-4 py-3">
+              <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">FLIGHT DECK</div>
+              <div className="mt-2 font-mono text-[12px] tracking-widest text-[#8fa3bf]">
+                {foundDiscoveries}/{totalDiscoveries} DISCOVERIES · {logged.size}/{BODIES.length} BODIES LOGGED
+              </div>
+              <button
+                type="button"
+                aria-label="Open discovery log"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setLogOpen(true);
+                }}
+                className="mt-3 w-full border border-[#22314d] px-4 py-3 text-left font-mono text-[13px] tracking-widest text-[#eef2ff]"
+              >
+                ▤ DISCOVERY LOG
+              </button>
+              <button
+                type="button"
+                aria-label={isFullscreen ? "Exit full screen" : "Go full screen"}
+                aria-pressed={isFullscreen}
+                onClick={toggleFullscreen}
+                className="mt-2 w-full border border-[#22314d] px-4 py-3 text-left font-mono text-[13px] tracking-widest text-[#eef2ff]"
+              >
+                ⛶ {isFullscreen ? "EXIT FULL SCREEN" : "FULL SCREEN"}
+              </button>
+              <div className="mt-3 flex items-center gap-3">
+                <span className="font-mono text-[11px] tracking-widest text-[#8fa3bf]">TIME WARP</span>
+                <div className="flex overflow-hidden border border-[#22314d] font-mono text-[12px]" role="group" aria-label="Time warp">
+                  {WARP_STEPS.map((w) => (
+                    <button
+                      key={w}
+                      type="button"
+                      aria-label={w === 0 ? "Pause time" : `Time warp ${w}×`}
+                      aria-pressed={warp === w}
+                      onClick={() => {
+                        setWarp(w);
+                        eng()?.setTimeWarp(w);
+                      }}
+                      className={`px-3 py-2 ${warp === w ? "bg-[#6fd8e7] text-[#04060d]" : "text-[#8fa3bf]"}`}
+                    >
+                      {w === 0 ? "❚❚" : `${w}×`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-3 border border-[#22314d] bg-[#0b1220] px-4 py-3">
+              <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">HOW TO FLY</div>
+              <ul className="mt-2 space-y-1.5 text-sm leading-relaxed text-[#c6d2e4]">
+                <li>· LEFT STICK / W S — thrust forward and back</li>
+                <li>· DRAG or RIGHT STICK — steer (STEER mode) or look around (LOOK mode); tap the round button bottom right to switch</li>
+                <li>· BRAKE — hold to kill your speed</li>
+                <li>· No drag in space: you coast until you brake</li>
+                <li>· Get close to any world — planet or moon — then ◎ ENTER ORBIT: the shuttle matches its speed and circles it; then LAND or SCAN</li>
+                <li>· Time warp (in the menu's FLIGHT DECK) speeds up or pauses the planets' orbits</li>
+              </ul>
+            </div>
+
+            <div className="mt-3 border border-[#22314d] bg-[#0b1220] px-4 py-3">
+              <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">ON FOOT</div>
+              <ul className="mt-2 space-y-1.5 text-sm leading-relaxed text-[#c6d2e4]">
+                <li>· LEFT STICK / WASD — walk · DRAG — look around</li>
+                <li>· SPACE / JUMP — hop (floatier on small worlds) · RUN — hold to sprint</li>
+                <li>· Walk to the light beams to log each discovery, then ▲ TAKE OFF</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ---------- discovery log panel ---------- */}
+      {logOpen && (
+        <div className="absolute inset-0 z-10 overflow-y-auto bg-[#04060d]/97 px-4 py-5 pt-safe pb-safe">
+          <div className="mx-auto max-w-lg">
+            <div className="flex items-start justify-between">
+              <div>
+                <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">MISSION RECORD</div>
+                <h2 className="mt-0.5 font-mono text-xl font-bold">DISCOVERY LOG</h2>
+                <p className="mt-1 font-mono text-[12px] text-[#8fa3bf]">
+                  {logged.size} OF {BODIES.length} BODIES · {foundDiscoveries} OF {totalDiscoveries} DISCOVERIES
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close discovery log"
+                onClick={() => setLogOpen(false)}
+                className="border border-[#22314d] px-3 py-2 font-mono text-[13px] text-[#c6d2e4]"
+              >
+                ✕ CLOSE
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              {BODIES.map((b) => {
+                const entry = logged.get(b.id);
+                return (
+                  <div key={b.id} className="border border-[#22314d] bg-[#0b1220] px-4 py-3">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <div className="text-base font-semibold">
+                        <span
+                          className="mr-2 inline-block h-2.5 w-2.5 rounded-full align-middle"
+                          style={{ backgroundColor: `#${b.color.toString(16).padStart(6, "0")}` }}
+                        />
+                        {b.name}
+                        <span className="ml-2 font-mono text-[10px] tracking-widest text-[#8fa3bf]">
+                          {b.kind === "moon" ? `MOON OF ${b.parent?.toUpperCase()}` : b.kind === "dwarf" ? "DWARF PLANET" : "PLANET"}
+                        </span>
+                      </div>
+                      <div className="shrink-0 font-mono text-[11px] tracking-widest">
+                        {entry ? (
+                          <span className="text-[#6fd8e7]">{entry.method === "landed" ? "▽ LANDED" : "◎ SCANNED"}</span>
+                        ) : (
+                          <span className="text-[#5f718c]">NOT VISITED</span>
+                        )}
+                      </div>
+                    </div>
+                    {entry ? (
+                      <div className="mt-2 space-y-2">
+                        {b.discoveries.map((d) => (
+                          <div key={d.title}>
+                            <div className="text-sm font-semibold text-[#ffd98a]">{d.title}</div>
+                            <p className="text-sm leading-relaxed text-[#c6d2e4]">{d.text}</p>
+                          </div>
+                        ))}
+                        <div className="font-mono text-[10px] text-[#5f718c]">
+                          LOGGED {new Date(entry.discoveredAt).toLocaleDateString()}
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="mt-1.5 text-sm text-[#8fa3bf]">
+                        {b.landable
+                          ? "Land here to log what's unique about this world."
+                          : "Too hostile to land — get close and scan it from orbit."}
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      aria-label={`Set course for ${b.name}`}
+                      onClick={() => {
+                        pickTarget(b.id);
+                        setLogOpen(false);
+                        if (mode === "map") closeMap();
+                      }}
+                      className="mt-2 border border-[#22314d] px-3 py-1.5 font-mono text-[11px] tracking-widest text-[#6fd8e7]"
+                    >
+                      ◎ SET COURSE
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="mt-5 flex flex-wrap gap-2">
+              <button
+                type="button"
+                aria-label="Return to Earth"
+                onClick={() => {
+                  eng()?.returnToEarth();
+                  eng()?.setTargetById(null);
+                  setTarget(null);
+                  setSurfaceBody(null);
+                  setFoundCard(null);
+                  setMode("flight");
+                  setLogOpen(false);
+                }}
+                className="border border-[#22314d] px-4 py-2.5 font-mono text-[12px] tracking-widest text-[#c6d2e4]"
+              >
+                ⌂ RETURN TO EARTH
+              </button>
+              {confirmReset ? (
+                <button
+                  type="button"
+                  aria-label="Confirm reset of discovery log"
+                  onClick={() => reset.mutate()}
+                  className="bg-[#b3402e] px-4 py-2.5 font-mono text-[12px] font-bold tracking-widest text-white"
+                >
+                  TAP AGAIN — ERASE ALL {logged.size} ENTRIES
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  aria-label="Reset discovery log"
+                  onClick={() => setConfirmReset(true)}
+                  className="border border-[#22314d] px-4 py-2.5 font-mono text-[12px] tracking-widest text-[#8fa3bf]"
+                >
+                  RESET LOG
+                </button>
+              )}
+            </div>
+            <p className="mt-4 font-mono text-[10px] leading-relaxed tracking-wider text-[#5f718c]">
+              ORBITS: REAL ORDER AND RELATIVE SPEEDS, DISTANCES AND SIZES COMPRESSED SO THE
+              WHOLE SYSTEM FITS ONE MAP. TIME WARP CHANGES HOW FAST THE PLANETS TRAVEL.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* ---------- error banner ---------- */}
+      {errorMsg && (
+        <div className="absolute inset-x-0 top-16 flex justify-center px-4">
+          <button
+            type="button"
+            aria-label="Dismiss error"
+            onClick={() => setErrorMsg(null)}
+            className="max-w-md border border-[#b3402e] bg-[#2a0f0a]/95 px-4 py-2.5 text-left text-sm text-[#ffb4a2]"
+          >
+            {errorMsg} (tap to dismiss)
+          </button>
+        </div>
+      )}
+
+      <style>{`
+        /* Generation Ship flight buttons: big circles in the bottom-right. */
+        .ctl-round {
+          position: absolute;
+          bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+          width: 72px; height: 72px;
+          border-radius: 50%;
+          display: flex; align-items: center; justify-content: center;
+          border: 1px solid rgba(255,255,255,0.30);
+          background: rgba(11,18,32,0.72);
+          color: #eef2ff;
+          font-family: ui-monospace, monospace;
+          font-size: 13px; font-weight: 700; letter-spacing: 0.04em;
+          touch-action: none;
+          -webkit-user-select: none; user-select: none;
+          z-index: 6;
+        }
+        .ctl-round:active { background: #6fd8e7; color: #04060d; }
+      `}</style>
+    </div>
+  );
+}

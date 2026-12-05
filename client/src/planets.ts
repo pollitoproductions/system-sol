@@ -1,0 +1,295 @@
+// The solar system catalog: real orbital data (semi-major axis in AU,
+// orbital period in Earth years, radius in Earth radii) plus the discoveries
+// the player logs at each body. Display distances and sizes are compressed
+// (see engine.ts) so the system fits on one map, but the ordering, relative
+// spacing, and relative orbital speeds stay true to the real thing.
+
+export interface Discovery {
+  title: string;
+  text: string;
+}
+
+export interface BodyDef {
+  id: string;
+  name: string;
+  kind: "planet" | "dwarf" | "moon";
+  /** Semi-major axis in AU (for moons: distance from parent, display units). */
+  au: number;
+  /** Orbital period in Earth years (for moons: days). */
+  periodYears: number;
+  /** Radius in Earth radii. */
+  radiusEarth: number;
+  /** Hex color used for the sphere / fallback texture tint. */
+  color: number;
+  /** Can the shuttle set down here? Rocky/icy surface, survivable conditions. */
+  landable: boolean;
+  /** Shown when a body can't be landed on: why not. */
+  hazard?: string;
+  /** Parent body id for moons. */
+  parent?: string;
+  /** Starting orbital angle in radians, so the planets aren't lined up. */
+  startAngle: number;
+  discoveries: Discovery[];
+  blurb: string;
+}
+
+export const BODIES: BodyDef[] = [
+  {
+    id: "mercury",
+    name: "Mercury",
+    kind: "planet",
+    au: 0.387,
+    periodYears: 0.241,
+    radiusEarth: 0.383,
+    color: 0x9c8e82,
+    landable: true,
+    startAngle: 2.4,
+    blurb: "The swift planet — closest to the Sun and the smallest of the eight.",
+    discoveries: [
+      {
+        title: "Caloris Basin",
+        text: "One of the largest impact craters in the solar system, about 1,550 km across — blasted out by an asteroid when Mercury was young.",
+      },
+      {
+        title: "Ice in the shadows",
+        text: "NASA's MESSENGER probe found water ice hiding in permanently shadowed craters at Mercury's poles, where sunlight never reaches.",
+      },
+    ],
+  },
+  {
+    id: "venus",
+    name: "Venus",
+    kind: "planet",
+    au: 0.723,
+    periodYears: 0.615,
+    radiusEarth: 0.949,
+    color: 0xe6c87a,
+    landable: false,
+    hazard:
+      "Surface pressure is about 92 times Earth's and the heat would melt lead — the shuttle scans Venus from orbit instead.",
+    startAngle: 5.1,
+    blurb: "A runaway greenhouse world wrapped in acid clouds.",
+    discoveries: [
+      {
+        title: "It spins backwards",
+        text: "Venus rotates in the opposite direction to most planets, and so slowly that one Venus day lasts longer than one Venus year.",
+      },
+      {
+        title: "Hottest planet in the system",
+        text: "A crushing carbon-dioxide atmosphere traps heat at about 465 °C — hotter than Mercury, even though Mercury is closer to the Sun.",
+      },
+    ],
+  },
+  {
+    id: "earth",
+    name: "Earth",
+    kind: "planet",
+    au: 1.0,
+    periodYears: 1.0,
+    radiusEarth: 1.0,
+    color: 0x3f7fd1,
+    landable: true,
+    startAngle: 0.6,
+    blurb: "Home. The one world in the system known to be alive.",
+    discoveries: [
+      {
+        title: "The only known life",
+        text: "Earth is the only place in the universe so far where life is known to exist — every living thing ever found lives here.",
+      },
+      {
+        title: "The blue marble",
+        text: "Liquid-water oceans cover about 71% of the surface. Earth is the only planet with stable liquid water on its surface.",
+      },
+    ],
+  },
+  {
+    id: "moon",
+    name: "The Moon",
+    kind: "moon",
+    parent: "earth",
+    au: 112000,
+    periodYears: 27.3 / 365.25,
+    radiusEarth: 0.272,
+    color: 0xbdbdb4,
+    landable: true,
+    startAngle: 1.2,
+    blurb: "Earth's companion — the only other world humans have stood on.",
+    discoveries: [
+      {
+        title: "Sea of Tranquility",
+        text: "On July 20, 1969, Apollo 11 landed here — the first time humans set foot on another world.",
+      },
+      {
+        title: "Drifting away",
+        text: "The Moon is slowly spiralling outward, moving about 3.8 cm farther from Earth every year.",
+      },
+    ],
+  },
+  {
+    id: "mars",
+    name: "Mars",
+    kind: "planet",
+    au: 1.524,
+    periodYears: 1.881,
+    radiusEarth: 0.532,
+    color: 0xc1613b,
+    landable: true,
+    startAngle: 3.9,
+    blurb: "The red planet — cold desert, ancient volcanoes, robot explorers.",
+    discoveries: [
+      {
+        title: "Olympus Mons",
+        text: "The tallest volcano in the solar system, about 22 km high — nearly two and a half times the height of Mount Everest.",
+      },
+      {
+        title: "Valles Marineris",
+        text: "A canyon system roughly 4,000 km long. Placed on Earth, it would stretch clear across the United States.",
+      },
+    ],
+  },
+  {
+    id: "jupiter",
+    name: "Jupiter",
+    kind: "planet",
+    au: 5.203,
+    periodYears: 11.86,
+    radiusEarth: 11.21,
+    color: 0xd8b48f,
+    landable: false,
+    hazard:
+      "Jupiter is a gas giant — there's no solid surface to land on, just deeper and deeper crushing atmosphere. The shuttle scans it from orbit.",
+    startAngle: 1.9,
+    blurb: "The king — more massive than every other planet combined, twice over.",
+    discoveries: [
+      {
+        title: "The Great Red Spot",
+        text: "A storm wider than the entire Earth that has been raging for at least 190 years — and probably much longer.",
+      },
+      {
+        title: "Ganymede, the giant moon",
+        text: "Jupiter's moon Ganymede is the largest moon in the solar system — bigger than the planet Mercury — and it has its own magnetic field.",
+      },
+    ],
+  },
+  {
+    id: "saturn",
+    name: "Saturn",
+    kind: "planet",
+    au: 9.537,
+    periodYears: 29.45,
+    radiusEarth: 9.45,
+    color: 0xe3cf9e,
+    landable: false,
+    hazard:
+      "Saturn is a gas giant with no solid surface to stand on. The shuttle scans it from orbit — and can hop down to its moon Titan.",
+    startAngle: 4.6,
+    blurb: "The ringed jewel of the outer system.",
+    discoveries: [
+      {
+        title: "The rings",
+        text: "Countless particles of water ice, from grains to boulders. The main rings span about 280,000 km, yet in places they're only about 10 metres thick.",
+      },
+      {
+        title: "A world that floats",
+        text: "Saturn's average density is lower than water — in a big enough ocean, the whole planet would float.",
+      },
+    ],
+  },
+  {
+    id: "titan",
+    name: "Titan",
+    kind: "moon",
+    parent: "saturn",
+    au: 432000,
+    periodYears: 15.9 / 365.25,
+    radiusEarth: 0.404,
+    color: 0xd9a441,
+    landable: true,
+    startAngle: 2.8,
+    blurb: "Saturn's great orange moon — the most Earth-like skies anywhere else.",
+    discoveries: [
+      {
+        title: "The Huygens landing",
+        text: "In 2005 the European Huygens probe parachuted through Titan's haze — still the most distant landing ever made.",
+      },
+      {
+        title: "Lakes of liquid methane",
+        text: "Titan has rain, rivers, and lakes — but made of liquid methane and ethane. Its great northern sea, Kraken Mare, is bigger than the Caspian Sea.",
+      },
+    ],
+  },
+  {
+    id: "uranus",
+    name: "Uranus",
+    kind: "planet",
+    au: 19.19,
+    periodYears: 84.02,
+    radiusEarth: 4.01,
+    color: 0x9fd8dd,
+    landable: false,
+    hazard:
+      "Uranus is an ice giant with no solid surface — its atmosphere just gets denser and hotter all the way down. The shuttle scans it from orbit.",
+    startAngle: 0.2,
+    blurb: "The sideways planet, rolling around the Sun like a barrel.",
+    discoveries: [
+      {
+        title: "Tipped on its side",
+        text: "Uranus rotates at a tilt of about 98 degrees, probably knocked over by an ancient collision — so it rolls around the Sun on its side, and each pole gets 21 years of sunlight, then 21 of darkness.",
+      },
+      {
+        title: "The coldest atmosphere",
+        text: "Temperatures as low as −224 °C have been recorded in Uranus's atmosphere — colder than anywhere else in the solar system.",
+      },
+    ],
+  },
+  {
+    id: "neptune",
+    name: "Neptune",
+    kind: "planet",
+    au: 30.07,
+    periodYears: 164.8,
+    radiusEarth: 3.88,
+    color: 0x4f6fe8,
+    landable: false,
+    hazard:
+      "Neptune is an ice giant with no solid surface, and the fastest winds in the solar system would shred anything that descended. The shuttle scans it from orbit.",
+    startAngle: 5.8,
+    blurb: "The deep-blue edge of the classical planets — found by mathematics first.",
+    discoveries: [
+      {
+        title: "Supersonic winds",
+        text: "Neptune's winds reach about 2,100 km/h — the fastest in the solar system, roughly five times stronger than Earth's worst hurricanes.",
+      },
+      {
+        title: "Triton, the backwards moon",
+        text: "Neptune's big moon Triton orbits backwards, the wrong way around — a captured world from the Kuiper Belt, with geysers of nitrogen erupting through its ice.",
+      },
+    ],
+  },
+  {
+    id: "pluto",
+    name: "Pluto",
+    kind: "dwarf",
+    au: 39.48,
+    periodYears: 248.0,
+    radiusEarth: 0.186,
+    color: 0xcbb59a,
+    landable: true,
+    startAngle: 3.1,
+    blurb: "The beloved dwarf — a heart-bearing world in the Kuiper Belt.",
+    discoveries: [
+      {
+        title: "The heart",
+        text: "A heart-shaped glacier of nitrogen ice, Sputnik Planitia, about 1,600 km across — revealed when New Horizons flew past in 2015.",
+      },
+      {
+        title: "A wobbling family",
+        text: "Pluto and its largest moon Charon are so close in size that they orbit a point in empty space between them, waltzing around each other like a double planet.",
+      },
+    ],
+  },
+];
+
+export const BODY_BY_ID: Record<string, BodyDef> = Object.fromEntries(
+  BODIES.map((b) => [b.id, b]),
+);

@@ -1,0 +1,8 @@
+{
+  "entry": "client/dist/index.html",
+  "managedCronJobs": [],
+  "name": "System: Sol",
+  "platformVersion": 31,
+  "runtime": "typescript",
+  "slug": "solar-system-explorer"
+}
