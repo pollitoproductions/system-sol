@@ -142,6 +142,7 @@ export class SurfaceWorld {
   private smoothCamR = -1;
 
   private beacons: Beacon[] = [];
+  private suitLight: THREE.PointLight | null = null;
   private time = 0;
   private disposables: { dispose: () => void }[] = [];
 
@@ -225,11 +226,31 @@ export class SurfaceWorld {
     scene.background = new THREE.Color(pal.sky);
     scene.fog = new THREE.Fog(pal.sky, 90, this.def.id === "titan" ? 520 : 950);
 
-    const sunDir = new THREE.Vector3(0.45, 0.75, 0.35).normalize();
+    // The sun hangs high over the LANDING site, tilted toward local
+    // north: you always touch down in daylight. It used to sit at one
+    // fixed world direction, so a landing on the far side of it put
+    // the whole walk on the night side — on Mercury and Mars, whose
+    // skies and fog are near-black, that read as pitch dark with
+    // nothing visible at all. Walking far enough around the sphere
+    // still crosses into night, but the fill below and the suit
+    // light keep even that readable — dim, never a black void.
+    const { north } = this.tangentsFor(this.landingNormal);
+    const sunDir = this.landingNormal.clone()
+      .addScaledVector(north, 0.85)
+      .normalize();
     const sun = new THREE.DirectionalLight(0xfff2d8, 2.6);
     sun.position.copy(sunDir).multiplyScalar(600);
     scene.add(sun);
-    scene.add(new THREE.HemisphereLight(0xbdd3ff, 0x33261a, 0.75));
+    scene.add(new THREE.HemisphereLight(0xbdd3ff, 0x33261a, 1.25));
+    // Direction-independent floor: hemisphere light shades by the
+    // world-space normal, so on a sphere world it alone leaves the
+    // underside unlit. The ambient guarantees a minimum everywhere.
+    scene.add(new THREE.AmbientLight(0x8fa3c7, 0.5));
+    // Suit light: a soft lamp that rides with the camera (position
+    // synced in updateCamera), so the ground at your feet is always
+    // lit, day side or night side.
+    this.suitLight = new THREE.PointLight(0xfff1d6, 14, 80, 1.7);
+    scene.add(this.suitLight);
 
     // Terrain: displaced, vertex-coloured sphere.
     const geo = new THREE.SphereGeometry(R, 150, 110);
@@ -498,6 +519,12 @@ export class SurfaceWorld {
       this.smoothCamR += (targetR - this.smoothCamR) * (1 - Math.exp(-1.2 * dt));
     }
     this.camera.position.copy(this.playerNormal).multiplyScalar(this.smoothCamR + this.jumpH);
+    // The suit light rides at the camera, a step out along the
+    // surface normal so it pools on the ground around the player.
+    if (this.suitLight) {
+      this.suitLight.position.copy(this.camera.position)
+        .addScaledVector(this.playerNormal, 1.5);
+    }
     const { east, north } = this.tangentsFor(this.playerNormal);
     const localFwd = new THREE.Vector3()
       .addScaledVector(north, Math.cos(this.sphereYaw))
