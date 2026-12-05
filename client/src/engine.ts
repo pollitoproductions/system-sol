@@ -8,7 +8,7 @@
 //    past vertical the yaw sign flips so a turn always reads the same
 //    way to the pilot.
 //  - One main drive along the nose. Velocity PERSISTS — there is no
-//    ambient drag in space — and the BRAKE (button, Space, or B) is
+//    ambient drag in space — and the ANCHOR (button, Space, or B) is
 //    what kills your speed.
 //  - Steering: A/D and arrow keys, a floating left stick (yaw +
 //    thrust), a floating right stick (yaw + pitch), or drag in STEER
@@ -43,7 +43,7 @@
 // shuttle matches the body's own velocity and settles into a slow
 // prograde circle around it, nose on the world, well inside landing /
 // scan range. From there LAND (or SCAN) is a tap. Any manual thrust,
-// brake, or hard stick input breaks the capture and hands control
+// anchor, or hard stick input breaks the capture and hands control
 // straight back.
 //
 // Scale: real AU and periods are compressed for playability but keep
@@ -82,6 +82,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { BODIES, type BodyDef } from "./planets";
 import { SurfaceWorld, type SurfaceControl } from "./surface";
 import { buildShipModel } from "./shipModel";
+import { ShipAudio } from "./sound";
 /** Real photo maps for every sphere, keyed by body id (plus "sun",
  *  "earthClouds" and "saturnRing"). Built from NASA mission imagery —
  *  see DATA-PLAN.md for sources.
@@ -178,7 +179,7 @@ const captureRange = (r: number) => r * 9 + 16000; // centre distance that offer
 // periods eight times longer, every world travels at roughly
 // 5,000–7,700 units/s, so a second or two of burn matches any of
 // them. There is no top-speed cap and no drag, so a long burn still
-// builds real velocity; BRAKE is what brings you back down. Orbit
+// builds real velocity; the ANCHOR is what brings you back down. Orbit
 // capture still matches a world's speed for you once you're close.
 const SHUTTLE_THRUST = 5000; // units/s^2 along the nose
 const SHUTTLE_YAW_RATE = 0.9; // rad/s
@@ -205,6 +206,276 @@ function discTexture(inner: string, outer: string): THREE.Texture {
   g.fillStyle = grad;
   g.fillRect(0, 0, 64, 64);
   const t = new THREE.CanvasTexture(c);
+  return t;
+}
+
+// ---------------------------------------------------------------------
+// The sky: a painted equirectangular star texture — the constellations
+// that are actually around us, kept quiet. Not a JWST wall of nebula:
+// a near-black sky, a few thousand field stars, the bright stars of
+// the familiar constellations at their real RA/Dec (standard published
+// bright-star positions, encoded in SKY_STARS below), hairline stick
+// figures so the shapes read, the Pleiades as a tight little cluster,
+// and the Milky Way as a faint band along the real galactic plane
+// (north galactic pole RA 192.86°, Dec +27.13°). Generated once on a
+// canvas at startup; no image files, no downloads.
+//
+// Canvas mapping (matches three.js equirect sampling of a direction
+// d = (cosDec·cosRA, sinDec, −cosDec·sinRA)): x = (0.5 − RA/360°)·W,
+// y = (0.5 − Dec/180°)·H — so RA increases to the left, exactly as it
+// does when you stand outside and look up.
+
+type SkyStar = [raHours: number, decDeg: number, size: number];
+
+const SKY_STARS: Record<string, SkyStar> = {
+  // Orion
+  betelgeuse: [5.919, 7.41, 3], bellatrix: [5.418, 6.35, 2],
+  alnitak: [5.679, -1.94, 2], alnilam: [5.604, -1.2, 2],
+  mintaka: [5.533, -0.3, 2], saiph: [5.796, -9.67, 2],
+  rigel: [5.242, -8.2, 3],
+  // Ursa Major (the Big Dipper)
+  dubhe: [11.062, 61.75, 2.5], merak: [11.031, 56.38, 2.5],
+  phecda: [11.897, 53.69, 2], megrez: [12.257, 57.03, 2],
+  alioth: [12.901, 55.96, 2.5], mizar: [13.399, 54.93, 2.5],
+  alkaid: [13.792, 49.31, 2.5],
+  // Cassiopeia (the W)
+  caph: [0.153, 59.15, 2], schedar: [0.675, 56.54, 2.5],
+  gammacas: [0.945, 60.72, 2], ruchbah: [1.43, 60.24, 2],
+  segin: [1.906, 63.67, 2],
+  // Lyra
+  vega: [18.616, 38.78, 3], zetlyr: [18.746, 37.61, 1.5],
+  dellyr: [18.908, 36.9, 1.5], sheliak: [18.835, 33.36, 1.5],
+  sulafat: [18.982, 32.69, 1.5],
+  // Cygnus (the Northern Cross)
+  deneb: [20.69, 45.28, 3], sadr: [20.37, 40.26, 2.5],
+  albireo: [19.512, 27.96, 2], delcyg: [19.749, 45.13, 2],
+  epscyg: [20.77, 33.97, 2],
+  // Scorpius
+  acrab: [16.09, -19.8, 2], dschubba: [16.006, -22.62, 2],
+  piscp: [15.981, -26.11, 1.5], sigscp: [16.353, -25.59, 1.5],
+  antares: [16.49, -26.43, 3], tauscp: [16.598, -28.36, 1.5],
+  weiscp: [16.836, -34.29, 2], muscp: [16.856, -38.05, 1.5],
+  zetscp: [16.908, -42.36, 1.5], etascp: [17.202, -43.24, 1.5],
+  sargas: [17.621, -42.99, 2], shaula: [17.56, -37.1, 2.5],
+  lesath: [17.514, -37.3, 2],
+  // Taurus + the Hyades V
+  aldebaran: [4.599, 16.51, 3], gamhy: [4.329, 15.87, 1.5],
+  delhy: [4.382, 17.54, 1.5], epshy: [4.466, 19.18, 1.5],
+  thehy: [4.482, 15.87, 1.5],
+  // Canis Major
+  sirius: [6.752, -16.72, 3.5], mirzam: [6.378, -17.96, 2],
+  adara: [6.977, -28.97, 2], wezen: [7.14, -26.39, 2],
+  aludra: [7.401, -29.3, 1.5],
+  // Leo
+  regulus: [10.139, 11.97, 2.5], etaleo: [10.123, 16.77, 1.5],
+  algieba: [10.332, 19.84, 2], zosma: [11.235, 20.52, 2],
+  chertan: [11.528, 15.43, 2], denebola: [11.817, 14.57, 2.5],
+  // Southern Cross
+  acrux: [12.443, -63.1, 3], mimosa: [12.795, -59.69, 2.5],
+  gacrux: [12.519, -57.11, 2.5], imai: [12.252, -58.74, 2],
+  // Gemini's twins
+  castor: [7.577, 31.89, 2.5], pollux: [7.755, 28.03, 3],
+  // Bright singles
+  arcturus: [14.261, 19.18, 3], spica: [13.42, -11.16, 2.5],
+  procyon: [7.655, 5.22, 2.5], capella: [5.278, 45.99, 3],
+  altair: [19.846, 8.87, 2.5], tarazed: [19.77, 10.61, 1.5],
+  alshain: [19.921, 6.41, 1.5], fomalhaut: [22.961, -29.62, 2.5],
+  polaris: [2.53, 89.26, 2],
+  // The Pleiades: a tight cluster, no stick lines
+  ple1: [3.783, 24.12, 1.8], ple2: [3.795, 24.28, 1.4],
+  ple3: [3.771, 24.42, 1.4], ple4: [3.789, 23.87, 1.3],
+  ple5: [3.757, 24.02, 1.2], ple6: [3.806, 23.95, 1.2],
+  ple7: [3.778, 24.55, 1.2],
+};
+
+const SKY_LINES: [string, string][] = [
+  // Orion
+  ["betelgeuse", "bellatrix"], ["betelgeuse", "alnitak"],
+  ["bellatrix", "mintaka"], ["alnitak", "alnilam"],
+  ["alnilam", "mintaka"], ["alnitak", "saiph"],
+  ["mintaka", "rigel"], ["saiph", "rigel"],
+  // Big Dipper
+  ["dubhe", "merak"], ["merak", "phecda"], ["phecda", "megrez"],
+  ["megrez", "dubhe"], ["megrez", "alioth"], ["alioth", "mizar"],
+  ["mizar", "alkaid"],
+  // Cassiopeia
+  ["caph", "schedar"], ["schedar", "gammacas"], ["gammacas", "ruchbah"],
+  ["ruchbah", "segin"],
+  // Lyra
+  ["vega", "zetlyr"], ["zetlyr", "sheliak"], ["sheliak", "sulafat"],
+  ["sulafat", "dellyr"], ["dellyr", "zetlyr"],
+  // Cygnus
+  ["deneb", "sadr"], ["sadr", "albireo"], ["delcyg", "sadr"],
+  ["sadr", "epscyg"],
+  // Scorpius
+  ["acrab", "dschubba"], ["dschubba", "piscp"], ["piscp", "sigscp"],
+  ["sigscp", "antares"], ["antares", "tauscp"], ["tauscp", "weiscp"],
+  ["weiscp", "muscp"], ["muscp", "zetscp"], ["zetscp", "etascp"],
+  ["etascp", "sargas"], ["sargas", "shaula"], ["shaula", "lesath"],
+  // Taurus / Hyades
+  ["epshy", "delhy"], ["delhy", "gamhy"], ["gamhy", "thehy"],
+  ["thehy", "aldebaran"],
+  // Canis Major
+  ["mirzam", "sirius"], ["sirius", "adara"], ["adara", "wezen"],
+  ["wezen", "aludra"],
+  // Leo
+  ["regulus", "etaleo"], ["etaleo", "algieba"], ["algieba", "zosma"],
+  ["zosma", "chertan"], ["chertan", "denebola"], ["chertan", "regulus"],
+  // Southern Cross
+  ["acrux", "gacrux"], ["mimosa", "imai"],
+  // Gemini
+  ["castor", "pollux"],
+];
+
+function skyTexture(): THREE.Texture {
+  const W = 4096;
+  const H = 2048;
+  const { c, g } = makeCanvas(W, H);
+  // Near-black deep-space base, a whisper of blue at the equator.
+  const base = g.createLinearGradient(0, 0, 0, H);
+  base.addColorStop(0, "#010208");
+  base.addColorStop(0.5, "#030612");
+  base.addColorStop(1, "#010208");
+  g.fillStyle = base;
+  g.fillRect(0, 0, W, H);
+
+  const xy = (raDeg: number, decDeg: number): [number, number] => [
+    ((((0.5 - raDeg / 360) % 1) + 1) % 1) * W,
+    (0.5 - decDeg / 180) * H,
+  ];
+  const dirOf = (raDeg: number, decDeg: number) => {
+    const ra = (raDeg * Math.PI) / 180;
+    const dec = (decDeg * Math.PI) / 180;
+    return new THREE.Vector3(
+      Math.cos(dec) * Math.cos(ra),
+      Math.sin(dec),
+      -Math.cos(dec) * Math.sin(ra),
+    );
+  };
+  const raDecOf = (d: THREE.Vector3): [number, number] => {
+    const dec = (Math.asin(THREE.MathUtils.clamp(d.y, -1, 1)) * 180) / Math.PI;
+    let ra = (Math.atan2(-d.z, d.x) * 180) / Math.PI;
+    if (ra < 0) ra += 360;
+    return [ra, dec];
+  };
+
+  // Soft star sprite in three tints.
+  const sprite = (inner: string, outer: string) => {
+    const s = makeCanvas(48, 48);
+    const grad = s.g.createRadialGradient(24, 24, 0, 24, 24, 24);
+    grad.addColorStop(0, inner);
+    grad.addColorStop(0.35, outer);
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    s.g.fillStyle = grad;
+    s.g.fillRect(0, 0, 48, 48);
+    return s.c;
+  };
+  const sprites = [
+    sprite("rgba(255,255,255,1)", "rgba(210,225,255,0.35)"),
+    sprite("rgba(235,242,255,1)", "rgba(170,200,255,0.35)"),
+    sprite("rgba(255,244,224,1)", "rgba(255,214,150,0.32)"),
+  ];
+  const drawStar = (x: number, y: number, px: number, alpha: number, tint: number) => {
+    g.globalAlpha = alpha;
+    const img = sprites[tint]!;
+    g.drawImage(img, x - px / 2, y - px / 2, px, px);
+    // Wrap: a star near the seam shows on both edges.
+    if (x < 60) g.drawImage(img, x + W - px / 2, y - px / 2, px, px);
+    if (x > W - 60) g.drawImage(img, x - W - px / 2, y - px / 2, px, px);
+    g.globalAlpha = 1;
+  };
+
+  // Milky Way: rejection-sampled points hugging the galactic plane,
+  // plus a few very soft glow blobs along it. Deliberately faint.
+  const ngp = dirOf(192.86, 27.13);
+  const gauss = () =>
+    (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+  let placed = 0;
+  let guard = 0;
+  const v = new THREE.Vector3();
+  while (placed < 6500 && guard++ < 60000) {
+    v.randomDirection();
+    const b = Math.asin(THREE.MathUtils.clamp(v.dot(ngp), -1, 1));
+    if (Math.random() > Math.exp(-((b / 0.13) ** 2))) continue;
+    const [ra, dec] = raDecOf(v);
+    const [x, y] = xy(ra, dec);
+    drawStar(x, y, 2 + Math.random() * 3, 0.03 + Math.random() * 0.05, Math.random() < 0.7 ? 1 : 2);
+    placed++;
+  }
+  const uAxis = new THREE.Vector3().crossVectors(ngp, new THREE.Vector3(0, 1, 0)).normalize();
+  const vAxis = new THREE.Vector3().crossVectors(ngp, uAxis).normalize();
+  for (let i = 0; i < 16; i++) {
+    const l = Math.random() * Math.PI * 2;
+    const d = uAxis
+      .clone()
+      .multiplyScalar(Math.cos(l))
+      .addScaledVector(vAxis, Math.sin(l))
+      .addScaledVector(ngp, gauss() * 0.05)
+      .normalize();
+    const [ra, dec] = raDecOf(d);
+    const [x, y] = xy(ra, dec);
+    const r = 110 + Math.random() * 170;
+    const warm = Math.random() < 0.4;
+    for (const ox of [-W, 0, W]) {
+      const grad = g.createRadialGradient(x + ox, y, 0, x + ox, y, r);
+      grad.addColorStop(
+        0,
+        warm ? "rgba(232,216,190,0.045)" : "rgba(190,205,235,0.045)",
+      );
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = grad;
+      g.fillRect(x + ox - r, y - r, r * 2, r * 2);
+    }
+  }
+
+  // Field stars: uniform over the sphere, mostly faint.
+  for (let i = 0; i < 4200; i++) {
+    const ra = Math.random() * 360;
+    const dec = (Math.asin(Math.random() * 2 - 1) * 180) / Math.PI;
+    const [x, y] = xy(ra, dec);
+    const r = Math.random();
+    const px = r < 0.88 ? 3 : r < 0.98 ? 5 : 8;
+    const alpha = 0.25 + Math.random() * 0.55;
+    const tint = Math.random() < 0.55 ? 0 : Math.random() < 0.6 ? 1 : 2;
+    drawStar(x, y, px, alpha, tint);
+  }
+
+  // Constellation stick figures: hairlines under the bright stars.
+  const pos = new Map<string, [number, number]>();
+  for (const [key, star] of Object.entries(SKY_STARS)) {
+    pos.set(key, xy(star[0] * 15, star[1]));
+  }
+  g.strokeStyle = "rgba(155,190,235,0.16)";
+  g.lineWidth = 2;
+  g.beginPath();
+  for (const [a, b] of SKY_LINES) {
+    const pa = pos.get(a);
+    const pb = pos.get(b);
+    if (!pa || !pb) continue;
+    for (const ox of [-W, 0, W]) {
+      g.moveTo(pa[0] + ox, pa[1]);
+      g.lineTo(pb[0] + ox, pb[1]);
+    }
+  }
+  g.stroke();
+
+  // The bright stars themselves: glow sprite + a hard little core.
+  for (const star of Object.values(SKY_STARS)) {
+    const [x, y] = xy(star[0] * 15, star[1]);
+    const tint = star[0] === 6.752 ? 1 : Math.random() < 0.6 ? 0 : Math.random() < 0.55 ? 1 : 2;
+    drawStar(x, y, 12 + star[2] * 9, 0.95, tint);
+    g.fillStyle = "rgba(255,255,255,0.95)";
+    for (const ox of [-W, 0, W]) {
+      g.beginPath();
+      g.arc(x + ox, y, 0.9 + star[2] * 0.65, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+
+  const t = new THREE.CanvasTexture(c);
+  t.mapping = THREE.EquirectangularReflectionMapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
   return t;
 }
 
@@ -455,7 +726,7 @@ export class ExplorerEngine {
 
   private nodes = new Map<string, BodyNode>();
   private pickMeshes: THREE.Mesh[] = [];
-  /** Orbit path rings: shown on the system map only, hidden while exploring. */
+  /** Orbit path rings: faint while flying, full strength on the map. */
   private orbitLines: THREE.Line[] = [];
   private sun!: THREE.Mesh;
   private clouds?: THREE.Mesh;
@@ -481,7 +752,6 @@ export class ExplorerEngine {
   brakeHeld = false;
   sprintHeld = false;
   private flame!: THREE.Mesh;
-  private flameMat!: THREE.MeshBasicMaterial;
   private retroL!: THREE.Mesh;
   private retroR!: THREE.Mesh;
   private sideL!: THREE.Mesh;
@@ -496,7 +766,7 @@ export class ExplorerEngine {
   private steerDragPitch = 0;
   private lookDragYaw = 0; // surface-mode look deltas (px, consumed per frame)
   private lookDragPitch = 0;
-  private mapTapStart: { x: number; y: number } | null = null;
+  private mapTapStart: { x: number; y: number; pointerId: number } | null = null;
 
   private target: BodyNode | null = null;
   // Map zoom focus: the point OrbitControls zooms toward. Without one
@@ -524,6 +794,13 @@ export class ExplorerEngine {
   private raycaster = new THREE.Raycaster();
   private pointerNdc = new THREE.Vector2();
 
+  // Sound: the Generation Ship's hum + thruster burn (sound.ts).
+  private audio = new ShipAudio();
+  /** This frame's burn level for the sound update: the flight thrust,
+   *  the capture intercept burn, or full during takeoff. */
+  private soundThrust = 0;
+  private onVisibility = () => this.audio.setSuspended(document.hidden);
+
   constructor(
     private canvas: HTMLCanvasElement,
     private events: EngineEvents,
@@ -545,15 +822,18 @@ export class ExplorerEngine {
     this.controls.maxDistance = 30000000;
     this.controls.enabled = false;
     // The spread-out system spans a ~2000x range from the whole-system
-    // view down to a world's surface, so default-speed zoom takes
-    // dozens of pinches to get anywhere — it reads as "zoom barely
-    // works". Double-speed zoom crosses the range in a few gestures.
+    // view down to a world's surface, so no single zoom speed serves
+    // both ends: fast enough to cross the system blows straight
+    // through a planet at close range. The speed therefore scales
+    // with distance (set per frame in the render loop, see there).
     // Zoom-to-cursor makes a pinch or scroll DIVE toward the spot
     // under your fingers instead of always tunnelling into the Sun:
     // pinch over a planet and you fly down to it. While a focus is
     // locked, setMapFocus turns cursor zoom off — the dive is already
-    // aimed at that world and the follow code owns the target.
-    this.controls.zoomSpeed = 2;
+    // aimed at that world and the follow code owns the target. The
+    // zoom SPEED is set per frame in the render loop, scaled by the
+    // distance to the zoom target (see there).
+    this.controls.zoomSpeed = 1;
     this.controls.zoomToCursor = true;
 
     this.buildScene();
@@ -569,6 +849,15 @@ export class ExplorerEngine {
         this.step(dt);
         if (this.mode === "map") {
           this.updateMapFollow();
+          // Zoom speed follows distance: fast when crossing the whole
+          // system, gentle when you're closing on one world — a fixed
+          // speed either crawls out here or blows straight through
+          // the planet you're trying to look at.
+          this.controls.zoomSpeed = THREE.MathUtils.clamp(
+            this.mapCam.position.distanceTo(this.controls.target) / 4000000,
+            0.4,
+            1.6,
+          );
           this.controls.update();
           this.renderer.render(this.scene, this.mapCam);
         } else if (this.mode === "surface" && this.surface) {
@@ -607,37 +896,11 @@ export class ExplorerEngine {
     glow.scale.setScalar(192000);
     scene.add(glow);
 
-    // Starfield: two shells of soft points + a faint Milky Way band.
-    const starTex = discTexture("rgba(255,255,255,1)", "rgba(200,215,255,0.4)");
-    const mkStars = (count: number, rMin: number, rMax: number, size: number, opacity: number, band = false) => {
-      const pos = new Float32Array(count * 3);
-      const v = new THREE.Vector3();
-      for (let i = 0; i < count; i++) {
-        if (band) {
-          // Concentrate near a tilted galactic plane.
-          const a = Math.random() * Math.PI * 2;
-          const spread = (Math.random() + Math.random() + Math.random() - 1.5) * 0.16;
-          v.set(Math.cos(a), spread, Math.sin(a)).normalize();
-        } else {
-          v.randomDirection();
-        }
-        const r = rMin + Math.random() * (rMax - rMin);
-        pos.set([v.x * r, v.y * r, v.z * r], i * 3);
-      }
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-      const mat = new THREE.PointsMaterial({
-        map: starTex, size, transparent: true, opacity, depthWrite: false,
-        sizeAttenuation: true, color: 0xdfe8ff,
-      });
-      const pts = new THREE.Points(geo, mat);
-      pts.rotation.z = band ? 0.5 : 0;
-      pts.rotation.x = band ? 0.35 : 0;
-      scene.add(pts);
-      return pts;
-    };
-    mkStars(2600, 13600000, 21600000, 44000, 0.95);
-    mkStars(1600, 13200000, 20800000, 60000, 0.35, true);
+    // The sky: a painted star texture — the real constellations at
+    // their real places, a faint Milky Way, thousands of field stars
+    // (see skyTexture). It replaces the old points shells, which were
+    // so small at this scale the sky read as plain black.
+    scene.background = skyTexture();
 
     // Bodies.
     for (const def of BODIES) {
@@ -725,9 +988,11 @@ export class ExplorerEngine {
       }
       const line = new THREE.Line(
         new THREE.BufferGeometry().setFromPoints(pts),
-        new THREE.LineBasicMaterial({ color: 0x2c4a66, transparent: true, opacity: 0.55 }),
+        new THREE.LineBasicMaterial({ color: 0x2c4a66, transparent: true, opacity: 0.13 }),
       );
-      line.visible = false; // the game starts in flight mode
+      // Faint while flying — just enough to orient by; enterMap
+      // brings the same lines up to full strength.
+      line.visible = true;
       this.orbitLines.push(line);
       scene.add(line);
     }
@@ -793,7 +1058,6 @@ export class ExplorerEngine {
     const model = buildShipModel();
     this.ship.add(model.group);
     this.flame = model.flame;
-    this.flameMat = model.flame.material as THREE.MeshBasicMaterial;
     this.retroL = model.retroL;
     this.retroR = model.retroR;
     this.sideL = model.sideL;
@@ -884,6 +1148,11 @@ export class ExplorerEngine {
     if (this.mode !== "map" && this.mode !== "surface") this.updateProximity();
     this.updateTargetInfo();
     this.updateOrbitInfo();
+
+    // Sound follows the mode: burn + flight hum while aboard (the map
+    // is aboard too, just with no burn), muffled hum while on foot.
+    if (this.mode === "surface") this.audio.update(0, "surface");
+    else this.audio.update(this.mode === "map" ? 0 : this.soundThrust, "flight");
   }
 
   private stepFlight(dt: number) {
@@ -922,7 +1191,7 @@ export class ExplorerEngine {
     this.rotateShuttle(yawIn * SHUTTLE_YAW_RATE * dt, pitchIn * SHUTTLE_PITCH_RATE * dt);
     const fwd = this.forward();
     this.vel.addScaledVector(fwd, thrust * SHUTTLE_THRUST * dt);
-    // No ambient drag: coasting keeps your velocity. BRAKE kills it.
+    // No ambient drag: coasting keeps your velocity. The ANCHOR kills it.
     if (this.brakeHeld || k.has(" ") || k.has("b")) {
       this.vel.multiplyScalar(Math.max(0, 1 - BRAKE_RATE * dt));
     }
@@ -935,6 +1204,7 @@ export class ExplorerEngine {
 
     // Thruster visuals, Generation Ship style.
     this.flame.visible = thrust > 0.05;
+    this.soundThrust = thrust;
     if (this.flame.visible) {
       const s = 0.85 + Math.random() * 0.4;
       this.flame.scale.set(1, s, 1);
@@ -997,6 +1267,7 @@ export class ExplorerEngine {
     this.ship.position.copy(this.shipPos);
     this.vel.set(0, 0, 0);
     this.flame.visible = this.mode === "takeoff";
+    this.soundThrust = this.mode === "takeoff" ? 1 : 0;
     const body = this.landedBody;
     if (body) {
       const center = body.group.position;
@@ -1204,6 +1475,15 @@ export class ExplorerEngine {
       orbitR,
       residual: this.shipPos.clone().sub(orbitPos),
     };
+    // Captured: drop into LOOK mode automatically. In STEER mode a
+    // drag is a steering input, and steering is exactly what breaks
+    // the capture — so looking around to admire the world you just
+    // caught would throw you out of its orbit. In LOOK the same drag
+    // only moves the camera, and the capture holds.
+    if (this.lookSteer !== "look") {
+      this.lookSteer = "look";
+      this.events.onLookSteerChange("look");
+    }
   }
 
   /** Break orbit capture, keeping the matched velocity. */
@@ -1258,6 +1538,7 @@ export class ExplorerEngine {
       this.rotateShuttle(0, 0);
     }
     this.flame.visible = cap.residual.lengthSq() > 0.05; // burning during the intercept
+    this.soundThrust = this.flame.visible ? 0.7 : 0; // the burn sounds too
     this.retroL.visible = this.retroR.visible = false;
     this.sideL.visible = this.sideR.visible = false;
     this.updateChaseCamera(dt, this.forward());
@@ -1265,6 +1546,20 @@ export class ExplorerEngine {
   }
 
   // ------------------------------------------------------------- public API
+
+  /** Start/resume the ship sound. Call from a user gesture (the
+   *  START EXPLORING tap) so the AudioContext is allowed to run. */
+  unlockAudio() {
+    this.audio.unlock();
+  }
+
+  setVolume(v: number) {
+    this.audio.setVolume(v);
+  }
+
+  getVolume(): number {
+    return this.audio.getVolume();
+  }
 
   setBrake(on: boolean) {
     this.brakeHeld = on;
@@ -1394,7 +1689,9 @@ export class ExplorerEngine {
     if (this.mode !== "flight") return;
     this.capture = null;
     this.mode = "map";
-    for (const line of this.orbitLines) line.visible = true;
+    for (const line of this.orbitLines) {
+      (line.material as THREE.LineBasicMaterial).opacity = 0.55;
+    }
     // Frame the whole system.
     this.resetMapView();
     this.controls.enabled = true;
@@ -1405,7 +1702,10 @@ export class ExplorerEngine {
     if (this.mode !== "map") return;
     this.controls.enabled = false;
     this.mode = "flight";
-    for (const line of this.orbitLines) line.visible = false;
+    // Back to the faint in-flight strength — visible, but only just.
+    for (const line of this.orbitLines) {
+      (line.material as THREE.LineBasicMaterial).opacity = 0.13;
+    }
     // Snap the chase camera back behind the ship so there's no lurch.
     this.camSmoothInit = false;
     const fwd = this.forward();
@@ -1599,7 +1899,13 @@ export class ExplorerEngine {
 
     el.addEventListener("pointerdown", (ev) => {
       if (this.mode === "map") {
-        this.mapTapStart = { x: ev.clientX, y: ev.clientY };
+        // Only the first finger can start a tap-pick. A second finger
+        // is the other half of a pinch zoom — if it overwrote the tap
+        // start, lifting either finger could "pick" a world the
+        // player was only pinching past.
+        if (ev.isPrimary) {
+          this.mapTapStart = { x: ev.clientX, y: ev.clientY, pointerId: ev.pointerId };
+        }
         return;
       }
       if (this.mode !== "flight" && this.mode !== "surface") return;
@@ -1662,7 +1968,11 @@ export class ExplorerEngine {
       if (ev.pointerId === this.stickL.pointerId) this.stickHide(this.stickL);
       if (ev.pointerId === this.stickR.pointerId) this.stickHide(this.stickR);
       if (ev.pointerId === this.dragPointerId) this.dragPointerId = null;
-      if (this.mode === "map" && this.mapTapStart) {
+      if (
+        this.mode === "map" &&
+        this.mapTapStart &&
+        ev.pointerId === this.mapTapStart.pointerId
+      ) {
         const moved = Math.hypot(ev.clientX - this.mapTapStart.x, ev.clientY - this.mapTapStart.y);
         if (moved < 6) this.pickAt(ev.clientX, ev.clientY);
         this.mapTapStart = null;
@@ -1683,6 +1993,8 @@ export class ExplorerEngine {
     });
     window.addEventListener("keyup", (ev) => this.keys.delete(ev.key.toLowerCase()));
     window.addEventListener("resize", () => this.resize());
+    // The hum must not drone on in a background tab.
+    document.addEventListener("visibilitychange", this.onVisibility);
   }
 
   private pickAt(clientX: number, clientY: number) {
@@ -1734,6 +2046,8 @@ export class ExplorerEngine {
   dispose() {
     this.disposed = true;
     cancelAnimationFrame(this.raf);
+    document.removeEventListener("visibilitychange", this.onVisibility);
+    this.audio.dispose();
     this.controls.dispose();
     this.surface?.dispose();
     this.stickL?.el.remove();

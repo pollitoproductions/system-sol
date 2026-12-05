@@ -9,13 +9,6 @@ type UiMode = "flight" | "map" | "landing" | "surface" | "takeoff";
 
 const WARP_STEPS = [0, 1, 5, 20] as const;
 
-function distLabel(units: number): string {
-  // Earth's orbit radius = 800000 units = 1 AU ≈ 150M km.
-  const mkm = (units / 800000) * 150;
-  if (mkm >= 100) return `${Math.round(mkm)}M km`;
-  return `${mkm.toFixed(1)}M km`;
-}
-
 export function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<ExplorerEngine | null>(null);
@@ -28,7 +21,7 @@ export function App() {
     available: null,
     captured: null,
   });
-  const [target, setTarget] = useState<{ body: BodyDef; dist: number } | null>(null);
+  const [target, setTarget] = useState<{ body: BodyDef } | null>(null);
   const [warp, setWarp] = useState<number>(1);
   const [card, setCard] = useState<{ body: BodyDef; method: "orbit" } | null>(null);
   const [lookSteer, setLookSteer] = useState<"steer" | "look">("steer");
@@ -44,7 +37,11 @@ export function App() {
   // Body id whose blurb is expanded in the slim approach bar (null = the
   // bar stays one row tall so the view ahead stays clear).
   const [blurbFor, setBlurbFor] = useState<string | null>(null);
-  const lastTargetPush = useRef(0);
+  const [volume, setVolumeState] = useState(1);
+  // The STEER/LOOK toggle fires on pointerdown (so it answers while
+  // the other thumb is still holding the thrust stick); this stamp
+  // lets the trailing click event know it already fired.
+  const toggleStamp = useRef(0);
 
   useEffect(() => {
     const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -95,16 +92,13 @@ export function App() {
     const engine = new ExplorerEngine(canvas, {
       onProximity: (info) => setProximity(info),
       onOrbitInfo: (info) => setOrbitInfo(info),
-      onTarget: (body, dist) => {
-        const now = performance.now();
-        if (!body) {
-          setTarget(null);
-          return;
-        }
-        if (now - lastTargetPush.current > 200) {
-          lastTargetPush.current = now;
-          setTarget({ body, dist });
-        }
+      onTarget: (body) => {
+        // No distance readout anywhere: a number like "240M km" only
+        // invites scale-checking a compressed system can't win. The
+        // course is the body's name; the flying is by eye.
+        setTarget((prev) =>
+          prev?.body.id === body?.id ? prev : body ? { body } : null,
+        );
       },
       onEnterSurface: (body) => {
         setMode("surface");
@@ -126,6 +120,7 @@ export function App() {
     });
     engineRef.current = engine;
     engine.setTargetById("earth");
+    setVolumeState(engine.getVolume());
     return () => {
       engine.dispose();
       engineRef.current = null;
@@ -145,7 +140,7 @@ export function App() {
   const pickTarget = (id: string) => {
     eng()?.setTargetById(id);
     const b = BODY_BY_ID[id];
-    if (b) setTarget({ body: b, dist: eng()?.getTargetDistance() ?? 0 });
+    if (b) setTarget({ body: b });
     // Picking a world while the map is open also centres the map's
     // zoom on it, so pinch/scroll zooms into that world, not the Sun.
     if (mode === "map") eng()?.focusMapBody(id);
@@ -243,7 +238,7 @@ export function App() {
           button on one row, with secondary actions on a short row of
           their own. The orbit banner and the enter-orbit prompt share the
           same stack so the three never overlap each other or the
-          LOOK / BRAKE buttons below. */}
+          LOOK / ANCHOR buttons below. */}
       {inFlight && started && !card && (showApproach || orbitInfo.captured || orbitInfo.available) && (
         <div
           className="absolute inset-x-0 flex flex-col items-center gap-2 px-3"
@@ -386,18 +381,31 @@ export function App() {
             type="button"
             aria-label={lookSteer === "steer" ? "Drag steering on — tap to switch drag to look mode" : "Look mode on — tap to switch drag to steering"}
             aria-pressed={lookSteer === "steer"}
-            onClick={() => eng()?.toggleLookSteer()}
+            onPointerDown={(e) => {
+              // Fire on the way DOWN, not on click: while the other
+              // thumb holds the thrust stick, a tap that has to wait
+              // for pointer-up + click can be swallowed — the switch
+              // has to answer mid-thrust. The stamp keeps the
+              // trailing click from toggling straight back; a
+              // keyboard "click" (no pointerdown) still works.
+              e.preventDefault();
+              toggleStamp.current = Date.now();
+              eng()?.toggleLookSteer();
+            }}
+            onClick={() => {
+              if (Date.now() - toggleStamp.current > 500) eng()?.toggleLookSteer();
+            }}
             className="ctl-round right-[104px]"
           >
             {lookSteer === "steer" ? "STEER" : "LOOK"}
           </button>
           <button
             type="button"
-            aria-label="Brake — hold to kill your speed"
+            aria-label="Anchor — hold to kill your speed"
             {...holdProps((on) => eng()?.setBrake(on))}
             className="ctl-round right-4"
           >
-            BRAKE
+            ANCHOR
           </button>
         </>
       )}
@@ -534,13 +542,14 @@ export function App() {
               and the system is huge: your shuttle is a speck next to even the Moon, from one
               planet the next is a tiny disc, and crossing the system takes real flying. Fly
               the shuttle out (it flies like the Generation Ship's: one drive, no drag in
-              space, BRAKE to stop), catch each world, and log what's unique about it. Where
+              space, and a gravity anchor to stop you), catch each world, and log what's unique about it. Where
               landing is survivable you set down and explore the surface on foot; the giants
               and Venus you scan from orbit.
             </p>
             <ul className="mt-3 space-y-1 font-mono text-[12px] text-[#8fa3bf]">
               <li>· TAP THE MAP (TOP LEFT) to swing the whole system in 3D, pick a target — and zoom right in on any world, not just the Sun</li>
-              <li>· LEFT STICK / W S thrust · DRAG / RIGHT STICK steers · BRAKE stops you</li>
+              <li>· LEFT STICK / W S thrust · DRAG / RIGHT STICK steers · ANCHOR stops you</li>
+              <li>· SOUND: the Generation Ship's engine hum and thruster burn — the volume slider is in the menu</li>
               <li>· GET CLOSE TO ANY WORLD — PLANET OR MOON — THEN ◎ ENTER ORBIT: the shuttle matches its speed and circles it; then LAND or SCAN</li>
               <li>· ON FOOT: walk to the light beams · SPACE / JUMP hops (floatier on small worlds)</li>
               <li>· {BODIES.length} bodies · {totalDiscoveries} discoveries to log</li>
@@ -548,7 +557,10 @@ export function App() {
             <button
               type="button"
               aria-label="Start exploring"
-              onClick={() => setStarted(true)}
+              onClick={() => {
+                eng()?.unlockAudio();
+                setStarted(true);
+              }}
               className="mt-4 w-full bg-[#f2b544] px-4 py-3.5 font-mono text-sm font-bold tracking-widest text-[#04060d]"
             >
               ▶ START EXPLORING
@@ -742,7 +754,6 @@ export function App() {
               {target ? (
                 <>
                   <div className="mt-1 text-lg font-semibold">{target.body.name}</div>
-                  <div className="font-mono text-[12px] text-[#8fa3bf]">{distLabel(target.dist)} away</div>
                   <button
                     type="button"
                     aria-label={`Point ship at ${target.body.name}`}
@@ -812,6 +823,26 @@ export function App() {
                   ))}
                 </div>
               </div>
+              <div className="mt-3 flex items-center gap-3">
+                <span className="font-mono text-[11px] tracking-widest text-[#8fa3bf]">VOLUME</span>
+                <input
+                  type="range"
+                  aria-label="Sound volume"
+                  min={0}
+                  max={100}
+                  step={1}
+                  value={Math.round(volume * 100)}
+                  onChange={(e) => {
+                    const v = e.currentTarget.valueAsNumber / 100;
+                    setVolumeState(v);
+                    eng()?.setVolume(v);
+                  }}
+                  className="min-w-0 flex-1 accent-[#6fd8e7]"
+                />
+                <span className="w-10 text-right font-mono text-[12px] text-[#8fa3bf]">
+                  {Math.round(volume * 100)}%
+                </span>
+              </div>
             </div>
 
             <div className="mt-3 border border-[#22314d] bg-[#0b1220] px-4 py-3">
@@ -819,8 +850,8 @@ export function App() {
               <ul className="mt-2 space-y-1.5 text-sm leading-relaxed text-[#c6d2e4]">
                 <li>· LEFT STICK / W S — thrust forward and back</li>
                 <li>· DRAG or RIGHT STICK — steer (STEER mode) or look around (LOOK mode); tap the round button bottom right to switch</li>
-                <li>· BRAKE — hold to kill your speed</li>
-                <li>· No drag in space: you coast until you brake</li>
+                <li>· ANCHOR — it's a gravity anchor: hold it and it kills your speed</li>
+                <li>· No drag in space: you coast until you drop the anchor</li>
                 <li>· Get close to any world — planet or moon — then ◎ ENTER ORBIT: the shuttle matches its speed and circles it; then LAND or SCAN</li>
                 <li>· Time warp (in the menu's FLIGHT DECK) speeds up or pauses the planets' orbits</li>
               </ul>
