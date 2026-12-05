@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { BODIES, BODY_BY_ID, type BodyDef } from "./planets";
-import { ExplorerEngine, type MapFocus, type ProximityInfo } from "./engine";
+import { ExplorerEngine, type MapFocus, type ProximityInfo, type VelocityInfo } from "./engine";
 import { MiniMap } from "./MiniMap";
 
 type UiMode = "flight" | "map" | "landing" | "surface" | "takeoff";
@@ -22,6 +22,7 @@ export function App() {
     captured: null,
   });
   const [target, setTarget] = useState<{ body: BodyDef } | null>(null);
+  const [velocity, setVelocity] = useState<VelocityInfo>({ speedKms: 0, anchoring: false });
   const [warp, setWarp] = useState<number>(1);
   const [card, setCard] = useState<{ body: BodyDef; method: "orbit" } | null>(null);
   const [lookSteer, setLookSteer] = useState<"steer" | "look">("steer");
@@ -92,6 +93,7 @@ export function App() {
     const engine = new ExplorerEngine(canvas, {
       onProximity: (info) => setProximity(info),
       onOrbitInfo: (info) => setOrbitInfo(info),
+      onVelocity: (info) => setVelocity(info),
       onTarget: (body) => {
         // No distance readout anywhere: a number like "240M km" only
         // invites scale-checking a compressed system can't win. The
@@ -195,6 +197,25 @@ export function App() {
   // on top of it or hides behind it.
   const showApproach = inFlight && proximity && started && !card;
 
+  // Velocity readout, Generation Ship style: one plain number, always
+  // on while flying, plus the state word that answers the pilot's real
+  // question — am I moving, and do I need the anchor? Speeds here run
+  // to thousands of units a second, so the number is shown in km/s
+  // (the planets themselves travel at roughly 5–8 km/s in this scale).
+  const velText =
+    velocity.speedKms >= 100
+      ? Math.round(velocity.speedKms).toLocaleString("en-US")
+      : velocity.speedKms.toFixed(1);
+  const velState = orbitInfo.captured
+    ? { text: `◎ MATCHED — ORBITING ${orbitInfo.captured.name.toUpperCase()}`, cls: "text-[#6fd8e7]" }
+    : velocity.anchoring
+      ? velocity.speedKms < 0.05
+        ? { text: "⚓ ANCHORED", cls: "text-[#7ee2a0]" }
+        : { text: "⚓ ANCHORING — KILLING SPEED", cls: "text-[#f2b544]" }
+      : velocity.speedKms < 0.05
+        ? { text: "● AT REST", cls: "text-[#7ee2a0]" }
+        : { text: "● DRIFTING — HOLD ANCHOR TO STOP", cls: "text-[#f2b544]" };
+
   return (
     <div
       className="fixed left-0 top-0 h-full w-full overflow-hidden bg-[#04060d] text-[#eef2ff] select-none"
@@ -206,6 +227,29 @@ export function App() {
       <div className="pointer-events-none absolute left-3 top-3 flex flex-col gap-2 pt-safe pl-safe">
         {mode !== "map" && mode !== "surface" && (
           <MiniMap engineRef={engineRef} targetId={target?.body.id ?? null} onOpen={openMap} />
+        )}
+        {/* Velocity readout: the Generation Ship's always-on nav
+            number, under the map where that game's lives too. Space
+            has no drag, so without this the only way to tell you're
+            drifting is watching the stars crawl — now the number and
+            the DRIFTING / ANCHORED state say it outright. */}
+        {started && inFlight && !card && (
+          <div
+            className="border border-[#22314d] bg-[#04060d]/80 px-3 py-2"
+            role="status"
+            aria-label={`Velocity ${velText} kilometres per second — ${velState.text}`}
+          >
+            <div className="font-mono text-[10px] tracking-widest text-[#8fa3bf]">VELOCITY</div>
+            <div
+              className="font-mono text-xl font-bold leading-tight text-[#6fd8e7]"
+              style={{ textShadow: "0 0 10px rgba(111,216,231,0.55)" }}
+            >
+              {velText} <span className="text-[12px] font-normal">km/s</span>
+            </div>
+            <div className={`font-mono text-[11px] tracking-widest ${velState.cls}`}>
+              {velState.text}
+            </div>
+          </div>
         )}
       </div>
 
@@ -549,6 +593,7 @@ export function App() {
             <ul className="mt-3 space-y-1 font-mono text-[12px] text-[#8fa3bf]">
               <li>· TAP THE MAP (TOP LEFT) to swing the whole system in 3D, pick a target — and zoom right in on any world, not just the Sun</li>
               <li>· LEFT STICK / W S thrust · DRAG / RIGHT STICK steers · ANCHOR stops you</li>
+              <li>· VELOCITY (TOP LEFT): if it isn't 0.0 you're drifting — there's no drag in space, so hold ANCHOR until it reads ANCHORED</li>
               <li>· SOUND: the Generation Ship's engine hum and thruster burn — the volume slider is in the menu</li>
               <li>· GET CLOSE TO ANY WORLD — PLANET OR MOON — THEN ◎ ENTER ORBIT: the shuttle matches its speed and circles it; then LAND or SCAN</li>
               <li>· ON FOOT: walk to the light beams · SPACE / JUMP hops (floatier on small worlds)</li>
@@ -850,7 +895,7 @@ export function App() {
               <ul className="mt-2 space-y-1.5 text-sm leading-relaxed text-[#c6d2e4]">
                 <li>· LEFT STICK / W S — thrust forward and back</li>
                 <li>· DRAG or RIGHT STICK — steer (STEER mode) or look around (LOOK mode); tap the round button bottom right to switch</li>
-                <li>· ANCHOR — it's a gravity anchor: hold it and it kills your speed</li>
+                <li>· ANCHOR — it's a gravity anchor: hold it and it kills your speed; the VELOCITY readout (top left) shows it falling to zero</li>
                 <li>· No drag in space: you coast until you drop the anchor</li>
                 <li>· Get close to any world — planet or moon — then ◎ ENTER ORBIT: the shuttle matches its speed and circles it; then LAND or SCAN</li>
                 <li>· Time warp (in the menu's FLIGHT DECK) speeds up or pauses the planets' orbits</li>

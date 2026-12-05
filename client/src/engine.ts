@@ -138,6 +138,14 @@ export interface ProximityInfo {
   distance: number;
 }
 
+export interface VelocityInfo {
+  /** Shuttle speed in km/s — the Generation Ship readout's scale and
+   *  style: one plain number, always on while flying. */
+  speedKms: number;
+  /** True while the gravity anchor is held (button, Space, or B). */
+  anchoring: boolean;
+}
+
 export interface OrbitInfo {
   /** Body close enough to offer orbit capture (null while captured). */
   available: BodyDef | null;
@@ -156,6 +164,7 @@ export interface EngineEvents {
   onProximity: (info: ProximityInfo | null) => void;
   onTarget: (body: BodyDef | null, distance: number) => void;
   onOrbitInfo: (info: OrbitInfo) => void;
+  onVelocity: (info: VelocityInfo) => void;
   onEnterSurface: (body: BodyDef) => void;
   onDiscoveryFound: (body: BodyDef, index: number, foundCount: number) => void;
   onLookSteerChange: (mode: "steer" | "look") => void;
@@ -452,9 +461,19 @@ function skyTexture(): THREE.Texture {
     const pa = pos.get(a);
     const pb = pos.get(b);
     if (!pa || !pb) continue;
+    // Take the short way around the cylinder: a segment whose ends sit
+    // on opposite sides of the RA seam (the Big Dipper's bowl corner,
+    // Megrez, sits just past it) must step across the edge, not streak
+    // the full width of the texture — a full-width line wraps the
+    // whole sky and reads as a phantom orbit ring hanging off the
+    // ecliptic. Unwrap the far end next to the near one; the ±W
+    // copies below keep the segment visible at the texture's edges.
+    let bx = pb[0];
+    if (bx - pa[0] > W / 2) bx -= W;
+    else if (bx - pa[0] < -W / 2) bx += W;
     for (const ox of [-W, 0, W]) {
       g.moveTo(pa[0] + ox, pa[1]);
-      g.lineTo(pb[0] + ox, pb[1]);
+      g.lineTo(bx + ox, pb[1]);
     }
   }
   g.stroke();
@@ -750,6 +769,11 @@ export class ExplorerEngine {
   private camSmoothInit = false;
   lookSteer: "steer" | "look" = "steer";
   brakeHeld = false;
+  // Velocity readout bookkeeping: the HUD number is re-sent only when
+  // its displayed value (0.05 km/s steps) or the anchoring flag
+  // changes, and never faster than every 100 ms while it is changing.
+  private lastVelKey = "";
+  private lastVelSentAt = 0;
   sprintHeld = false;
   private flame!: THREE.Mesh;
   private retroL!: THREE.Mesh;
@@ -1148,6 +1172,7 @@ export class ExplorerEngine {
     if (this.mode !== "map" && this.mode !== "surface") this.updateProximity();
     this.updateTargetInfo();
     this.updateOrbitInfo();
+    this.updateVelocityInfo();
 
     // Sound follows the mode: burn + flight hum while aboard (the map
     // is aboard too, just with no burn), muffled hum while on foot.
@@ -1423,6 +1448,29 @@ export class ExplorerEngine {
       this.lastOrbitKey = key;
       this.events.onOrbitInfo({ available, captured });
     }
+  }
+
+  /**
+   * The flight velocity readout, Generation Ship style: the shuttle's
+   * speed as one plain number, always on while flying, so the pilot
+   * can SEE whether they're moving — and whether they need the
+   * anchor — instead of guessing from the starfield. There is no drag
+   * in space, so a coasting shuttle keeps every bit of this speed
+   * until the anchor kills it; the readout is what makes that visible.
+   * Anchoring reads the same inputs the anchor itself does (button,
+   * Space, B), so the HUD state can never disagree with the physics.
+   */
+  private updateVelocityInfo() {
+    if (this.mode !== "flight") return;
+    const anchoring = this.brakeHeld || this.keys.has(" ") || this.keys.has("b");
+    const speedKms = this.vel.length() / 1000;
+    const key = `${anchoring ? "A" : "-"}|${Math.round(speedKms * 20)}`;
+    if (key === this.lastVelKey) return;
+    const now = performance.now();
+    if (now - this.lastVelSentAt < 100) return;
+    this.lastVelKey = key;
+    this.lastVelSentAt = now;
+    this.events.onVelocity({ speedKms, anchoring });
   }
 
   /**
