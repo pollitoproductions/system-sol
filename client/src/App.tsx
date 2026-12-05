@@ -346,13 +346,17 @@ export function App() {
       {/* ---------- top action stack: approach / orbit prompts ---------- */}
       {/* The approach prompt used to be a tall card floating mid-screen,
           then a slim bar pinned just above the flight buttons; the
-          player asked for it up top instead, as an information bar:
-          it now hangs directly underneath the top bar — under the
-          speedometer — with its top edge flush with the bottom of the
-          mini-map, so the top of the screen is one instrument cluster
-          and the middle of the view stays clear. The orbit banner and
-          the enter-orbit prompt share the same stack so the three
-          never overlap each other. */}
+          player asked for it up top instead, as an information bar
+          directly underneath the top bar. In portrait it hangs with
+          its top edge flush with the bottom of the mini-map; in
+          landscape — where the shrunk top bar leaves a dead band
+          beside the mini-map, under the speedometer — the stack
+          rises into that band, flush under the velocity readout and
+          starting right of the map (see .hud-stack-top in the style
+          block). Either way the top of the screen is one instrument
+          cluster and the middle of the view stays clear. The orbit
+          banner and the enter-orbit prompt share the same stack so
+          the three never overlap each other. */}
       {inFlight && started && !card && (showApproach || orbitInfo.captured || orbitInfo.available) && (
         <div className="hud-stack-top absolute inset-x-0 flex flex-col items-center gap-2 px-3 pl-safe pr-safe">
           {showApproach && (
@@ -1180,12 +1184,14 @@ export function App() {
            just above the round buttons: button height + gap. */
         .hud-stack { bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
 
-        /* The flight prompt stack is an information bar up top: it
-           hangs from the top bar with its top edge FLUSH with the
-           bottom of the mini-map — top-bar offset (top-6 = 24px,
-           plus the safe-area inset the bar's pt-safe adds) + the
-           mini-map's 132px. No gap: the card touches the map's
-           bottom edge, one cluster of instruments. */
+        /* The flight prompt stack is an information bar up top.
+           Portrait: it hangs from the top bar with its top edge
+           FLUSH with the bottom of the mini-map — top-bar offset
+           (top-6 = 24px, plus the safe-area inset the bar's pt-safe
+           adds) + the mini-map's 132px; the band beside the map is
+           too narrow for the card there. Landscape overrides this
+           in the media query below: the stack rises into the band
+           directly under the top bar, beside the shrunk map. */
         .hud-stack-top { top: calc(24px + env(safe-area-inset-top, 0px) + 132px); }
 
         /* Short landscape screens — a phone on its side is only
@@ -1212,9 +1218,20 @@ export function App() {
           }
           .ctl-second { right: 80px; }
           .hud-stack { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
-          /* Same flush fit in the shrunk landscape chrome: top bar
-             drops to 12px and the mini-map to 92px. */
-          .hud-stack-top { top: calc(12px + env(safe-area-inset-top, 0px) + 92px); }
+          /* Landscape: the prompt stack rises into the band directly
+             underneath the top bar, beside the mini-map. Its top edge
+             sits flush with the bottom of the velocity readout —
+             12px bar offset + the shrunk box (4px pads top and
+             bottom, a 20px number line, a 15px state line, 2px of
+             border ≈ 45px) — and its content starts right of the
+             92px mini-map (12px bar inset + 92px map + 8px gap, plus
+             the left safe-area inset the pl-safe class would have
+             added), so the card fills that dead band instead of
+             floating mid-screen below the map. */
+          .hud-stack-top {
+            top: calc(12px + env(safe-area-inset-top, 0px) + 45px);
+            padding-left: calc(112px + env(safe-area-inset-left, 0px));
+          }
           .map-desc { display: none; }
           .start-card { max-width: 620px; padding: 14px 18px; }
           .surface-banner { padding-top: 6px; padding-bottom: 6px; }
