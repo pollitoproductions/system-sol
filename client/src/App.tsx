@@ -356,12 +356,16 @@ export function App() {
           block). Either way the top of the screen is one instrument
           cluster and the middle of the view stays clear. The orbit
           banner and the enter-orbit prompt share the same stack so
-          the three never overlap each other. */}
+          the three never overlap each other — and in landscape the
+          stack lays out as a row, so the approach bar and the orbit
+          banner sit side by side on one line instead of stacking
+          into two rows (they wrap back to stacked only if a narrow
+          screen truly can't fit them both). */}
       {inFlight && started && !card && (showApproach || orbitInfo.captured || orbitInfo.available) && (
         <div className="hud-stack-top absolute inset-x-0 flex flex-col items-center gap-2 px-3 pl-safe pr-safe">
           {showApproach && (
             <div
-              className={`w-full max-w-md border bg-[#04060d]/90 px-3 py-2 shadow-[0_0_24px_rgba(0,0,0,0.6)] ${
+              className={`approach-bar w-full max-w-md border bg-[#04060d]/90 px-3 py-2 shadow-[0_0_24px_rgba(0,0,0,0.6)] ${
                 proximity.body.landable ? "border-[#f2b544]/60" : "border-[#6fd8e7]/60"
               }`}
             >
@@ -1231,7 +1235,20 @@ export function App() {
           .hud-stack-top {
             top: calc(12px + env(safe-area-inset-top, 0px) + 45px);
             padding-left: calc(112px + env(safe-area-inset-left, 0px));
+            /* The approach bar and the orbit banner share ONE line
+               here: the band right of the mini-map is wide enough for
+               both, and stacking them spent a second row of the
+               short landscape view on chrome. The approach bar drops
+               its full-width sizing so it hugs its content, the two
+               boxes sit side by side tops-aligned, and flex-wrap
+               falls back to stacking only on a screen too narrow to
+               hold them both. */
+            flex-direction: row;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            justify-content: center;
           }
+          .hud-stack-top .approach-bar { width: auto; }
           .map-desc { display: none; }
           .start-card { max-width: 620px; padding: 14px 18px; }
           .surface-banner { padding-top: 6px; padding-bottom: 6px; }
