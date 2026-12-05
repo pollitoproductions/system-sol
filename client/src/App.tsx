@@ -308,7 +308,7 @@ export function App() {
             <MiniMap engineRef={engineRef} targetId={target?.body.id ?? null} onOpen={openMap} />
           )}
         </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <div className="flex items-start gap-2">
             {/* Velocity readout: the Generation Ship's always-on nav
                 number. Space has no drag, so without this the only
@@ -320,28 +320,27 @@ export function App() {
                 either neighbour around. It is deliberately slim —
                 tight padding, a one-step-smaller number — so the
                 top band stays shallow and the prompt box below it
-                gets the view back sooner. Slimmed a further step
-                this round (padding, and the state line down a size
-                with tighter tracking so it wraps to two lines, not
-                three): the player offered the room, because the
-                range header now sits in the dead space under the
-                MENU button beside it and the buttons-only prompt
-                box below is meant to end at the mini-map's bottom
-                line, not hang below it. */}
+                gets the view back sooner. Slimmed again this round
+                (number down a step, state line down to 9px with
+                tight leading so it wraps to two lines, never
+                three): the player offered the room, and the whole
+                right-hand column — this row plus the buttons-only
+                prompt box under it — now ends AT the mini-map's
+                bottom line instead of hanging below it. */}
             {started && inFlight && !card && (
               <div
                 className="hud-velocity min-w-0 flex-1 border border-[#22314d] bg-[#04060d]/80 px-2 py-1 text-center"
                 role="status"
                 aria-label={`Velocity ${velText} kilometres per second — ${velState.text}`}
               >
-                <div className="vel-label font-mono text-[10px] tracking-widest text-[#8fa3bf]">VELOCITY</div>
+                <div className="vel-label font-mono text-[10px] leading-tight tracking-widest text-[#8fa3bf]">VELOCITY</div>
                 <div
-                  className="vel-num font-mono text-lg font-bold leading-tight text-[#6fd8e7]"
+                  className="vel-num font-mono text-base font-bold leading-tight text-[#6fd8e7]"
                   style={{ textShadow: "0 0 10px rgba(111,216,231,0.55)" }}
                 >
-                  {velText} <span className="text-[12px] font-normal">km/s</span>
+                  {velText} <span className="text-[11px] font-normal">km/s</span>
                 </div>
-                <div className={`font-mono text-[10px] leading-snug tracking-wide ${velState.cls}`}>
+                <div className={`font-mono text-[9px] leading-tight ${velState.cls}`}>
                   {velState.text}
                 </div>
               </div>
@@ -354,36 +353,46 @@ export function App() {
                 the ◎ IN ORBIT tag when the shuttle holds that
                 world) lives there now, right-aligned under the
                 button, and the prompt box below is left holding
-                only its buttons. In short landscape the header
+                only its buttons. The header wears its OWN overlay
+                box now — the same border and dark glass as the
+                velocity box — because as bare text it sat straight
+                on the bright face of the world below and could not
+                be read; boxed, it reads anywhere. The box is
+                deliberately NARROW (9px label, 13px name, 8px
+                orbit tag): every pixel it takes comes out of the
+                velocity box beside it, and a wide first version
+                squeezed that box until its number wrapped and its
+                state line stacked five high — the whole column
+                towered past the map. In short landscape the header
                 rides inside the prompt box on its single line
                 instead, and this copy hides (see .prompt-header-*
                 in the style block). */}
-            <div className="ml-auto flex shrink-0 flex-col items-end gap-1.5">
+            <div className="ml-auto flex shrink-0 flex-col items-end gap-1">
               {mode !== "surface" && mode !== "map" && (
                 <button
                   type="button"
                   aria-label="Open menu"
                   onClick={() => setMenuOpen(true)}
-                  className="pointer-events-auto border border-[#22314d] bg-[#04060d]/80 px-3 py-2 font-mono text-[12px] tracking-widest text-[#eef2ff]"
+                  className="pointer-events-auto border border-[#22314d] bg-[#04060d]/80 px-3 py-1.5 font-mono text-[12px] tracking-widest text-[#eef2ff]"
                 >
                   ☰ MENU
                 </button>
               )}
               {showApproach && (
-                <div className="prompt-header-menu text-right">
+                <div className="prompt-header-menu border border-[#22314d] bg-[#04060d]/85 px-1.5 py-1 text-right shadow-[0_0_18px_rgba(0,0,0,0.6)]">
                   <div
-                    className={`whitespace-nowrap font-mono text-[10px] tracking-widest ${
+                    className={`whitespace-nowrap font-mono text-[9px] leading-tight ${
                       proximity.body.landable ? "text-[#f2b544]" : "text-[#6fd8e7]"
                     }`}
                   >
                     {proximity.body.landable ? "IN LANDING RANGE OF" : "IN SCAN RANGE OF"}
                   </div>
-                  <div className="flex flex-wrap items-baseline justify-end gap-x-2">
-                    <span className="text-base font-semibold leading-tight">
+                  <div className="flex flex-wrap items-baseline justify-end gap-x-1.5">
+                    <span className="text-[13px] font-semibold leading-tight">
                       {proximity.body.name}
                     </span>
                     {orbitInfo.captured?.id === proximity.body.id && (
-                      <span className="whitespace-nowrap font-mono text-[10px] tracking-widest text-[#6fd8e7]">
+                      <span className="whitespace-nowrap font-mono text-[8px] tracking-wide text-[#6fd8e7]">
                         ◎ IN ORBIT
                       </span>
                     )}
@@ -428,7 +437,7 @@ export function App() {
       {inFlight && started && !card && (showApproach || orbitInfo.captured || orbitInfo.available) && (
         <div className="hud-prompt-row pointer-events-none w-full">
           <div
-            className={`prompt-box pointer-events-auto w-full max-w-xl border bg-[#04060d]/90 px-3 py-2 shadow-[0_0_24px_rgba(0,0,0,0.6)] ${
+            className={`prompt-box pointer-events-auto w-full max-w-xl border bg-[#04060d]/90 px-3 py-1.5 shadow-[0_0_24px_rgba(0,0,0,0.6)] ${
               showApproach && proximity.body.landable
                 ? "border-[#f2b544]/60"
                 : "border-[#6fd8e7]/60"
@@ -459,7 +468,7 @@ export function App() {
                       type="button"
                       aria-label={`Land on ${proximity.body.name}`}
                       onClick={doLand}
-                      className="shrink-0 bg-[#f2b544] px-2.5 py-2 font-mono text-[13px] font-bold tracking-widest text-[#04060d]"
+                      className="shrink-0 bg-[#f2b544] px-2.5 py-1.5 font-mono text-[12px] font-bold tracking-widest text-[#04060d]"
                     >
                       ▼ LAND
                     </button>
@@ -468,7 +477,7 @@ export function App() {
                       type="button"
                       aria-label={`Scan ${proximity.body.name} from orbit`}
                       onClick={doScan}
-                      className="shrink-0 bg-[#6fd8e7] px-2.5 py-2 font-mono text-[13px] font-bold tracking-widest text-[#04060d]"
+                      className="shrink-0 bg-[#6fd8e7] px-2.5 py-1.5 font-mono text-[12px] font-bold tracking-widest text-[#04060d]"
                     >
                       ◎ SCAN
                     </button>
@@ -478,11 +487,15 @@ export function App() {
                       type="button"
                       aria-label={`Enter orbit around ${proximity.body.name}`}
                       onClick={doOrbit}
-                      className="shrink-0 border border-[#6fd8e7]/60 px-2 py-2 font-mono text-[10px] tracking-wide text-[#6fd8e7]"
+                      className="shrink-0 border border-[#6fd8e7]/60 px-2 py-1.5 font-mono text-[10px] tracking-wide text-[#6fd8e7]"
                     >
-                      {proximity.body.landable
-                        ? `◎ ORBIT ${proximity.body.name.toUpperCase()} FIRST`
-                        : `◎ ENTER ORBIT — ${proximity.body.name.toUpperCase()}`}
+                      {/* Short label, on purpose: the header right
+                          above names the body, and the long
+                          "◎ ORBIT EARTH FIRST" wording wrapped to
+                          a second row at portrait width and pushed
+                          the box below the mini-map's bottom line.
+                          The aria-label keeps the full sentence. */}
+                      ◎ ORBIT
                     </button>
                   )}
                   {orbitInfo.captured?.id === proximity.body.id && (
@@ -490,7 +503,7 @@ export function App() {
                       type="button"
                       aria-label={`Release orbit around ${proximity.body.name}`}
                       onClick={() => eng()?.releaseOrbit()}
-                      className="shrink-0 border border-[#22314d] px-2 py-2 font-mono text-[10px] tracking-wide text-[#c6d2e4]"
+                      className="shrink-0 border border-[#22314d] px-2 py-1.5 font-mono text-[10px] tracking-wide text-[#c6d2e4]"
                     >
                       RELEASE
                     </button>
@@ -502,26 +515,34 @@ export function App() {
                     onClick={() =>
                       setBlurbFor(blurbFor === proximity.body.id ? null : proximity.body.id)
                     }
-                    className="shrink-0 border border-[#22314d] px-2 py-2 font-mono text-[10px] tracking-wide text-[#c6d2e4]"
+                    className="shrink-0 border border-[#22314d] px-2 py-1.5 font-mono text-[10px] tracking-wide text-[#c6d2e4]"
                   >
-                    ⓘ ABOUT {blurbFor === proximity.body.id ? "▴" : "▾"}
+                    ABOUT {blurbFor === proximity.body.id ? "▴" : "▾"}
                   </button>
-                  {!proximity.body.landable && proximity.body.id === "saturn" && (
-                    <button
-                      type="button"
-                      aria-label="Set course for Titan"
-                      onClick={() => pickTarget("titan")}
-                      className="shrink-0 border border-[#6fd8e7]/60 px-2 py-2 font-mono text-[10px] tracking-wide text-[#6fd8e7]"
-                    >
-                      ITS MOON TITAN IS LANDABLE →
-                    </button>
-                  )}
                 </div>
                 {blurbFor === proximity.body.id && (
                   <div className="prompt-wide mt-2 border border-[#22314d] bg-[#0b1220] px-3 py-2">
                     <p className="text-sm leading-snug text-[#c6d2e4]">
                       {proximity.body.blurb}
                     </p>
+                    {/* Saturn's Titan course-setter lives in the
+                        dropdown now, under the blurb: as a fourth
+                        button on the resting row it always wrapped
+                        to a second row and pushed the box below the
+                        mini-map's bottom line. In the opened
+                        dropdown — which only exists while the
+                        player is reading about Saturn — it costs
+                        the resting layout nothing. */}
+                    {!proximity.body.landable && proximity.body.id === "saturn" && (
+                      <button
+                        type="button"
+                        aria-label="Set course for Titan"
+                        onClick={() => pickTarget("titan")}
+                        className="mt-2 border border-[#6fd8e7]/60 px-2 py-1.5 font-mono text-[10px] tracking-wide text-[#6fd8e7]"
+                      >
+                        ITS MOON TITAN IS LANDABLE — SET COURSE →
+                      </button>
+                    )}
                   </div>
                 )}
               </>
@@ -534,18 +555,23 @@ export function App() {
                 header and RELEASE on the button line.) */}
             {orbitInfo.captured && orbitInfo.captured.id !== proximity?.body.id && (
               <div
-                className={`prompt-wide flex flex-wrap items-center gap-x-3 gap-y-1.5 ${
-                  showApproach ? "mt-2 border-t border-[#22314d] pt-2" : ""
+                className={`prompt-wide flex flex-wrap items-center gap-x-2.5 gap-y-1 ${
+                  showApproach ? "mt-1.5 border-t border-[#22314d] pt-1.5" : ""
                 }`}
               >
-                <span className="font-mono text-[12px] tracking-widest text-[#6fd8e7]">
+                {/* Sized to hold ONE line at portrait width —
+                    text and RELEASE side by side. At 11px with
+                    wide tracking the pair wrapped, the box grew a
+                    second row, and its bottom slipped a few pixels
+                    below the mini-map's bottom line. */}
+                <span className="font-mono text-[10px] tracking-wide text-[#6fd8e7]">
                   ◎ IN ORBIT — {orbitInfo.captured.name.toUpperCase()}
                 </span>
                 <button
                   type="button"
                   aria-label={`Release orbit around ${orbitInfo.captured.name}`}
                   onClick={() => eng()?.releaseOrbit()}
-                  className="border border-[#22314d] px-2.5 py-1.5 font-mono text-[11px] tracking-widest text-[#c6d2e4]"
+                  className="border border-[#22314d] px-2 py-1 font-mono text-[10px] tracking-widest text-[#c6d2e4]"
                 >
                   RELEASE
                 </button>
@@ -557,16 +583,20 @@ export function App() {
                 carried by the same box. */}
             {!orbitInfo.captured && orbitInfo.available && !showApproach && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                <span className="font-mono text-[12px] tracking-widest text-[#6fd8e7]">
-                  ◎ IN ORBIT RANGE — {orbitInfo.available.name.toUpperCase()}
-                </span>
+                {/* One button carries the whole prompt — "◎ ENTER
+                    ORBIT — EARTH" — with no separate label line
+                    beside it: at portrait width the label and the
+                    button wrapped onto two lines, the box grew a
+                    second row, and its bottom hung below the
+                    mini-map's bottom line. One line keeps this
+                    state inside the band like every other. */}
                 <button
                   type="button"
                   aria-label={`Enter orbit around ${orbitInfo.available.name}`}
                   onClick={() => eng()?.engageOrbit()}
-                  className="border border-[#6fd8e7]/60 px-3 py-2 font-mono text-[11px] font-bold tracking-widest text-[#6fd8e7]"
+                  className="border border-[#6fd8e7]/60 px-3 py-1.5 font-mono text-[11px] font-bold tracking-widest text-[#6fd8e7]"
                 >
-                  ◎ ENTER ORBIT
+                  ◎ ENTER ORBIT — {orbitInfo.available.name.toUpperCase()}
                 </button>
               </div>
             )}
@@ -1305,13 +1335,28 @@ export function App() {
            (the header moved under the MENU button), so the buttons
            share that line EVENLY — equal flex shares, Tetris-style,
            no ragged gaps — and the box stands a single button-row
-           tall, ending at the mini-map's bottom line. A button
-           whose words can't fit its share (the long ORBIT-FIRST
-           label, Saturn's Titan button) wraps to a full row of its
-           own below, as before. Landscape undoes this in the media
-           query below: there the buttons keep their natural widths
-           on the header's own line. */
-        .prompt-btns > button { flex: 1 1 0; text-align: center; }
+           tall, ending at the mini-map's bottom line. Each button's
+           label stays on ONE line inside its share (nowrap, tighter
+           side padding): a squeezed share used to snap "▼ LAND"
+           onto two lines and grow the whole box past the map's
+           bottom edge. The labels themselves shrank to fit the
+           shares — "◎ ORBIT" for the orbit button (the header
+           names the body), no ⓘ glyph on ABOUT — and Saturn's
+           Titan course-setter moved into the ABOUT dropdown, so
+           no resting button needs a second row. Landscape undoes
+           the flex in the media query below: there the buttons
+           keep their natural widths on the header's own line. */
+        .prompt-btns > button {
+          flex: 1 1 0;
+          text-align: center;
+          white-space: nowrap;
+          padding-left: 6px;
+          padding-right: 6px;
+          /* Tames the buttons' own tracking-widest: at portrait
+             width the letter-spacing alone was enough to push
+             the third button onto a second row. */
+          letter-spacing: 0.02em;
+        }
 
         /* The range header exists twice in the DOM: one copy under
            the MENU button (.prompt-header-menu), one inside the
