@@ -732,6 +732,11 @@ interface Capture {
   orbitR: number;
   /** Leftover offset from the ideal orbit path; decays to zero (the intercept). */
   residual: THREE.Vector3;
+  /** Per-second decay rate of the intercept burn, set at capture time
+   *  from the distance there was to close: a far capture burns in over
+   *  several seconds, a close one settles quickly — never a snap, and
+   *  never anywhere near a full 26 s orbit. */
+  settleRate: number;
 }
 
 export type FlightMode = "flight" | "map" | "landing" | "surface" | "takeoff";
@@ -1859,6 +1864,15 @@ export class ExplorerEngine {
     // Saturn, clear of the rings, which reach out to 2.4 radii.
     const orbitR = cand.def.id === "saturn" ? r * 2.55 + 6 : r * 1.9 + 1.5;
     const orbitPos = center.clone().addScaledVector(radial, orbitR);
+    const residual = this.shipPos.clone().sub(orbitPos);
+    // The burn-in: capture is a burn, not a teleport. How long the
+    // intercept takes scales with how far off the orbit slot you
+    // were when you engaged — roughly a second per 8,000 units to
+    // close, floored at 1.5 s so even a close capture is a burn you
+    // can feel, and capped at 8 s so it never drags toward the full
+    // 26 s orbit it once did. The rate below shrinks the offset to
+    // ~2% over that span (ln 50 ≈ 3.91 of exponential decay).
+    const burnSecs = THREE.MathUtils.clamp(residual.length() / 8000, 1.5, 8);
     this.capture = {
       node: cand,
       radial,
@@ -1866,7 +1880,8 @@ export class ExplorerEngine {
       axis,
       angle: 0,
       orbitR,
-      residual: this.shipPos.clone().sub(orbitPos),
+      residual,
+      settleRate: Math.log(50) / burnSecs,
     };
     // Captured: drop into LOOK mode automatically. In STEER mode a
     // drag is a steering input, and steering is exactly what breaks
@@ -1911,11 +1926,11 @@ export class ExplorerEngine {
       .multiplyScalar(Math.cos(cap.angle))
       .addScaledVector(cap.tangent, Math.sin(cap.angle));
     const center = cap.node.group.position;
-    // The intercept: whatever offset you captured from decays away
-    // while the orbit point itself rides along with the moving body.
-    // It settles fast — capture is a placement, not a voyage, and a
-    // long spiral-in would mean a long burn to sit and listen to.
-    cap.residual.multiplyScalar(Math.exp(-3.2 * dt));
+    // The intercept burn: whatever offset you captured from decays
+    // away while the orbit point itself rides along with the moving
+    // body, at the rate engageOrbit set from the capture distance —
+    // a real burn-in from far off, a quick settle from close in.
+    cap.residual.multiplyScalar(Math.exp(-cap.settleRate * dt));
     if (cap.residual.lengthSq() < 0.002) cap.residual.set(0, 0, 0);
     this.shipPos.copy(center).addScaledVector(dir, cap.orbitR).add(cap.residual);
     // Velocity = the body's own + the orbital swing, so releasing the

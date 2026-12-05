@@ -371,10 +371,17 @@ export function App() {
           box: a framed panel that drops open under the buttons,
           inside the same box, holding the body's description — not
           a menu, and the blurb never inflates the box until it's
-          asked for. Short landscape lifts the box out of the flow
-          into the band right of the shrunk mini-map, under the
-          velocity readout (see the media query in the style
-          block). */}
+          asked for. The header reads as one phrase — "IN LANDING
+          RANGE OF Earth" — and in portrait the buttons pack into
+          the column under the velocity / MENU row EVENLY,
+          Tetris-style: two half-width blocks on the first row, the
+          next growing to its row's full width, no ragged gaps (the
+          .prompt-btns rule in the style block). Short landscape
+          lifts the box out of the flow into the band right of the
+          shrunk mini-map, under the velocity readout, and there
+          the buttons ride on the SAME line as the header text —
+          one wrapping row instead of two (see the media query in
+          the style block). */}
       {inFlight && started && !card && (showApproach || orbitInfo.captured || orbitInfo.available) && (
         <div className="hud-prompt-row pointer-events-none w-full">
           <div
@@ -392,7 +399,7 @@ export function App() {
                       proximity.body.landable ? "text-[#f2b544]" : "text-[#6fd8e7]"
                     }`}
                   >
-                    {proximity.body.landable ? "IN LANDING RANGE" : "IN SCAN RANGE"}
+                    {proximity.body.landable ? "IN LANDING RANGE OF" : "IN SCAN RANGE OF"}
                   </span>
                   <span className="text-base font-semibold leading-tight">
                     {proximity.body.name}
@@ -403,7 +410,7 @@ export function App() {
                     </span>
                   )}
                 </div>
-                <div className="mt-2 flex flex-wrap items-center gap-2">
+                <div className="prompt-btns mt-2 flex flex-wrap items-center gap-2">
                   {proximity.body.landable ? (
                     <button
                       type="button"
@@ -468,7 +475,7 @@ export function App() {
                   )}
                 </div>
                 {blurbFor === proximity.body.id && (
-                  <div className="mt-2 border border-[#22314d] bg-[#0b1220] px-3 py-2">
+                  <div className="prompt-wide mt-2 border border-[#22314d] bg-[#0b1220] px-3 py-2">
                     <p className="text-sm leading-snug text-[#c6d2e4]">
                       {proximity.body.blurb}
                     </p>
@@ -484,7 +491,7 @@ export function App() {
                 header and RELEASE on the button line.) */}
             {orbitInfo.captured && orbitInfo.captured.id !== proximity?.body.id && (
               <div
-                className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 ${
+                className={`prompt-wide flex flex-wrap items-center gap-x-3 gap-y-1.5 ${
                   showApproach ? "mt-2 border-t border-[#22314d] pt-2" : ""
                 }`}
               >
@@ -1251,6 +1258,16 @@ export function App() {
            Short landscape lifts it out of the flow instead: see
            .hud-prompt-row in the media query below. */
 
+        /* Portrait packing: in the narrow column the box lives in,
+           the buttons fill their rows EVENLY, Tetris-style — two
+           half-width blocks on the first row, the next one growing
+           to the full width of its row — instead of natural-width
+           buttons leaving a ragged half-empty row under the header
+           phrase ("IN LANDING RANGE OF Earth"). Landscape undoes
+           this in the media query below: there the buttons keep
+           their natural widths on the header's own line. */
+        .prompt-btns > button { flex: 1 1 40%; text-align: center; }
+
         /* The surface status bar is flush with the top edge, so its
            text needs the notch clearance in its own top padding:
            the bar's background runs to the very top of the screen
@@ -1298,6 +1315,29 @@ export function App() {
             right: env(safe-area-inset-right, 0px);
             width: auto;
           }
+          /* Landscape: the buttons ride on the SAME line as the
+             header text instead of dropping to a second row — the
+             box becomes one wrapping row, so "IN LANDING RANGE
+             Earth ◎ IN ORBIT" and LAND / RELEASE / ABOUT sit side
+             by side and the box spends a single line of height.
+             The ABOUT dropdown box and the different-body orbit
+             line (.prompt-wide) still take their own full-width
+             rows underneath when they appear. The buttons slim a
+             step so the shared line stays compact. */
+          .prompt-box {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            column-gap: 10px;
+            row-gap: 6px;
+          }
+          .prompt-box > div { margin-top: 0; }
+          .prompt-box > .prompt-wide { flex-basis: 100%; }
+          .prompt-box button { padding-top: 6px; padding-bottom: 6px; }
+          /* On the shared landscape line the buttons keep their
+             natural widths — the portrait even-fill would stretch
+             them across the whole band. */
+          .prompt-btns > button { flex: 0 0 auto; }
           .map-desc { display: none; }
           .start-card { max-width: 620px; padding: 14px 18px; }
           .surface-banner { padding-top: calc(6px + env(safe-area-inset-top, 0px)); padding-bottom: 6px; }
