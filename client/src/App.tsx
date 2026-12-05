@@ -235,8 +235,8 @@ export function App() {
           map mode the map panel owns the top of the screen and
           carries its own ☰ MENU button under ✕ FLY; on the surface
           the surface HUD has its own MENU.) */}
-      <div className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2 pt-safe pl-safe pr-safe">
-        <div className="w-[132px] shrink-0">
+      <div className="hud-topbar pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2 pt-safe pl-safe pr-safe">
+        <div className="hud-minimap w-[132px] shrink-0">
           {mode !== "map" && mode !== "surface" && (
             <MiniMap engineRef={engineRef} targetId={target?.body.id ?? null} onOpen={openMap} />
           )}
@@ -250,13 +250,13 @@ export function App() {
             instead of pushing either neighbour around. */}
         {started && inFlight && !card && (
           <div
-            className="min-w-0 flex-1 border border-[#22314d] bg-[#04060d]/80 px-2 py-2 text-center"
+            className="hud-velocity min-w-0 flex-1 border border-[#22314d] bg-[#04060d]/80 px-2 py-2 text-center"
             role="status"
             aria-label={`Velocity ${velText} kilometres per second — ${velState.text}`}
           >
-            <div className="font-mono text-[10px] tracking-widest text-[#8fa3bf]">VELOCITY</div>
+            <div className="vel-label font-mono text-[10px] tracking-widest text-[#8fa3bf]">VELOCITY</div>
             <div
-              className="font-mono text-xl font-bold leading-tight text-[#6fd8e7]"
+              className="vel-num font-mono text-xl font-bold leading-tight text-[#6fd8e7]"
               style={{ textShadow: "0 0 10px rgba(111,216,231,0.55)" }}
             >
               {velText} <span className="text-[12px] font-normal">km/s</span>
@@ -290,10 +290,7 @@ export function App() {
           same stack so the three never overlap each other or the
           LOOK / ANCHOR buttons below. */}
       {inFlight && started && !card && (showApproach || orbitInfo.captured || orbitInfo.available) && (
-        <div
-          className="absolute inset-x-0 flex flex-col items-center gap-2 px-3"
-          style={{ bottom: "calc(104px + env(safe-area-inset-bottom, 0px))" }}
-        >
+        <div className="hud-stack absolute inset-x-0 flex flex-col items-center gap-2 px-3 pl-safe pr-safe">
           {showApproach && (
             <div
               className={`w-full max-w-md border bg-[#04060d]/90 px-3 py-2 shadow-[0_0_24px_rgba(0,0,0,0.6)] ${
@@ -445,7 +442,7 @@ export function App() {
             onClick={() => {
               if (Date.now() - toggleStamp.current > 500) eng()?.toggleLookSteer();
             }}
-            className="ctl-round right-[104px]"
+            className="ctl-round ctl-second right-[104px]"
           >
             {lookSteer === "steer" ? "STEER" : "LOOK"}
           </button>
@@ -463,8 +460,8 @@ export function App() {
       {/* ---------- surface controls ---------- */}
       {mode === "surface" && surfaceBody && (
         <>
-          <div className="absolute inset-x-0 top-3 flex justify-center px-4 pt-safe">
-            <div className="border border-[#22314d] bg-[#04060d]/85 px-3 py-2 text-center">
+          <div className="absolute inset-x-0 top-3 flex justify-center px-4 pt-safe pl-safe pr-safe">
+            <div className="surface-banner border border-[#22314d] bg-[#04060d]/85 px-3 py-2 text-center">
               <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">
                 ON THE SURFACE — {surfaceBody.name.toUpperCase()}
               </div>
@@ -516,7 +513,7 @@ export function App() {
             type="button"
             aria-label="Jump — hold to hop"
             {...holdProps((on) => eng()?.setJump(on))}
-            className="ctl-round right-[104px]"
+            className="ctl-round ctl-second right-[104px]"
           >
             JUMP
           </button>
@@ -533,10 +530,7 @@ export function App() {
 
       {/* ---------- surface discovery card ---------- */}
       {mode === "surface" && foundCard && (
-        <div
-          className="absolute inset-x-0 flex justify-center px-3"
-          style={{ bottom: "calc(104px + env(safe-area-inset-bottom, 0px))" }}
-        >
+        <div className="hud-stack absolute inset-x-0 flex justify-center px-3 pl-safe pr-safe">
           <div className="w-full max-w-md border border-[#6fd8e7]/50 bg-[#04060d]/94 px-4 py-4">
             <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">
               ▽ DISCOVERY LOGGED — {surfaceFound}/2 ON {foundCard.body.name.toUpperCase()}
@@ -583,8 +577,8 @@ export function App() {
       {/* ---------- start card ---------- */}
       {!started && (
         <div className="absolute inset-0 overflow-y-auto bg-gradient-to-t from-[#04060d] via-transparent to-transparent">
-          <div className="flex min-h-full items-end justify-center px-4 pb-6 pt-4 pb-safe sm:items-center">
-          <div className="w-full max-w-md border border-[#22314d] bg-[#04060d]/92 px-5 py-5">
+          <div className="flex min-h-full items-end justify-center px-4 pb-6 pt-4 pb-safe pl-safe pr-safe sm:items-center">
+          <div className="start-card w-full max-w-md border border-[#22314d] bg-[#04060d]/92 px-5 py-5">
             <div className="font-mono text-[11px] tracking-[0.3em] text-[#6fd8e7]">DEEP SPACE NAVIGATION</div>
             <h1 className="mt-1 font-mono text-2xl font-bold tracking-wide">SYSTEM: SOL</h1>
             <p className="mt-2 text-sm leading-relaxed text-[#c6d2e4]">
@@ -632,10 +626,10 @@ export function App() {
       {/* ---------- full-screen map ---------- */}
       {mode === "map" && (
         <div className="pointer-events-none absolute inset-0 flex flex-col justify-between">
-          <div className="flex items-start justify-between px-4 pt-4 pt-safe">
+          <div className="flex items-start justify-between px-4 pt-4 pt-safe pl-safe pr-safe">
             <div className="pointer-events-auto border border-[#22314d] bg-[#04060d]/85 px-3 py-2">
               <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">SYSTEM MAP</div>
-              <div className="mt-0.5 max-w-[240px] text-[12px] text-[#c6d2e4]">
+              <div className="map-desc mt-0.5 max-w-[240px] text-[12px] text-[#c6d2e4]">
                 Drag to rotate · pinch or scroll to zoom — the zoom dives toward the spot under
                 your fingers, so you can zoom right into any world. Tap a planet — or pick one
                 below — to centre the zoom on it and follow it as it orbits.
@@ -713,7 +707,7 @@ export function App() {
               </button>
             </div>
           </div>
-          <div className="pointer-events-auto flex gap-1.5 overflow-x-auto px-3 pb-4 pb-safe">
+          <div className="pointer-events-auto flex gap-1.5 overflow-x-auto px-3 pb-4 pb-safe pl-safe pr-safe">
             {BODIES.map((b) => (
               <button
                 key={b.id}
@@ -737,7 +731,7 @@ export function App() {
 
       {/* ---------- orbital scan card ---------- */}
       {card && mode !== "map" && (
-        <div className="absolute inset-x-0 bottom-0 flex justify-center px-3 pb-4 pb-safe">
+        <div className="absolute inset-x-0 bottom-0 flex justify-center px-3 pb-4 pb-safe pl-safe pr-safe">
           <div className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto border border-[#6fd8e7]/50 bg-[#04060d]/94 px-4 py-4">
             <div className="flex items-baseline justify-between">
               <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">
@@ -783,7 +777,7 @@ export function App() {
 
       {/* ---------- menu panel: target + how to fly ---------- */}
       {menuOpen && (
-        <div className="absolute inset-0 z-10 overflow-y-auto bg-[#04060d]/97 px-4 py-5 pt-safe pb-safe">
+        <div className="absolute inset-0 z-10 overflow-y-auto bg-[#04060d]/97 px-4 py-5 pt-safe pb-safe pl-safe pr-safe">
           <div className="mx-auto max-w-lg">
             <div className="flex items-start justify-between">
               <div>
@@ -922,7 +916,7 @@ export function App() {
 
       {/* ---------- discovery log panel ---------- */}
       {logOpen && (
-        <div className="absolute inset-0 z-10 overflow-y-auto bg-[#04060d]/97 px-4 py-5 pt-safe pb-safe">
+        <div className="absolute inset-0 z-10 overflow-y-auto bg-[#04060d]/97 px-4 py-5 pt-safe pb-safe pl-safe pr-safe">
           <div className="mx-auto max-w-lg">
             <div className="flex items-start justify-between">
               <div>
@@ -1049,7 +1043,7 @@ export function App() {
 
       {/* ---------- error banner ---------- */}
       {errorMsg && (
-        <div className="absolute inset-x-0 top-16 flex justify-center px-4">
+        <div className="absolute inset-x-0 top-16 flex justify-center px-4 pl-safe pr-safe">
           <button
             type="button"
             aria-label="Dismiss error"
@@ -1077,8 +1071,49 @@ export function App() {
           touch-action: none;
           -webkit-user-select: none; user-select: none;
           z-index: 6;
+          /* iPhone landscape hitbox fix (the Slope / Dash fix): with
+             viewport-fit=cover the page extends into the notch /
+             home-indicator insets, and in the WebView a button drawn
+             inside an inset zone doesn't tap where it looks. Every
+             edge-pinned control therefore stands off by the safe-area
+             insets — margin here, *-safe padding on the bars and
+             panels — so the visible button and its hitbox coincide. */
+          margin-right: env(safe-area-inset-right, 0px);
         }
         .ctl-round:active { background: #6fd8e7; color: #04060d; }
+
+        /* Prompt stacks (approach bar, surface discovery card) float
+           just above the round buttons: button height + gap. */
+        .hud-stack { bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
+
+        /* Short landscape screens — a phone on its side is only
+           ~360–430px tall. At full size the HUD spends that height
+           like a portrait screen (132px mini-map, a three-line
+           velocity box, 72px buttons, stacks floating 104px up) and
+           the flight view is squashed into the slit left between
+           them: everything reads crunched and flattened. This pass
+           shrinks the chrome, not the world — smaller map and
+           buttons, the velocity box down to its number and state
+           word, tighter stacks — so the view gets its height back.
+           Portrait and tall screens are untouched. */
+        @media (orientation: landscape) and (max-height: 500px) {
+          .hud-topbar { top: 8px; }
+          .hud-minimap { width: 92px; }
+          .hud-minimap button { width: 92px; height: 92px; }
+          .hud-velocity { padding-top: 4px; padding-bottom: 4px; }
+          .hud-velocity .vel-label { display: none; }
+          .hud-velocity .vel-num { font-size: 16px; }
+          .ctl-round {
+            width: 56px; height: 56px;
+            font-size: 11px;
+            bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+          }
+          .ctl-second { right: 80px; }
+          .hud-stack { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+          .map-desc { display: none; }
+          .start-card { max-width: 620px; padding: 14px 18px; }
+          .surface-banner { padding-top: 6px; padding-bottom: 6px; }
+        }
       `}</style>
     </div>
   );
