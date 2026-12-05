@@ -36,8 +36,9 @@ export function App() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  // Body id whose blurb is expanded in the slim approach bar (null = the
-  // bar stays one row tall so the view ahead stays clear).
+  // Body id whose ABOUT dropdown box is open in the prompt box
+  // (null = dropdown shut, so the box stays at its compact height
+  // and the view ahead stays clear).
   const [blurbFor, setBlurbFor] = useState<string | null>(null);
   const [volume, setVolumeState] = useState(1);
   // The STEER/LOOK toggle fires on pointerdown (so it answers while
@@ -288,11 +289,12 @@ export function App() {
 
       {/* ---------- top bar: mini map · speedometer · menu ---------- */}
       {/* One cluster across the top of the flight view: the mini-map
-          on the left, and everything else in a column beside it — a
-          row with the velocity readout (the speedometer) flexing
-          beside the ☰ MENU button, and the approach / orbit prompt
-          stack directly underneath that row (see the stack below).
-          The log, full screen, time warp, and discoveries count used
+          on the left, the velocity readout (the speedometer) flexing
+          beside the ☰ MENU button in a column next to it, and —
+          wrapping onto its own full-width row underneath — the one
+          prompt box that carries the approach and orbit controls
+          (see the prompt box below). The log, full screen, time
+          warp, and discoveries count used
           to sit in a stack under the MENU button, but the player
           asked for them off the flight screen entirely: they live
           only in the menu's FLIGHT DECK section now, so this ☰ MENU
@@ -300,7 +302,7 @@ export function App() {
           the top of the screen and carries its own ☰ MENU button
           under ✕ FLY; on the surface the surface HUD has its own
           MENU.) */}
-      <div className="hud-topbar pointer-events-none absolute inset-x-3 top-6 flex items-start gap-2 pt-safe pl-safe pr-safe">
+      <div className="hud-topbar pointer-events-none absolute inset-x-3 top-6 flex flex-wrap items-start gap-2 pt-safe pl-safe pr-safe">
         <div className="hud-minimap w-[132px] shrink-0">
           {mode !== "map" && mode !== "surface" && (
             <MiniMap engineRef={engineRef} targetId={target?.body.id ?? null} onOpen={openMap} />
@@ -316,9 +318,9 @@ export function App() {
                 room the map and the MENU button leave it, so a long
                 state word wraps inside the box instead of pushing
                 either neighbour around. It is deliberately slim —
-                tight padding, a one-step-smaller number — because
-                the prompt stack underneath it has to fit in the
-                same top band beside the mini-map. */}
+                tight padding, a one-step-smaller number — so the
+                top band stays shallow and the prompt box below it
+                gets the view back sooner. */}
             {started && inFlight && !card && (
               <div
                 className="hud-velocity min-w-0 flex-1 border border-[#22314d] bg-[#04060d]/80 px-2 py-1.5 text-center"
@@ -351,137 +353,174 @@ export function App() {
             </div>
           </div>
 
-      {/* ---------- top action stack: approach / orbit prompts ---------- */}
-      {/* The approach prompt used to be a tall card floating
-          mid-screen, then a slim bar pinned just above the flight
-          buttons, then a full-width bar hanging below the whole top
-          bar. The player pointed at the dead band beside the
-          mini-map — under the speedometer and the MENU button — and
-          asked for the prompts THERE instead: so the stack now lives
-          inside the top bar's right-hand column, directly under the
-          velocity row, in every orientation. The velocity box was
-          slimmed down a step to make the band tall enough, the
-          approach bar's buttons wrap under the body's name when the
-          column is narrow, and the middle of the view stays clear.
-          The orbit banner and the enter-orbit prompt share the same
-          stack so the three never overlap each other — and in short
-          landscape the stack lays out as a row, so the approach bar
-          and the orbit banner sit side by side on one line instead
-          of stacking into two rows (they wrap back to stacked only
-          if a narrow screen truly can't fit them both). */}
+      {/* ---------- top prompt box: approach + orbit, ONE box ---------- */}
+      {/* Everything about the world in range — and the orbit the
+          shuttle is holding — lives in ONE box now. Before, the
+          approach bar and the orbit banner were two separate boxes
+          squeezed into the top bar's narrow right-hand column, and
+          in portrait that column starved them: "IN LANDING RANGE"
+          wrapped to three lines, the body's name truncated to "E…",
+          and the ABOUT blurb filled the whole box. So the box now
+          wraps onto its own full-width row under the mini-map /
+          velocity row (the top bar wraps), giving it the whole
+          screen width in portrait: the range label sits on one line
+          beside the body's full name, and LAND / SCAN, ENTER ORBIT,
+          RELEASE and ABOUT share one button line inside the same
+          box — LAND and RELEASE side by side when the shuttle is
+          orbiting the very world in range. ABOUT opens a dropdown
+          box: a framed panel that drops open under the buttons,
+          inside the same box, holding the body's description — not
+          a menu, and the blurb never inflates the box until it's
+          asked for. Short landscape lifts the box out of the flow
+          into the band right of the shrunk mini-map, under the
+          velocity readout (see the media query in the style
+          block). */}
       {inFlight && started && !card && (showApproach || orbitInfo.captured || orbitInfo.available) && (
-        <div className="hud-stack-top pointer-events-auto flex w-full flex-col items-center gap-2">
-          {showApproach && (
-            <div
-              className={`approach-bar w-full max-w-md border bg-[#04060d]/90 px-3 py-2 shadow-[0_0_24px_rgba(0,0,0,0.6)] ${
-                proximity.body.landable ? "border-[#f2b544]/60" : "border-[#6fd8e7]/60"
-              }`}
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="min-w-0 flex-1">
-                  <div
-                    className={`font-mono text-[10px] tracking-widest ${
+        <div className="hud-prompt-row pointer-events-none w-full">
+          <div
+            className={`prompt-box pointer-events-auto w-full max-w-xl border bg-[#04060d]/90 px-3 py-2 shadow-[0_0_24px_rgba(0,0,0,0.6)] ${
+              showApproach && proximity.body.landable
+                ? "border-[#f2b544]/60"
+                : "border-[#6fd8e7]/60"
+            }`}
+          >
+            {showApproach && (
+              <>
+                <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                  <span
+                    className={`whitespace-nowrap font-mono text-[10px] tracking-widest ${
                       proximity.body.landable ? "text-[#f2b544]" : "text-[#6fd8e7]"
                     }`}
                   >
                     {proximity.body.landable ? "IN LANDING RANGE" : "IN SCAN RANGE"}
-                  </div>
-                  <div className="truncate text-base font-semibold leading-tight">
+                  </span>
+                  <span className="text-base font-semibold leading-tight">
                     {proximity.body.name}
-                  </div>
+                  </span>
+                  {orbitInfo.captured?.id === proximity.body.id && (
+                    <span className="whitespace-nowrap font-mono text-[10px] tracking-widest text-[#6fd8e7]">
+                      ◎ IN ORBIT
+                    </span>
+                  )}
                 </div>
-                <button
-                  type="button"
-                  aria-label={`About ${proximity.body.name}`}
-                  aria-expanded={blurbFor === proximity.body.id}
-                  onClick={() =>
-                    setBlurbFor(blurbFor === proximity.body.id ? null : proximity.body.id)
-                  }
-                  className="shrink-0 border border-[#22314d] px-2.5 py-2 font-mono text-[11px] tracking-widest text-[#c6d2e4]"
-                >
-                  ⓘ ABOUT
-                </button>
-                {proximity.body.landable ? (
-                  <button
-                    type="button"
-                    aria-label={`Land on ${proximity.body.name}`}
-                    onClick={doLand}
-                    className="shrink-0 bg-[#f2b544] px-4 py-2.5 font-mono text-sm font-bold tracking-widest text-[#04060d]"
-                  >
-                    ▼ LAND
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    aria-label={`Scan ${proximity.body.name} from orbit`}
-                    onClick={doScan}
-                    className="shrink-0 bg-[#6fd8e7] px-4 py-2.5 font-mono text-sm font-bold tracking-widest text-[#04060d]"
-                  >
-                    ◎ SCAN
-                  </button>
-                )}
-              </div>
-              {blurbFor === proximity.body.id && (
-                <p className="mt-1.5 text-sm leading-snug text-[#c6d2e4]">
-                  {proximity.body.blurb}
-                </p>
-              )}
-              {(orbitInfo.captured?.id !== proximity.body.id ||
-                (!proximity.body.landable && proximity.body.id === "saturn")) && (
-                <div className="mt-2 flex flex-wrap gap-2">
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  {proximity.body.landable ? (
+                    <button
+                      type="button"
+                      aria-label={`Land on ${proximity.body.name}`}
+                      onClick={doLand}
+                      className="shrink-0 bg-[#f2b544] px-4 py-2.5 font-mono text-sm font-bold tracking-widest text-[#04060d]"
+                    >
+                      ▼ LAND
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-label={`Scan ${proximity.body.name} from orbit`}
+                      onClick={doScan}
+                      className="shrink-0 bg-[#6fd8e7] px-4 py-2.5 font-mono text-sm font-bold tracking-widest text-[#04060d]"
+                    >
+                      ◎ SCAN
+                    </button>
+                  )}
                   {orbitInfo.captured?.id !== proximity.body.id && (
                     <button
                       type="button"
                       aria-label={`Enter orbit around ${proximity.body.name}`}
                       onClick={doOrbit}
-                      className="border border-[#6fd8e7]/60 px-3 py-2 font-mono text-[11px] tracking-widest text-[#6fd8e7]"
+                      className="shrink-0 border border-[#6fd8e7]/60 px-3 py-2 font-mono text-[11px] tracking-widest text-[#6fd8e7]"
                     >
                       {proximity.body.landable
                         ? `◎ ORBIT ${proximity.body.name.toUpperCase()} FIRST`
                         : `◎ ENTER ORBIT — ${proximity.body.name.toUpperCase()}`}
                     </button>
                   )}
+                  {orbitInfo.captured?.id === proximity.body.id && (
+                    <button
+                      type="button"
+                      aria-label={`Release orbit around ${proximity.body.name}`}
+                      onClick={() => eng()?.releaseOrbit()}
+                      className="shrink-0 border border-[#22314d] px-3 py-2 font-mono text-[11px] tracking-widest text-[#c6d2e4]"
+                    >
+                      RELEASE
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    aria-label={`About ${proximity.body.name}`}
+                    aria-expanded={blurbFor === proximity.body.id}
+                    onClick={() =>
+                      setBlurbFor(blurbFor === proximity.body.id ? null : proximity.body.id)
+                    }
+                    className="shrink-0 border border-[#22314d] px-2.5 py-2 font-mono text-[11px] tracking-widest text-[#c6d2e4]"
+                  >
+                    ⓘ ABOUT {blurbFor === proximity.body.id ? "▴" : "▾"}
+                  </button>
                   {!proximity.body.landable && proximity.body.id === "saturn" && (
                     <button
                       type="button"
                       aria-label="Set course for Titan"
                       onClick={() => pickTarget("titan")}
-                      className="border border-[#6fd8e7]/60 px-3 py-2 font-mono text-[11px] tracking-widest text-[#6fd8e7]"
+                      className="shrink-0 border border-[#6fd8e7]/60 px-3 py-2 font-mono text-[11px] tracking-widest text-[#6fd8e7]"
                     >
                       ITS MOON TITAN IS LANDABLE →
                     </button>
                   )}
                 </div>
-              )}
-            </div>
-          )}
+                {blurbFor === proximity.body.id && (
+                  <div className="mt-2 border border-[#22314d] bg-[#0b1220] px-3 py-2">
+                    <p className="text-sm leading-snug text-[#c6d2e4]">
+                      {proximity.body.blurb}
+                    </p>
+                  </div>
+                )}
+              </>
+            )}
 
-          {/* ---------- orbit capture ---------- */}
-          {orbitInfo.captured && (
-            <div className="flex flex-wrap items-center justify-center gap-2 border border-[#6fd8e7]/60 bg-[#04060d]/90 py-1.5 pl-3 pr-1.5">
-              <span className="font-mono text-[12px] tracking-widest text-[#6fd8e7]">
-                ◎ IN ORBIT — {orbitInfo.captured.name.toUpperCase()}
-              </span>
-              <button
-                type="button"
-                aria-label={`Release orbit around ${orbitInfo.captured.name}`}
-                onClick={() => eng()?.releaseOrbit()}
-                className="border border-[#22314d] px-2.5 py-1.5 font-mono text-[11px] tracking-widest text-[#c6d2e4]"
+            {/* Orbiting a DIFFERENT body than the one in range: its
+                status and RELEASE ride in the same box, on their own
+                line under the approach section. (Orbiting the body
+                in range is handled above — the ◎ IN ORBIT tag in the
+                header and RELEASE on the button line.) */}
+            {orbitInfo.captured && orbitInfo.captured.id !== proximity?.body.id && (
+              <div
+                className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 ${
+                  showApproach ? "mt-2 border-t border-[#22314d] pt-2" : ""
+                }`}
               >
-                RELEASE
-              </button>
-            </div>
-          )}
-          {!orbitInfo.captured && orbitInfo.available && !showApproach && (
-            <button
-              type="button"
-              aria-label={`Enter orbit around ${orbitInfo.available.name}`}
-              onClick={() => eng()?.engageOrbit()}
-              className="border border-[#6fd8e7] bg-[#04060d]/90 px-4 py-3 font-mono text-[13px] font-bold tracking-widest text-[#6fd8e7] shadow-[0_0_24px_rgba(0,0,0,0.6)]"
-            >
-              ◎ ENTER ORBIT — {orbitInfo.available.name.toUpperCase()}
-            </button>
-          )}
+                <span className="font-mono text-[12px] tracking-widest text-[#6fd8e7]">
+                  ◎ IN ORBIT — {orbitInfo.captured.name.toUpperCase()}
+                </span>
+                <button
+                  type="button"
+                  aria-label={`Release orbit around ${orbitInfo.captured.name}`}
+                  onClick={() => eng()?.releaseOrbit()}
+                  className="border border-[#22314d] px-2.5 py-1.5 font-mono text-[11px] tracking-widest text-[#c6d2e4]"
+                >
+                  RELEASE
+                </button>
+              </div>
+            )}
+
+            {/* In capture range of a world but not yet close enough
+                for the approach section: the enter-orbit prompt,
+                carried by the same box. */}
+            {!orbitInfo.captured && orbitInfo.available && !showApproach && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                <span className="font-mono text-[12px] tracking-widest text-[#6fd8e7]">
+                  ◎ IN ORBIT RANGE — {orbitInfo.available.name.toUpperCase()}
+                </span>
+                <button
+                  type="button"
+                  aria-label={`Enter orbit around ${orbitInfo.available.name}`}
+                  onClick={() => eng()?.engageOrbit()}
+                  className="border border-[#6fd8e7]/60 px-3 py-2 font-mono text-[11px] font-bold tracking-widest text-[#6fd8e7]"
+                >
+                  ◎ ENTER ORBIT
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       )}
         </div>
@@ -1205,13 +1244,12 @@ export function App() {
            just above the round buttons: button height + gap. */
         .hud-stack { bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
 
-        /* The flight prompt stack is an information bar up top: it
-           flows inside the top bar's right-hand column, directly
-           under the velocity row and beside the mini-map, so it
-           needs no positioning of its own — the column puts it in
-           the band the player pointed at, in portrait and landscape
-           alike. Short landscape turns it into a row in the media
-           query below. */
+        /* The flight prompt box wraps onto its own full-width row
+           under the mini-map / velocity row (the top bar wraps), so
+           it needs no positioning of its own in the base layout —
+           the row gives it the whole screen width in portrait.
+           Short landscape lifts it out of the flow instead: see
+           .hud-prompt-row in the media query below. */
 
         /* The surface status bar is flush with the top edge, so its
            text needs the notch clearance in its own top padding:
@@ -1244,24 +1282,22 @@ export function App() {
           }
           .ctl-second { right: 80px; }
           .hud-stack { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
-          /* Landscape: the prompt stack already sits in the band
-             beside the mini-map (it flows in the top bar's right
-             column, under the velocity row); here it lays out as a
-             row, so the approach bar and the orbit banner share ONE
-             line — the band right of the mini-map is wide enough
-             for both, and stacking them spent a second row of the
-             short landscape view on chrome. The approach bar drops
-             its full-width sizing so it hugs its content, the two
-             boxes sit side by side tops-aligned, and flex-wrap
-             falls back to stacking only on a screen too narrow to
-             hold them both. */
-          .hud-stack-top {
-            flex-direction: row;
-            flex-wrap: wrap;
-            align-items: flex-start;
-            justify-content: center;
+          /* Landscape: the prompt box leaves the flow and sits in
+             the band right of the shrunk mini-map, directly under
+             the velocity readout — its top edge at the bar's 12px
+             offset plus the shrunk velocity box's ~45px (47px from
+             the bar's own top edge, plus the top safe-area inset
+             the bar's content clears), its left edge just right of
+             the 92px map plus the 8px gap. One box there holds
+             everything, so the single line beside the map is all
+             the height the prompts spend. */
+          .hud-prompt-row {
+            position: absolute;
+            top: calc(47px + env(safe-area-inset-top, 0px));
+            left: calc(100px + env(safe-area-inset-left, 0px));
+            right: env(safe-area-inset-right, 0px);
+            width: auto;
           }
-          .hud-stack-top .approach-bar { width: auto; }
           .map-desc { display: none; }
           .start-card { max-width: 620px; padding: 14px 18px; }
           .surface-banner { padding-top: calc(6px + env(safe-area-inset-top, 0px)); padding-bottom: 6px; }

@@ -1346,53 +1346,68 @@ export class ExplorerEngine {
     scene.add(this.ship);
     this.placeBodies(0);
 
-    // Spawn just off Earth — clear of the approach ring around the
-    // (now much bigger) Earth, but well inside its orbit-capture
-    // range, so ENTER ORBIT is on offer from the first frame. The
-    // berth is picked to reproduce the opening shot Brant framed
-    // himself (Dec 5): big, fully lit Earth high in the view, the
-    // Moon small at its upper right, the shuttle below. The Sun is
-    // deliberately NOT in this frame — he asked for Earth and the
-    // Moon together, lit side toward the viewer.
+    // Spawn just off Earth — clear of the approach ring around
+    // Earth, but well inside its orbit-capture range, so ENTER
+    // ORBIT is on offer from the first frame. The berth is picked
+    // for the opening shot Brant asked for (Dec 5): Earth with the
+    // Sun and the constellation sky in the same view. That shot
+    // was impossible while a planet's night side was a black void,
+    // but the night side is readable now, so the berth sits on
+    // Earth's OTHER side — out past the night side, 28° behind
+    // the Sun line — and the nose aims between Earth and the Sun:
+    // home hangs in frame with the Sun beside it and the starfield
+    // (constellations and all) behind both.
     //
-    // So the berth sits on Earth's SUNWARD side, 20° off the Sun
-    // line (against the direction of travel), 39,000 out and 8,000
-    // above the orbital plane: home shows ~96% of its lit face and
-    // spans ~23°, and the Moon — 112,000 beyond Earth on the far
-    // side — lands ~15° away at Earth's upper right instead of
-    // hiding behind the planet. At ~39,800 from Earth's centre the
-    // berth still clears the 33,600 approach ring, so no LAND
-    // prompt greets the start.
-    //
-    // The nose aims at Earth, then per-orientation offsets place
-    // it in the frame (the chase camera rides above the tail and
-    // looks down at the hull, so the view sits ~18° below the
-    // nose): portrait pitches down 9° and yaws 4° so Earth rides
-    // high with the Moon clear of the top HUD; landscape pitches
-    // up 9° so the big disc fits whole in the short frame, Moon
-    // still in shot at its upper right.
+    // The numbers: 70,000 out from Earth's centre, 9,000 above the
+    // orbital plane. At that distance Earth spans ~13° and still
+    // clears the 33,600 approach ring, so no LAND prompt greets
+    // the start, while the 88,000 capture range keeps ENTER ORBIT
+    // on offer. From the berth the Sun sits ~28° away from Earth
+    // (the angle is set by the berth's offset from the Sun line,
+    // not by the distance), and the aim blends from Earth's
+    // yaw/pitch toward the Sun's — 62% of the way in portrait,
+    // where the frame is only ~53° across and the Sun's disc alone
+    // spans ~29°, halfway in landscape's wide frame — so both
+    // discs fit with starfield around them. The per-orientation
+    // pitch offsets then ride the pair high in portrait (clear of
+    // the start card and the corner map) and settle them into
+    // landscape's short frame: the chase camera rides above the
+    // tail and looks down at the hull, so the view sits ~18° below
+    // the nose.
     const earth = this.nodes.get("earth");
     if (earth) {
       const p = earth.group.position;
-      const sunward = p.clone().multiplyScalar(-1).normalize(); // Earth -> Sun
+      const antiSunward = p.clone().normalize(); // Sun -> Earth, on past the night side
       const alongOrbit = new THREE.Vector3(-Math.sin(earth.angle), 0, Math.cos(earth.angle));
       // buildScene runs before the constructor's first resize(), so
       // read the frame shape off the canvas/window directly.
       const frameW = this.canvas.clientWidth || window.innerWidth;
       const frameH = this.canvas.clientHeight || window.innerHeight;
       const portrait = frameW < frameH;
-      const berthAngle = THREE.MathUtils.degToRad(-20);
-      const berth = sunward
+      const berthAngle = THREE.MathUtils.degToRad(-28);
+      const berth = antiSunward
         .multiplyScalar(Math.cos(berthAngle))
         .addScaledVector(alongOrbit, Math.sin(berthAngle));
-      this.shipPos.copy(p).addScaledVector(berth, 39000);
-      this.shipPos.y = 8000;
+      this.shipPos.copy(p).addScaledVector(berth, 70000);
+      this.shipPos.y = 9000;
+      // Aim between Earth and the Sun: blend Earth's yaw/pitch
+      // toward the Sun's by the orientation's share of the ~28°
+      // between them (shortest arc for the yaw).
       const toEarth = p.clone().sub(this.shipPos).normalize();
-      this.shipYaw =
-        Math.atan2(toEarth.x, toEarth.z) + THREE.MathUtils.degToRad(portrait ? -4 : 0);
+      const toSun = this.shipPos.clone().multiplyScalar(-1).normalize();
+      const yawEarth = Math.atan2(toEarth.x, toEarth.z);
+      const yawSun = Math.atan2(toSun.x, toSun.z);
+      let yawDelta = yawSun - yawEarth;
+      while (yawDelta > Math.PI) yawDelta -= Math.PI * 2;
+      while (yawDelta < -Math.PI) yawDelta += Math.PI * 2;
+      const pitchEarth = Math.asin(THREE.MathUtils.clamp(-toEarth.y, -1, 1));
+      const pitchSun = Math.asin(THREE.MathUtils.clamp(-toSun.y, -1, 1));
+      const blend = portrait ? 0.62 : 0.5;
+      this.shipYaw = yawEarth + yawDelta * blend;
       this.shipPitch =
-        Math.asin(THREE.MathUtils.clamp(-toEarth.y, -1, 1)) +
-        THREE.MathUtils.degToRad(portrait ? 9 : -9);
+        pitchEarth +
+        (pitchSun - pitchEarth) * blend +
+        THREE.MathUtils.degToRad(portrait ? 4 : -6);
       this.rotateShuttle(0, 0);
       this.ship.position.copy(this.shipPos);
       this.camPos.copy(this.shipPos).add(new THREE.Vector3(0, 2000, 6400));
