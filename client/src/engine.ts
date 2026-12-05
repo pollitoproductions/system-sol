@@ -730,8 +730,157 @@ interface Stick {
   y: number;
 }
 
+// ------------------------------------------------------------ Panini pass
+//
+// A plain perspective lens stretches whatever sits near the frame's
+// edges: at the wide angles this game flies at (up to ~96° vertical
+// on a portrait phone) a round world 35–45° off-axis renders as an
+// oval pulled ~1.3–1.6× long radially. Narrowing the field of view
+// can't fix that — an object at a given angle stretches the same
+// whatever the lens; a narrower lens just crops the periphery (and
+// would push the Sun out of the tuned opening frame). So the scene
+// renders normally into a target, and a fullscreen pass reprojects
+// the image through a Panini projection before it reaches the
+// screen. Panini keeps the same field of view and keeps vertical
+// lines straight, but maps azimuth through (d+1)·sinθ/(d+cosθ)
+// instead of tanθ, which holds edge stretch to a few percent at the
+// angles in play. d = 0 is plain perspective; d = 1 is the full
+// cylindrical form. 0.55 keeps the familiar perspective feel in the
+// middle of the frame while taking the warp out of the edges.
+//
+// The scene pass renders with a slightly widened vertical field of
+// view: the Panini frame's corners look along directions whose
+// gnomonic image lands just outside the unwidened frame (the
+// corners combine max azimuth with max elevation), so the render
+// needs the extra headroom the kv factor below provides.
+
+const PANINI_D = 0.55;
+
+interface PaniniParams {
+  /** tan of the displayed vertical half-angle. */
+  tanV: number;
+  /** tan of the displayed horizontal half-angle. */
+  tanH: number;
+  /** tan of the render camera's (widened) vertical half-angle. */
+  tanVr: number;
+  /** tan of the render camera's (widened) horizontal half-angle. */
+  tanHr: number;
+  /** tanθ at the displayed frame's left/right edge (Panini x there). */
+  pxEdge: number;
+}
+
+function paniniParams(fovDeg: number, aspect: number): PaniniParams {
+  const tanV = Math.tan(THREE.MathUtils.degToRad(fovDeg / 2));
+  const tanH = tanV * aspect;
+  const cosH = 1 / Math.hypot(1, tanH);
+  const sinH = tanH * cosH;
+  // Vertical headroom the corner directions need, plus a hair of
+  // margin so the warp never samples outside the rendered frame.
+  const kv = ((PANINI_D + cosH) / ((PANINI_D + 1) * cosH)) * 1.01;
+  const tanVr = tanV * kv;
+  return {
+    tanV,
+    tanH,
+    tanVr,
+    tanHr: tanVr * aspect,
+    pxEdge: ((PANINI_D + 1) * sinH) / (PANINI_D + cosH),
+  };
+}
+
+function fovDegFromTan(tanHalf: number): number {
+  return THREE.MathUtils.radToDeg(2 * Math.atan(tanHalf));
+}
+
+/** Displayed (Panini) NDC → render (gnomonic, widened) NDC. */
+function displayToRenderNdc(
+  ndc: THREE.Vector2,
+  fovDeg: number,
+  aspect: number,
+  out: THREE.Vector2,
+): THREE.Vector2 {
+  const p = paniniParams(fovDeg, aspect);
+  const px = ndc.x * p.pxEdge;
+  const py = ndc.y * p.tanV;
+  const r = Math.hypot(PANINI_D + 1, px);
+  const theta =
+    Math.atan2(px, PANINI_D + 1) +
+    Math.asin(THREE.MathUtils.clamp((px * PANINI_D) / r, -1, 1));
+  const cosT = Math.cos(theta);
+  const tanPhi = (py * (PANINI_D + cosT)) / (PANINI_D + 1);
+  out.set(Math.tan(theta) / p.tanHr, tanPhi / cosT / p.tanVr);
+  return out;
+}
+
+/** Render (gnomonic, widened) NDC → displayed (Panini) NDC. */
+function renderToDisplayNdc(
+  ndc: THREE.Vector2,
+  fovDeg: number,
+  aspect: number,
+  out: THREE.Vector2,
+): THREE.Vector2 {
+  const p = paniniParams(fovDeg, aspect);
+  const theta = Math.atan(ndc.x * p.tanHr);
+  const cosT = Math.cos(theta);
+  const tanPhi = ndc.y * p.tanVr * cosT;
+  const px = ((PANINI_D + 1) * Math.sin(theta)) / (PANINI_D + cosT);
+  const py = ((PANINI_D + 1) * tanPhi) / (PANINI_D + cosT);
+  out.set(px / p.pxEdge, py / p.tanV);
+  return out;
+}
+
+const WARP_VERTEX = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = vec4(position.xy, 0.0, 1.0);
+  }
+`;
+
+// Mirrors displayToRenderNdc above; the tone-mapping and colour-space
+// chunks at the end apply the renderer's ACES curve and sRGB output
+// here, at the display step — the scene pass into the target stays
+// linear and untonemapped, exactly as a direct render would before
+// its own output stage.
+const WARP_FRAGMENT = /* glsl */ `
+  varying vec2 vUv;
+  uniform sampler2D tDiffuse;
+  uniform float uTanV;
+  uniform float uTanH;
+  uniform float uTanVr;
+  uniform float uTanHr;
+  uniform float uD;
+  void main() {
+    vec2 ndc = vUv * 2.0 - 1.0;
+    float cosH = 1.0 / sqrt(1.0 + uTanH * uTanH);
+    float sinH = uTanH * cosH;
+    float pxEdge = (uD + 1.0) * sinH / (uD + cosH);
+    float px = ndc.x * pxEdge;
+    float py = ndc.y * uTanV;
+    float r = sqrt((uD + 1.0) * (uD + 1.0) + px * px);
+    float theta = atan(px, uD + 1.0) + asin(clamp(px * uD / r, -1.0, 1.0));
+    float cosT = cos(theta);
+    float tanPhi = py * (uD + cosT) / (uD + 1.0);
+    vec2 src = vec2(tan(theta) / uTanHr, tanPhi / cosT / uTanVr) * 0.5 + 0.5;
+    vec4 color = vec4(0.0, 0.0, 0.0, 1.0);
+    if (all(greaterThanEqual(src, vec2(0.0))) && all(lessThanEqual(src, vec2(1.0)))) {
+      color = texture2D(tDiffuse, src);
+    }
+    gl_FragColor = color;
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
 export class ExplorerEngine {
   private renderer: THREE.WebGLRenderer;
+  // Panini display pass (see the note above the class): the scene
+  // renders into this target, then the warp quad puts it on screen.
+  private renderTarget!: THREE.WebGLRenderTarget;
+  private warpScene = new THREE.Scene();
+  private warpCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  private warpMat!: THREE.ShaderMaterial;
+  private pickRenderNdc = new THREE.Vector2();
+  private pickDisplayNdc = new THREE.Vector2();
   private scene = new THREE.Scene();
   private flightCam: THREE.PerspectiveCamera;
   private mapCam: THREE.PerspectiveCamera;
@@ -855,6 +1004,35 @@ export class ExplorerEngine {
     this.renderer.toneMappingExposure = 1.1;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
+    // HalfFloat so scene values above 1.0 survive until the warp
+    // pass applies tone mapping (an 8-bit target would clip the
+    // Sun's highlights first and change the picture); samples keep
+    // the MSAA the direct-to-canvas render had.
+    this.renderTarget = new THREE.WebGLRenderTarget(1, 1, {
+      type: THREE.HalfFloatType,
+      samples: 4,
+    });
+    this.warpMat = new THREE.ShaderMaterial({
+      uniforms: {
+        tDiffuse: { value: this.renderTarget.texture },
+        uTanV: { value: 1 },
+        uTanH: { value: 1 },
+        uTanVr: { value: 1 },
+        uTanHr: { value: 1 },
+        uD: { value: PANINI_D },
+      },
+      vertexShader: WARP_VERTEX,
+      fragmentShader: WARP_FRAGMENT,
+      depthTest: false,
+      depthWrite: false,
+    });
+    const warpQuad = new THREE.Mesh(
+      new THREE.PlaneGeometry(2, 2),
+      this.warpMat,
+    );
+    warpQuad.frustumCulled = false;
+    this.warpScene.add(warpQuad);
+
     this.flightCam = new THREE.PerspectiveCamera(58, 1, 0.5, 56000000);
     this.mapCam = new THREE.PerspectiveCamera(50, 1, 0.5, 56000000);
     this.mapCam.position.set(0, 12800000, 15600000);
@@ -911,11 +1089,11 @@ export class ExplorerEngine {
             1.6,
           );
           this.controls.update();
-          this.renderer.render(this.scene, this.mapCam);
+          this.renderView(this.scene, this.mapCam);
         } else if (this.mode === "surface" && this.surface) {
-          this.renderer.render(this.surface.scene, this.surface.camera);
+          this.renderView(this.surface.scene, this.surface.camera);
         } else {
-          this.renderer.render(this.scene, this.flightCam);
+          this.renderView(this.scene, this.flightCam);
         }
       } catch (err) {
         this.events.onError(err instanceof Error ? err.message : String(err));
@@ -2126,33 +2304,91 @@ export class ExplorerEngine {
       ((clientX - rect.left) / rect.width) * 2 - 1,
       -((clientY - rect.top) / rect.height) * 2 + 1,
     );
-    this.raycaster.setFromCamera(this.pointerNdc, this.mapCam);
-    const hits = this.raycaster.intersectObjects(this.pickMeshes, false);
-    const hit = hits[0];
-    if (hit) {
-      const id = hit.object.userData.bodyId as string;
-      // Tapping a world on the map also centres the zoom on it, so a
-      // pinch zooms into that world — not back into the Sun.
-      this.focusMapBody(id);
-      return;
-    }
-    // Worlds are specks a few pixels wide at whole-system range, so a
-    // fingertip almost never lands exactly on one. Fall back to the
-    // world whose centre projects nearest the tap, within a generous
-    // finger-sized radius — a near miss still counts as picking it.
-    let bestId: string | null = null;
-    let bestDist = 0.12; // NDC units, ~6% of the screen from the tap
-    const v = new THREE.Vector3();
-    for (const node of this.nodes.values()) {
-      v.copy(node.group.position).project(this.mapCam);
-      if (v.z > 1) continue; // behind the camera
-      const d = Math.hypot(v.x - this.pointerNdc.x, v.y - this.pointerNdc.y);
-      if (d < bestDist) {
-        bestDist = d;
-        bestId = node.def.id;
+    // The tap lands on the Panini display, but the scene was rendered
+    // with the widened perspective camera — convert the tap into
+    // that render space for the raycast, and compare the fallback
+    // projections back in display space, where the finger-sized
+    // radius is measured. The camera wears its widened field of view
+    // for the duration, as it does in renderView.
+    const baseFov = this.mapCam.fov;
+    const p = paniniParams(baseFov, this.mapCam.aspect);
+    displayToRenderNdc(
+      this.pointerNdc,
+      baseFov,
+      this.mapCam.aspect,
+      this.pickRenderNdc,
+    );
+    this.mapCam.fov = fovDegFromTan(p.tanVr);
+    this.mapCam.updateProjectionMatrix();
+    try {
+      this.raycaster.setFromCamera(this.pickRenderNdc, this.mapCam);
+      const hits = this.raycaster.intersectObjects(this.pickMeshes, false);
+      const hit = hits[0];
+      if (hit) {
+        const id = hit.object.userData.bodyId as string;
+        // Tapping a world on the map also centres the zoom on it, so a
+        // pinch zooms into that world — not back into the Sun.
+        this.focusMapBody(id);
+        return;
       }
+      // Worlds are specks a few pixels wide at whole-system range, so a
+      // fingertip almost never lands exactly on one. Fall back to the
+      // world whose centre projects nearest the tap, within a generous
+      // finger-sized radius — a near miss still counts as picking it.
+      let bestId: string | null = null;
+      let bestDist = 0.12; // NDC units, ~6% of the screen from the tap
+      const v = new THREE.Vector3();
+      for (const node of this.nodes.values()) {
+        v.copy(node.group.position).project(this.mapCam);
+        if (v.z > 1) continue; // behind the camera
+        this.pickRenderNdc.set(v.x, v.y);
+        renderToDisplayNdc(
+          this.pickRenderNdc,
+          baseFov,
+          this.mapCam.aspect,
+          this.pickDisplayNdc,
+        );
+        const d = Math.hypot(
+          this.pickDisplayNdc.x - this.pointerNdc.x,
+          this.pickDisplayNdc.y - this.pointerNdc.y,
+        );
+        if (d < bestDist) {
+          bestDist = d;
+          bestId = node.def.id;
+        }
+      }
+      if (bestId) this.focusMapBody(bestId);
+    } finally {
+      this.mapCam.fov = baseFov;
+      this.mapCam.updateProjectionMatrix();
     }
-    if (bestId) this.focusMapBody(bestId);
+  }
+
+  /**
+   * Renders one view through the Panini display pass: the scene goes
+   * into the target with the camera's field of view widened by the
+   * headroom the warp's corners need, then the warp quad reprojects
+   * it to the screen at the camera's own field of view. The camera's
+   * fov is restored before returning — game logic (and the map's
+   * tap picking, via the helpers above) works in display space and
+   * converts where it must.
+   */
+  private renderView(scene: THREE.Scene, cam: THREE.PerspectiveCamera) {
+    const p = paniniParams(cam.fov, cam.aspect);
+    const baseFov = cam.fov;
+    cam.fov = fovDegFromTan(p.tanVr);
+    cam.updateProjectionMatrix();
+    this.renderer.setRenderTarget(this.renderTarget);
+    this.renderer.render(scene, cam);
+    cam.fov = baseFov;
+    cam.updateProjectionMatrix();
+    const u = this.warpMat.uniforms;
+    u.uTanV!.value = p.tanV;
+    u.uTanH!.value = p.tanH;
+    u.uTanVr!.value = p.tanVr;
+    u.uTanHr!.value = p.tanHr;
+    this.renderer.setRenderTarget(null);
+    this.renderer.render(this.warpScene, this.warpCam);
   }
 
   resize() {
@@ -2161,6 +2397,8 @@ export class ExplorerEngine {
     this.fittedW = this.canvas.clientWidth;
     this.fittedH = this.canvas.clientHeight;
     this.renderer.setSize(w, h, false);
+    const buffer = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    this.renderTarget.setSize(buffer.x, buffer.y);
     const aspect = w / h;
     this.flightCam.aspect = aspect;
     // A portrait frame squeezes the horizontal field of view: at the
@@ -2197,6 +2435,11 @@ export class ExplorerEngine {
     document.removeEventListener("visibilitychange", this.onVisibility);
     this.audio.dispose();
     this.controls.dispose();
+    this.renderTarget.dispose();
+    this.warpMat.dispose();
+    this.warpScene.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) obj.geometry.dispose();
+    });
     this.surface?.dispose();
     this.stickL?.el.remove();
     this.stickR?.el.remove();
