@@ -532,12 +532,19 @@ export function App() {
       {/* ---------- surface controls ---------- */}
       {mode === "surface" && surfaceBody && (
         <>
-          <div className="absolute inset-x-0 top-6 flex justify-center px-4 pt-safe pl-safe pr-safe">
-            <div className="surface-banner border border-[#22314d] bg-[#04060d]/85 px-3 py-2 text-center">
+          {/* The surface status readout runs across the very top as a
+              full-width bar, flush with the top edge — its background
+              extends under the notch while the text clears the
+              safe-area inset (see .surface-banner in the style block)
+              — instead of a card floating below a strip of sky. The
+              two lines sit side by side when the width allows and
+              wrap, centred, when it doesn't. */}
+          <div className="absolute inset-x-0 top-0">
+            <div className="surface-banner flex flex-wrap items-baseline justify-center gap-x-3 border-b border-[#22314d] bg-[#04060d]/85 px-3 py-2 pl-safe pr-safe text-center">
               <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">
                 ON THE SURFACE — {surfaceBody.name.toUpperCase()}
               </div>
-              <div className="mt-0.5 font-mono text-[11px] text-[#8fa3bf]">
+              <div className="font-mono text-[11px] text-[#8fa3bf]">
                 {surfaceFound >= 2
                   ? "BOTH DISCOVERIES FOUND"
                   : `FOLLOW THE LIGHT BEAMS · ${surfaceFound}/2 DISCOVERIES · SPACE / JUMP TO HOP`}
@@ -1198,6 +1205,13 @@ export function App() {
            directly under the top bar, beside the shrunk map. */
         .hud-stack-top { top: calc(24px + env(safe-area-inset-top, 0px) + 132px); }
 
+        /* The surface status bar is flush with the top edge, so its
+           text needs the notch clearance in its own top padding:
+           the bar's background runs to the very top of the screen
+           and the readout sits below the safe-area inset. (This
+           unlayered rule beats the Tailwind py-2 top padding.) */
+        .surface-banner { padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
+
         /* Short landscape screens — a phone on its side is only
            ~360–430px tall. At full size the HUD spends that height
            like a portrait screen (132px mini-map, a three-line
@@ -1251,7 +1265,7 @@ export function App() {
           .hud-stack-top .approach-bar { width: auto; }
           .map-desc { display: none; }
           .start-card { max-width: 620px; padding: 14px 18px; }
-          .surface-banner { padding-top: 6px; padding-bottom: 6px; }
+          .surface-banner { padding-top: calc(6px + env(safe-area-inset-top, 0px)); padding-bottom: 6px; }
         }
       `}</style>
     </div>
