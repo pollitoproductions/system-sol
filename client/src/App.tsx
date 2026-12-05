@@ -320,10 +320,17 @@ export function App() {
                 either neighbour around. It is deliberately slim —
                 tight padding, a one-step-smaller number — so the
                 top band stays shallow and the prompt box below it
-                gets the view back sooner. */}
+                gets the view back sooner. Slimmed a further step
+                this round (padding, and the state line down a size
+                with tighter tracking so it wraps to two lines, not
+                three): the player offered the room, because the
+                range header now sits in the dead space under the
+                MENU button beside it and the buttons-only prompt
+                box below is meant to end at the mini-map's bottom
+                line, not hang below it. */}
             {started && inFlight && !card && (
               <div
-                className="hud-velocity min-w-0 flex-1 border border-[#22314d] bg-[#04060d]/80 px-2 py-1.5 text-center"
+                className="hud-velocity min-w-0 flex-1 border border-[#22314d] bg-[#04060d]/80 px-2 py-1 text-center"
                 role="status"
                 aria-label={`Velocity ${velText} kilometres per second — ${velState.text}`}
               >
@@ -334,12 +341,24 @@ export function App() {
                 >
                   {velText} <span className="text-[12px] font-normal">km/s</span>
                 </div>
-                <div className={`font-mono text-[11px] leading-snug tracking-widest ${velState.cls}`}>
+                <div className={`font-mono text-[10px] leading-snug tracking-wide ${velState.cls}`}>
                   {velState.text}
                 </div>
               </div>
             )}
-            <div className="ml-auto shrink-0">
+            {/* Right stack: the ☰ MENU button, and in the dead
+                space underneath it — the taller velocity box leaves
+                that corner empty — the range header. The player
+                wrote "in range of …" by hand into exactly that spot
+                on a screenshot: "IN LANDING RANGE OF Earth" (with
+                the ◎ IN ORBIT tag when the shuttle holds that
+                world) lives there now, right-aligned under the
+                button, and the prompt box below is left holding
+                only its buttons. In short landscape the header
+                rides inside the prompt box on its single line
+                instead, and this copy hides (see .prompt-header-*
+                in the style block). */}
+            <div className="ml-auto flex shrink-0 flex-col items-end gap-1.5">
               {mode !== "surface" && mode !== "map" && (
                 <button
                   type="button"
@@ -349,6 +368,27 @@ export function App() {
                 >
                   ☰ MENU
                 </button>
+              )}
+              {showApproach && (
+                <div className="prompt-header-menu text-right">
+                  <div
+                    className={`whitespace-nowrap font-mono text-[10px] tracking-widest ${
+                      proximity.body.landable ? "text-[#f2b544]" : "text-[#6fd8e7]"
+                    }`}
+                  >
+                    {proximity.body.landable ? "IN LANDING RANGE OF" : "IN SCAN RANGE OF"}
+                  </div>
+                  <div className="flex flex-wrap items-baseline justify-end gap-x-2">
+                    <span className="text-base font-semibold leading-tight">
+                      {proximity.body.name}
+                    </span>
+                    {orbitInfo.captured?.id === proximity.body.id && (
+                      <span className="whitespace-nowrap font-mono text-[10px] tracking-widest text-[#6fd8e7]">
+                        ◎ IN ORBIT
+                      </span>
+                    )}
+                  </div>
+                </div>
               )}
             </div>
           </div>
@@ -371,17 +411,20 @@ export function App() {
           box: a framed panel that drops open under the buttons,
           inside the same box, holding the body's description — not
           a menu, and the blurb never inflates the box until it's
-          asked for. The header reads as one phrase — "IN LANDING
-          RANGE OF Earth" — and in portrait the buttons pack into
-          the column under the velocity / MENU row EVENLY,
-          Tetris-style: two half-width blocks on the first row, the
-          next growing to its row's full width, no ragged gaps (the
-          .prompt-btns rule in the style block). Short landscape
-          lifts the box out of the flow into the band right of the
-          shrunk mini-map, under the velocity readout, and there
-          the buttons ride on the SAME line as the header text —
-          one wrapping row instead of two (see the media query in
-          the style block). */}
+          asked for. The header has since moved OUT of the box in
+          portrait: "IN LANDING RANGE OF Earth" now reads in the
+          dead space under the ☰ MENU button (see the right stack
+          above), so the line where the header used to sit is ALL
+          buttons — LAND / RELEASE / ABOUT share one even row
+          (the .prompt-btns rule in the style block) and the box,
+          one button-row tall, ends at the mini-map's bottom line
+          instead of hanging below it. Short landscape lifts the
+          box out of the flow into the band right of the shrunk
+          mini-map, under the velocity readout, and there the
+          header rides inside the box again, on the SAME line as
+          the buttons — one wrapping row instead of two (see
+          .prompt-header-* and the media query in the style
+          block). */}
       {inFlight && started && !card && (showApproach || orbitInfo.captured || orbitInfo.available) && (
         <div className="hud-prompt-row pointer-events-none w-full">
           <div
@@ -393,7 +436,7 @@ export function App() {
           >
             {showApproach && (
               <>
-                <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                <div className="prompt-header-inline flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
                   <span
                     className={`whitespace-nowrap font-mono text-[10px] tracking-widest ${
                       proximity.body.landable ? "text-[#f2b544]" : "text-[#6fd8e7]"
@@ -410,13 +453,13 @@ export function App() {
                     </span>
                   )}
                 </div>
-                <div className="prompt-btns mt-2 flex flex-wrap items-center gap-2">
+                <div className="prompt-btns flex flex-wrap items-center gap-1.5">
                   {proximity.body.landable ? (
                     <button
                       type="button"
                       aria-label={`Land on ${proximity.body.name}`}
                       onClick={doLand}
-                      className="shrink-0 bg-[#f2b544] px-4 py-2.5 font-mono text-sm font-bold tracking-widest text-[#04060d]"
+                      className="shrink-0 bg-[#f2b544] px-2.5 py-2 font-mono text-[13px] font-bold tracking-widest text-[#04060d]"
                     >
                       ▼ LAND
                     </button>
@@ -425,7 +468,7 @@ export function App() {
                       type="button"
                       aria-label={`Scan ${proximity.body.name} from orbit`}
                       onClick={doScan}
-                      className="shrink-0 bg-[#6fd8e7] px-4 py-2.5 font-mono text-sm font-bold tracking-widest text-[#04060d]"
+                      className="shrink-0 bg-[#6fd8e7] px-2.5 py-2 font-mono text-[13px] font-bold tracking-widest text-[#04060d]"
                     >
                       ◎ SCAN
                     </button>
@@ -435,7 +478,7 @@ export function App() {
                       type="button"
                       aria-label={`Enter orbit around ${proximity.body.name}`}
                       onClick={doOrbit}
-                      className="shrink-0 border border-[#6fd8e7]/60 px-3 py-2 font-mono text-[11px] tracking-widest text-[#6fd8e7]"
+                      className="shrink-0 border border-[#6fd8e7]/60 px-2 py-2 font-mono text-[10px] tracking-wide text-[#6fd8e7]"
                     >
                       {proximity.body.landable
                         ? `◎ ORBIT ${proximity.body.name.toUpperCase()} FIRST`
@@ -447,7 +490,7 @@ export function App() {
                       type="button"
                       aria-label={`Release orbit around ${proximity.body.name}`}
                       onClick={() => eng()?.releaseOrbit()}
-                      className="shrink-0 border border-[#22314d] px-3 py-2 font-mono text-[11px] tracking-widest text-[#c6d2e4]"
+                      className="shrink-0 border border-[#22314d] px-2 py-2 font-mono text-[10px] tracking-wide text-[#c6d2e4]"
                     >
                       RELEASE
                     </button>
@@ -459,7 +502,7 @@ export function App() {
                     onClick={() =>
                       setBlurbFor(blurbFor === proximity.body.id ? null : proximity.body.id)
                     }
-                    className="shrink-0 border border-[#22314d] px-2.5 py-2 font-mono text-[11px] tracking-widest text-[#c6d2e4]"
+                    className="shrink-0 border border-[#22314d] px-2 py-2 font-mono text-[10px] tracking-wide text-[#c6d2e4]"
                   >
                     ⓘ ABOUT {blurbFor === proximity.body.id ? "▴" : "▾"}
                   </button>
@@ -468,7 +511,7 @@ export function App() {
                       type="button"
                       aria-label="Set course for Titan"
                       onClick={() => pickTarget("titan")}
-                      className="shrink-0 border border-[#6fd8e7]/60 px-3 py-2 font-mono text-[11px] tracking-widest text-[#6fd8e7]"
+                      className="shrink-0 border border-[#6fd8e7]/60 px-2 py-2 font-mono text-[10px] tracking-wide text-[#6fd8e7]"
                     >
                       ITS MOON TITAN IS LANDABLE →
                     </button>
@@ -1258,15 +1301,26 @@ export function App() {
            Short landscape lifts it out of the flow instead: see
            .hud-prompt-row in the media query below. */
 
-        /* Portrait packing: in the narrow column the box lives in,
-           the buttons fill their rows EVENLY, Tetris-style — two
-           half-width blocks on the first row, the next one growing
-           to the full width of its row — instead of natural-width
-           buttons leaving a ragged half-empty row under the header
-           phrase ("IN LANDING RANGE OF Earth"). Landscape undoes
-           this in the media query below: there the buttons keep
-           their natural widths on the header's own line. */
-        .prompt-btns > button { flex: 1 1 40%; text-align: center; }
+        /* Portrait packing: the box's one line is ALL buttons now
+           (the header moved under the MENU button), so the buttons
+           share that line EVENLY — equal flex shares, Tetris-style,
+           no ragged gaps — and the box stands a single button-row
+           tall, ending at the mini-map's bottom line. A button
+           whose words can't fit its share (the long ORBIT-FIRST
+           label, Saturn's Titan button) wraps to a full row of its
+           own below, as before. Landscape undoes this in the media
+           query below: there the buttons keep their natural widths
+           on the header's own line. */
+        .prompt-btns > button { flex: 1 1 0; text-align: center; }
+
+        /* The range header exists twice in the DOM: one copy under
+           the MENU button (.prompt-header-menu), one inside the
+           prompt box (.prompt-header-inline). Portrait shows the
+           under-MENU copy, so the in-box copy hides here; the
+           short-landscape media query below flips which one shows,
+           because there the box rides up beside the mini-map and
+           its one line carries the header with the buttons. */
+        .prompt-header-inline { display: none; }
 
         /* The surface status bar is flush with the top edge, so its
            text needs the notch clearance in its own top padding:
@@ -1334,6 +1388,11 @@ export function App() {
           .prompt-box > div { margin-top: 0; }
           .prompt-box > .prompt-wide { flex-basis: 100%; }
           .prompt-box button { padding-top: 6px; padding-bottom: 6px; }
+          /* Landscape flips the header copies: the one inside the
+             box shows on its single line; the under-MENU copy
+             hides (the box's band would run into it). */
+          .prompt-header-menu { display: none; }
+          .prompt-header-inline { display: flex; }
           /* On the shared landscape line the buttons keep their
              natural widths — the portrait even-fill would stretch
              them across the whole band. */
