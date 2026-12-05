@@ -679,44 +679,41 @@ export function App() {
                   : `FOLLOW THE LIGHT BEAMS · ${surfaceFound}/2 DISCOVERIES · SPACE / JUMP TO HOP`}
               </div>
             </div>
+            {/* The surface actions ride in the band directly under the
+                status bar — one row, TAKE OFF + MENU + LOG — instead of
+                the bottom-left corner, where the stack sat under the
+                round JUMP/RUN buttons and crowded them at phone widths.
+                While the discovery card is open it stands down — the
+                card carries its own TAKE OFF and LOG buttons. */}
+            {!foundCard && (
+              <div className="flex gap-2 px-3 pt-2 pl-safe pr-safe">
+                <button
+                  type="button"
+                  aria-label={`Take off from ${surfaceBody.name}`}
+                  onClick={doTakeoff}
+                  className="border border-[#f2b544] bg-[#04060d]/85 px-3 py-2 font-mono text-[12px] font-bold tracking-widest text-[#f2b544]"
+                >
+                  ▲ TAKE OFF
+                </button>
+                <button
+                  type="button"
+                  aria-label="Open menu"
+                  onClick={() => setMenuOpen(true)}
+                  className="border border-[#22314d] bg-[#04060d]/85 px-3 py-2 font-mono text-[12px] tracking-widest text-[#c6d2e4]"
+                >
+                  ☰ MENU
+                </button>
+                <button
+                  type="button"
+                  aria-label="Open discovery log"
+                  onClick={() => setLogOpen(true)}
+                  className="border border-[#22314d] bg-[#04060d]/85 px-3 py-2 font-mono text-[12px] tracking-widest text-[#c6d2e4]"
+                >
+                  ▤ LOG
+                </button>
+              </div>
+            )}
           </div>
-          {/* Bottom-left actions are stacked, not one wide row: a single
-              row of TAKE OFF + MENU + LOG ran under the round JUMP/RUN
-              buttons pinned bottom-right and overlapped them at phone
-              widths (portrait and landscape alike). The stack keeps the
-              left column narrow enough to clear the circles everywhere.
-              While the discovery card is open it stands down — the card
-              carries its own TAKE OFF and LOG buttons. */}
-          {!foundCard && (
-          <div className="absolute bottom-5 left-4 flex flex-col items-start gap-2 pb-safe pl-safe">
-            <button
-              type="button"
-              aria-label={`Take off from ${surfaceBody.name}`}
-              onClick={doTakeoff}
-              className="border border-[#f2b544] bg-[#04060d]/85 px-3 py-3 font-mono text-[12px] font-bold tracking-widest text-[#f2b544]"
-            >
-              ▲ TAKE OFF
-            </button>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                aria-label="Open menu"
-                onClick={() => setMenuOpen(true)}
-                className="border border-[#22314d] bg-[#04060d]/85 px-3 py-3 font-mono text-[12px] tracking-widest text-[#c6d2e4]"
-              >
-                ☰ MENU
-              </button>
-              <button
-                type="button"
-                aria-label="Open discovery log"
-                onClick={() => setLogOpen(true)}
-                className="border border-[#22314d] bg-[#04060d]/85 px-3 py-3 font-mono text-[12px] tracking-widest text-[#c6d2e4]"
-              >
-                ▤ LOG
-              </button>
-            </div>
-          </div>
-          )}
           <button
             type="button"
             aria-label="Jump — hold to hop"
