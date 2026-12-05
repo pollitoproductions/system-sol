@@ -123,7 +123,9 @@ export function App() {
       onError: (m) => setErrorMsg(m),
     });
     engineRef.current = engine;
-    engine.setTargetById("earth");
+    // No course is set at spawn: the target ring (and the mini-map
+    // course line) only appear once the player actually sets a
+    // course, so the opening Earth-and-Moon shot stays clean.
     setVolumeState(engine.getVolume());
     return () => {
       engine.dispose();
