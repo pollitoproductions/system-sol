@@ -28,21 +28,31 @@
 //    mode a drag turns the camera only and never steers; in STEER
 //    mode a drag steers the ship and the camera offsets never move.
 //
-// Map mode: OrbitControls, deliberately calmed down at the player's
-// call ("simplified, and it is quite touchy"). One finger drags to
-// rotate — slowly, and only within a tilt band, so the view can't
-// flip under the plane or spin away. Pinch / scroll zooms at one
-// gentle fixed speed, gliding toward the spot under your fingers
-// (see steerMapZoom: zoomToCursor's per-event dive lurched, and
-// centre-only zoom "felt like you have to zoom towards the sun"),
-// and a double tap zooms one step toward the spot tapped. Panning
-// is OFF, so no gesture can slide the system off-screen and lose
-// it. The panel's + / − buttons zoom in steps for anyone who'd
-// rather not pinch at all. Tap a world (or pick one from the list)
-// and the controls re-centre on it, land close, let pinch get down
-// to just above its surface, and follow it along its orbit.
-// Buttons in the map panel re-centre on the shuttle or the whole
-// system instead.
+// Map mode: a FREE map (the player's call, Dec 5, after two rounds
+// of centre-locked zoom kept diving at the Sun). OrbitControls with
+// zoomToCursor ON: a pinch zooms toward the spot between your
+// fingers, a scroll toward the cursor, a double tap one step toward
+// the spot tapped — the zoom goes where you point it, nowhere else.
+// There is no centre lock at all: nothing follows a world, the
+// shuttle, or the Sun, and tapping a world (or picking one from the
+// list or the log) only marks it as the course target — the camera
+// never moves. Panning is ON (the pan half of a pinch, two-finger
+// drag, right-drag), one finger drags to look around within a tilt
+// band, and the minimum distance is one small fixed floor, so you
+// can zoom right in on any world wherever it sits. The panel keeps
+// + / − step buttons for mouse users. Your shuttle's caret, the
+// target's blinking ring, and the course line are drawn on the map
+// so you can find yourself and your destination at any zoom.
+//
+// Why zoomToCursor and not another hand-rolled glide: OrbitControls
+// applies a pinch or wheel zoom INSIDE its own event handlers (it
+// calls update() there), so by the time the render loop measures
+// the camera distance, the zoom has already happened — the previous
+// build's loop-time glide (steerMapZoom) compared distances across
+// its own update(), saw no change, and never fired, which is why
+// the zoom stayed locked on the Sun at the controls target.
+// zoomToCursor does the steering in the same update() that applies
+// the dolly, so it cannot miss.
 //
 // Landing drops into the planet-game surface mode (surface.ts): a
 // walkable spherical world per body, first-person on foot, with the
@@ -196,13 +206,6 @@ export interface OrbitInfo {
   captured: BodyDef | null;
 }
 
-/** What the full-screen map's zoom is centred on. Null = whole system. */
-export type MapFocus =
-  | { type: "body"; body: BodyDef }
-  | { type: "ship" }
-  | { type: "sun" }
-  | null;
-
 export interface EngineEvents {
   onProximity: (info: ProximityInfo | null) => void;
   onTarget: (body: BodyDef | null, distance: number) => void;
@@ -211,7 +214,6 @@ export interface EngineEvents {
   onEnterSurface: (body: BodyDef) => void;
   onDiscoveryFound: (body: BodyDef, index: number, foundCount: number) => void;
   onLookSteerChange: (mode: "steer" | "look") => void;
-  onMapFocus: (focus: MapFocus) => void;
   onError: (message: string) => void;
 }
 
@@ -1127,27 +1129,9 @@ export class ExplorerEngine {
   private mapCourseLine!: THREE.Line;
   private mapCoursePos!: THREE.BufferAttribute;
   private mapCaretYaw = 0; // held while nearly stopped, like the mini-map's
-  // Map zoom focus: the point OrbitControls zooms toward. Without one
-  // the controls target stays at the origin, so every pinch zoom dives
-  // straight at the Sun no matter where you're looking. A focus follows
-  // its (moving) body or the ship frame by frame.
-  private mapFocusBody: BodyNode | null = null;
-  private mapFocusShip = false;
-  private mapFocusSun = false;
-  private mapFocusLast = new THREE.Vector3();
-  private mapFocusInit = false;
-  // Map zoom steering: where the player last pointed a zoom gesture
-  // (the pinch midpoint, or the cursor for a scroll wheel), in client
-  // coords, and when. While a zoom-in actually shrinks the camera
-  // distance and no focus owns the target, steerMapZoom glides the
-  // target toward the spot in the system's plane under that point —
-  // a pinch aimed at Jupiter dives toward Jupiter, not back at the
-  // Sun just because the whole-system view is centred on it. (The
-  // centred-only zoom this replaced "felt like you have to zoom
-  // towards the sun" — the player's words.) The live pointers are
-  // tracked only so a pinch's midpoint can be followed.
-  private mapZoomPoint: { x: number; y: number; t: number } | null = null;
-  private mapPointers = new Map<number, { x: number; y: number }>();
+  // The map deliberately has NO focus/centre state: nothing owns the
+  // controls target, so no zoom can be pulled back to a world, the
+  // shuttle, or the Sun (see the header note on the free map).
   private nearBody: BodyNode | null = null;
   private lastProxId: string | null | undefined = undefined;
   private capture: Capture | null = null;
@@ -1240,22 +1224,23 @@ export class ExplorerEngine {
     // stop instead of answering every tremor in the drag.
     this.controls.dampingFactor = 0.16;
     this.controls.rotateSpeed = 0.45;
-    this.controls.minDistance = 60000;
+    // One small fixed floor for every zoom, everywhere on the map:
+    // close enough to skim any world, moons included. (A per-world
+    // floor died with the centre-lock system — see the header note.)
+    this.controls.minDistance = 1200;
     this.controls.maxDistance = 30000000;
     this.controls.enabled = false;
-    // Simplified map gestures (see the header note): no panning, so
-    // the centred world can never be slid off-screen and lost; the
-    // tilt stays inside a band (never top-down-flat, never under the
-    // plane looking up); and zoom runs at ONE gentle fixed speed —
-    // no zoomToCursor dive and no per-distance speed scaling — while
-    // steerMapZoom glides the target toward the pointed-at spot, so
-    // a pinch goes where the player is looking instead of diving at
-    // the Sun. The + / − panel buttons cover the long haul in steps.
-    this.controls.enablePan = false;
+    // Free-map gestures (see the header note): panning ON, the tilt
+    // kept inside a band (never top-down-flat, never under the plane
+    // looking up), and zoomToCursor ON so pinch/scroll zoom goes to
+    // the spot pointed at — handled inside OrbitControls' own event
+    // update, the only place it can actually engage. The + / −
+    // panel buttons cover the long haul in steps.
+    this.controls.enablePan = true;
     this.controls.minPolarAngle = 0.3;
     this.controls.maxPolarAngle = 1.35;
     this.controls.zoomSpeed = 0.6;
-    this.controls.zoomToCursor = false;
+    this.controls.zoomToCursor = true;
 
     this.buildScene();
     this.buildSticks();
@@ -1277,10 +1262,7 @@ export class ExplorerEngine {
         const dt = Math.min(this.clock.getDelta(), 0.05);
         this.step(dt);
         if (this.mode === "map") {
-          this.updateMapFollow();
-          const distBefore = this.mapCam.position.distanceTo(this.controls.target);
           this.controls.update();
-          this.steerMapZoom(distBefore);
           this.renderView(this.scene, this.mapCam);
         } else if (this.mode === "surface" && this.surface) {
           this.renderView(this.surface.scene, this.surface.camera);
@@ -2404,29 +2386,7 @@ export class ExplorerEngine {
     this.camPos.copy(this.shipPos).addScaledVector(fwd, -CAM_BACK).add(new THREE.Vector3(0, CAM_UP, 0));
   }
 
-  // ------------------------------------------------------------- map focus
-
-  private setMapFocus(body: BodyNode | null, ship: boolean, sun: boolean) {
-    this.mapFocusBody = body;
-    this.mapFocusShip = ship;
-    this.mapFocusSun = sun;
-    this.mapFocusInit = false;
-    // A set focus owns the controls target outright: while one is
-    // set, zoom runs straight at it and steerMapZoom stands down.
-    // With no focus (whole-system view) the target is free to glide
-    // toward wherever the player points a zoom.
-    if (body) this.events.onMapFocus({ type: "body", body: body.def });
-    else if (ship) this.events.onMapFocus({ type: "ship" });
-    else if (sun) this.events.onMapFocus({ type: "sun" });
-    else this.events.onMapFocus(null);
-  }
-
-  private mapFocusPosition(out: THREE.Vector3): boolean {
-    if (this.mapFocusBody) return out.copy(this.mapFocusBody.group.position), true;
-    if (this.mapFocusShip) return out.copy(this.shipPos), true;
-    if (this.mapFocusSun) return out.set(0, 0, 0), true;
-    return false;
-  }
+  // ------------------------------------------------------------- map marks
 
   /**
    * Feed the full-map markers (built in buildScene): the blinking
@@ -2484,44 +2444,6 @@ export class ExplorerEngine {
   }
 
   /**
-   * Keep a focused map view glued to its moving centre: worlds orbit
-   * while you study them, so each frame the camera and the controls
-   * target ride along by exactly the amount the centre moved. Zoom
-   * then closes in on that world instead of sliding back to the Sun.
-   */
-  private updateMapFollow() {
-    const pos = new THREE.Vector3();
-    if (!this.mapFocusPosition(pos)) return;
-    if (!this.mapFocusInit) {
-      this.mapFocusLast.copy(pos);
-      this.mapFocusInit = true;
-      return;
-    }
-    const delta = pos.clone().sub(this.mapFocusLast);
-    if (delta.lengthSq() > 0) {
-      this.mapCam.position.add(delta);
-      this.controls.target.copy(pos);
-      this.mapFocusLast.copy(pos);
-    }
-  }
-
-  /**
-   * Steer an in-progress zoom toward where the player is pointing.
-   * OrbitControls dollies straight at the controls target, which at
-   * the whole-system view is the Sun — so after the map gestures were
-   * simplified, every pinch or scroll dove at the Sun no matter what
-   * the player was actually looking at. This is NOT zoomToCursor
-   * (whose per-event target jumps were the original "touchy" lurch):
-   * the target GLIDES, in proportion to how much the zoom just
-   * closed in, toward the point where the gesture's ray crosses the
-   * system's plane, so the spot under the fingers holds still on
-   * screen while everything grows around it, and the glide stops
-   * the moment the zoom does. Only zooming IN steers (zooming out
-   * pulls straight back from wherever you are), and a centred world,
-   * the shuttle, or the Sun keeps exact ownership of the target —
-   * the follow pass has already claimed it for this frame.
-   */
-  /**
    * Where a screen point's ray crosses the system's plane (y = 0):
    * the spot in the system the player is pointing at. Computed in
    * display space and converted through the Panini helpers exactly
@@ -2564,20 +2486,16 @@ export class ExplorerEngine {
 
   /**
    * Double-tap on the map: one zoom step IN toward the spot tapped —
-   * the tap-sized sibling of the pinch steering above and of the
+   * the tap-sized sibling of pinch/scroll zoom-to-cursor and of the
    * panel's + button (same ×0.55 step). The step glides the target
    * toward the tapped spot by the same fraction the distance
-   * shrinks, so the view lands centred on where you tapped instead
-   * of diving past it toward the Sun. With a world, the shuttle, or
-   * the Sun centred, the focus owns the target, so the step is a
-   * plain dolly toward it, exactly like the + button.
+   * shrinks, so the view lands centred on where you tapped. (This
+   * one is applied directly here, not measured across a render-loop
+   * update, so it engages — unlike the old loop-time glide; see the
+   * header note.)
    */
   doubleTapMapZoom(clientX: number, clientY: number) {
     if (this.mode !== "map") return;
-    if (this.mapFocusBody || this.mapFocusShip || this.mapFocusSun) {
-      this.zoomMapStep("in");
-      return;
-    }
     const aim = this.mapPlaneAim(clientX, clientY);
     if (!aim) {
       this.zoomMapStep("in");
@@ -2600,95 +2518,12 @@ export class ExplorerEngine {
     this.controls.update();
   }
 
-  private steerMapZoom(distBefore: number) {
-    const distAfter = this.mapCam.position.distanceTo(this.controls.target);
-    if (distBefore < 1 || distAfter >= distBefore) return;
-    if (this.mapFocusBody || this.mapFocusShip || this.mapFocusSun) return;
-    const zp = this.mapZoomPoint;
-    // The gesture must be live (or in its damped tail): a stale
-    // point from an old pinch must not drag a later button zoom.
-    if (!zp || performance.now() - zp.t > 600) return;
-    const aim = this.mapPlaneAim(zp.x, zp.y);
-    if (!aim) return;
-    // Glide in proportion to the ground the zoom just covered,
-    // capped per frame so a hard scroll notch eases instead of
-    // snapping. Camera and target translate together, so the orbit
-    // offset OrbitControls maintains is untouched — this only moves
-    // WHERE the zoom is heading.
-    const frac = THREE.MathUtils.clamp(1 - distAfter / distBefore, 0, 0.35);
-    if (frac <= 0) return;
-    const shift = aim.sub(this.controls.target).multiplyScalar(frac);
-    if (shift.lengthSq() < 1) return;
-    this.controls.target.add(shift);
-    this.mapCam.position.add(shift);
-  }
-
-  /** Direction to view a focus from: keep the angle you're already at. */
-  private mapViewDir(): THREE.Vector3 {
-    const dir = this.mapCam.position.clone().sub(this.controls.target);
-    if (dir.lengthSq() < 1) dir.set(0, 0.55, 1);
-    return dir.normalize();
-  }
-
-  /**
-   * Centre the map's zoom on one body and move in close enough to see
-   * it properly. Also locks it as the nav target, matching the tap.
-   */
-  focusMapBody(id: string) {
-    const node = this.nodes.get(id);
-    if (!node || this.mode !== "map") return;
-    this.setTargetById(id);
-    const r = displayRadius(node.def);
-    const dist = THREE.MathUtils.clamp(r * 6 + 9000, 14000, 420000);
-    this.controls.target.copy(node.group.position);
-    this.mapCam.position
-      .copy(node.group.position)
-      .addScaledVector(this.mapViewDir(), dist);
-    // Let pinch zoom get right down to THIS world (the whole-system
-    // minimum of 60000 would stop far short of the Moon or Pluto, and
-    // even for the big worlds it left them small on screen). 1.2 radii
-    // puts you skimming the surface, world filling the view; Saturn
-    // stays outside its rings, which reach 2.4 radii.
-    this.controls.minDistance =
-      node.def.id === "saturn" ? r * 2.8 : Math.max(1200, r * 1.2);
-    this.setMapFocus(node, false, false);
-    this.mapFocusLast.copy(node.group.position);
-    this.mapFocusInit = true;
-    this.controls.update();
-  }
-
-  /** Centre the map's zoom on the Sun itself. */
-  focusMapSun() {
-    if (this.mode !== "map") return;
-    this.controls.target.set(0, 0, 0);
-    this.mapCam.position.copy(this.mapViewDir().multiplyScalar(1200000));
-    this.controls.minDistance = SUN_R * 1.2;
-    this.setMapFocus(null, false, true);
-    this.mapFocusLast.set(0, 0, 0);
-    this.mapFocusInit = true;
-    this.controls.update();
-  }
-
-  /** Centre the map's zoom on the shuttle, following it as it flies. */
-  focusMapShip() {
-    if (this.mode !== "map") return;
-    this.controls.target.copy(this.shipPos);
-    this.mapCam.position
-      .copy(this.shipPos)
-      .addScaledVector(this.mapViewDir(), 160);
-    this.controls.minDistance = 10;
-    this.setMapFocus(null, true, false);
-    this.mapFocusLast.copy(this.shipPos);
-    this.mapFocusInit = true;
-    this.controls.update();
-  }
-
   /**
    * Step the map zoom by a fixed factor toward (in) or away from
-   * (out) whatever the view is centred on — the button alternative
-   * to pinching, for players who find the pinch touchy. Clamped to
-   * the controls' own distance limits, so a step at the surface or
-   * at whole-system range is a no-op rather than a jump.
+   * (out) wherever the free view currently sits — the button
+   * alternative to pinching, kept for mouse users. Clamped to the
+   * controls' own distance limits, so a step at the closest floor
+   * or at whole-system range is a no-op rather than a jump.
    */
   zoomMapStep(dir: "in" | "out") {
     if (this.mode !== "map") return;
@@ -2706,16 +2541,16 @@ export class ExplorerEngine {
     this.controls.update();
   }
 
-  /** Back out to the whole system, centred on the Sun. The berth
+  /** The map's opening framing only: the whole system, centred on
+   *  the Sun. Nothing stays locked to it — from here every pinch,
+   *  scroll, pan, and double tap moves the view freely. The berth
    *  sits farther back than it used to: Pluto's ellipse reaches a
    *  ~14.1M aphelion (its old circle stopped at ~11.3M), and the
-   *  whole-system view has to hold the full tilted loop. */
+   *  opening view has to hold the full tilted loop. */
   resetMapView() {
     this.controls.target.set(0, 0, 0);
     this.mapCam.position.set(0, 17600000, 21200000);
-    this.controls.minDistance = 60000;
     this.mapLastTap = null;
-    this.setMapFocus(null, false, false);
     if (this.mode === "map") this.controls.update();
   }
 
@@ -2794,23 +2629,11 @@ export class ExplorerEngine {
         // Only the first finger can start a tap-pick. A second finger
         // is the other half of a pinch zoom — if it overwrote the tap
         // start, lifting either finger could "pick" a world the
-        // player was only pinching past.
+        // player was only pinching past. (The pinch itself is
+        // OrbitControls' business: zoomToCursor reads the fingers'
+        // midpoint on its own.)
         if (ev.isPrimary) {
           this.mapTapStart = { x: ev.clientX, y: ev.clientY, pointerId: ev.pointerId };
-        }
-        // Track every finger so a pinch's midpoint can steer the
-        // zoom (see steerMapZoom). A lone finger is a rotate drag,
-        // not a zoom, so the point is only set once two are down.
-        this.mapPointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
-        if (this.mapPointers.size === 2) {
-          const [a, b] = [...this.mapPointers.values()];
-          if (a && b) {
-            this.mapZoomPoint = {
-              x: (a.x + b.x) / 2,
-              y: (a.y + b.y) / 2,
-              t: performance.now(),
-            };
-          }
         }
         return;
       }
@@ -2844,21 +2667,6 @@ export class ExplorerEngine {
     });
 
     window.addEventListener("pointermove", (ev) => {
-      // A pinch in progress: keep the zoom's aim point on the moving
-      // midpoint of the two fingers.
-      if (this.mode === "map" && this.mapPointers.has(ev.pointerId)) {
-        this.mapPointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
-        if (this.mapPointers.size === 2) {
-          const [a, b] = [...this.mapPointers.values()];
-          if (a && b) {
-            this.mapZoomPoint = {
-              x: (a.x + b.x) / 2,
-              y: (a.y + b.y) / 2,
-              t: performance.now(),
-            };
-          }
-        }
-      }
       if (ev.pointerId === this.stickL.pointerId) {
         this.stickMove(this.stickL, ev.clientX, ev.clientY);
         return;
@@ -2886,7 +2694,6 @@ export class ExplorerEngine {
     });
 
     const endPointer = (ev: PointerEvent) => {
-      this.mapPointers.delete(ev.pointerId);
       if (ev.pointerId === this.stickL.pointerId) this.stickHide(this.stickL);
       if (ev.pointerId === this.stickR.pointerId) this.stickHide(this.stickR);
       if (ev.pointerId === this.dragPointerId) this.dragPointerId = null;
@@ -2924,14 +2731,6 @@ export class ExplorerEngine {
     };
     window.addEventListener("pointerup", endPointer);
     window.addEventListener("pointercancel", endPointer);
-
-    // A scroll wheel zooms toward the cursor: remember where it is
-    // so steerMapZoom can aim the dolly there. (OrbitControls does
-    // the actual zooming; this only records the aim point.)
-    el.addEventListener("wheel", (ev) => {
-      if (this.mode !== "map") return;
-      this.mapZoomPoint = { x: ev.clientX, y: ev.clientY, t: performance.now() };
-    });
 
     window.addEventListener("keydown", (ev) => {
       const k = ev.key.toLowerCase();
@@ -2982,9 +2781,11 @@ export class ExplorerEngine {
       const hit = hits[0];
       if (hit) {
         const id = hit.object.userData.bodyId as string;
-        // Tapping a world on the map also centres the zoom on it, so a
-        // pinch zooms into that world — not back into the Sun.
-        this.focusMapBody(id);
+        // Tapping a world marks it as the course target (ring +
+        // course line) — and nothing else. The free map's camera
+        // never moves on a tap; zooming in on it is the player's
+        // own pinch, aimed wherever they point it.
+        this.setTargetById(id);
         return;
       }
       // Worlds are specks a few pixels wide at whole-system range, so a
@@ -3013,7 +2814,7 @@ export class ExplorerEngine {
           bestId = node.def.id;
         }
       }
-      if (bestId) this.focusMapBody(bestId);
+      if (bestId) this.setTargetById(bestId);
     } finally {
       this.mapCam.fov = baseFov;
       this.mapCam.updateProjectionMatrix();

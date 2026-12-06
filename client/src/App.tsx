@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BODIES, BODY_BY_ID, type BodyDef } from "./planets";
 import { clearLog, loadLog, saveDiscovery } from "./logStore";
-import { ExplorerEngine, type MapFocus, type ProximityInfo, type VelocityInfo } from "./engine";
+import { ExplorerEngine, type ProximityInfo, type VelocityInfo } from "./engine";
 import { MiniMap } from "./MiniMap";
 
 type UiMode = "flight" | "map" | "landing" | "surface" | "takeoff";
@@ -31,7 +31,6 @@ export function App() {
   const [surfaceFound, setSurfaceFound] = useState(0);
   const [foundCard, setFoundCard] = useState<{ body: BodyDef; index: number } | null>(null);
   const [logOpen, setLogOpen] = useState(false);
-  const [mapFocus, setMapFocus] = useState<MapFocus>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -165,7 +164,6 @@ export function App() {
         }
       },
       onLookSteerChange: (m) => setLookSteer(m),
-      onMapFocus: (f) => setMapFocus(f),
       onError: (m) => setErrorMsg(m),
     });
     engineRef.current = engine;
@@ -193,9 +191,9 @@ export function App() {
     eng()?.setTargetById(id);
     const b = BODY_BY_ID[id];
     if (b) setTarget({ body: b });
-    // Picking a world while the map is open also centres the map's
-    // zoom on it, so pinch/scroll zooms into that world, not the Sun.
-    if (mode === "map") eng()?.focusMapBody(id);
+    // Picking a world only marks it as the course target — on the
+    // free map the camera never moves on a pick; the player zooms
+    // wherever they point the pinch.
   };
 
   /** WARP TO: jump the shuttle straight to a world and make it the
@@ -857,49 +855,11 @@ export function App() {
             <div className="pointer-events-auto border border-[#22314d] bg-[#04060d]/85 px-2.5 py-1.5">
               <div className="flex items-baseline gap-2 whitespace-nowrap">
                 <span className="font-mono text-[10px] leading-none tracking-[0.25em] text-[#6fd8e7]">SYSTEM MAP</span>
-                <span className="font-mono text-[9px] leading-none tracking-widest text-[#8fa3bf]">
-                  CENTRED ON:{" "}
-                  <span className="text-[#eef2ff]">
-                    {mapFocus?.type === "body"
-                      ? mapFocus.body.name.toUpperCase()
-                      : mapFocus?.type === "ship"
-                        ? "YOUR SHUTTLE"
-                        : mapFocus?.type === "sun"
-                          ? "THE SUN"
-                          : "WHOLE SYSTEM"}
-                  </span>
-                </span>
               </div>
               <div className="map-desc mt-1 text-[10px] leading-none text-[#c6d2e4]">
-                Drag to look · pinch, scroll, or double-tap to zoom · tap a world.
+                Drag to look · pinch or scroll to zoom where you point · tap a world to mark it.
               </div>
               <div className="mt-1.5 flex gap-1.5">
-                <button
-                  type="button"
-                  aria-label="Centre map zoom on the whole system"
-                  aria-pressed={!mapFocus}
-                  onClick={() => eng()?.resetMapView()}
-                  className={`min-h-7 border px-2 py-1 font-mono text-[10px] tracking-wider ${
-                    !mapFocus
-                      ? "border-[#6fd8e7] bg-[#6fd8e7] text-[#04060d]"
-                      : "border-[#22314d] text-[#c6d2e4]"
-                  }`}
-                >
-                  WHOLE SYSTEM
-                </button>
-                <button
-                  type="button"
-                  aria-label="Centre map zoom on your shuttle"
-                  aria-pressed={mapFocus?.type === "ship"}
-                  onClick={() => eng()?.focusMapShip()}
-                  className={`min-h-7 border px-2 py-1 font-mono text-[10px] tracking-wider ${
-                    mapFocus?.type === "ship"
-                      ? "border-[#6fd8e7] bg-[#6fd8e7] text-[#04060d]"
-                      : "border-[#22314d] text-[#c6d2e4]"
-                  }`}
-                >
-                  YOUR SHUTTLE
-                </button>
                 <button
                   type="button"
                   aria-label="Zoom map in one step"
@@ -942,7 +902,7 @@ export function App() {
               <button
                 key={b.id}
                 type="button"
-                aria-label={`Set course for ${b.name} and centre the map zoom on it`}
+                aria-label={`Set course for ${b.name}`}
                 aria-pressed={target?.body.id === b.id}
                 onClick={() => pickTarget(b.id)}
                 className={`shrink-0 border px-3 py-2.5 font-mono text-[12px] tracking-wider ${
