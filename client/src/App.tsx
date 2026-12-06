@@ -871,7 +871,7 @@ export function App() {
                 </span>
               </div>
               <div className="map-desc mt-1 text-[10px] leading-none text-[#c6d2e4]">
-                Drag to look · pinch or scroll to zoom · tap a world.
+                Drag to look · pinch, scroll, or double-tap to zoom · tap a world.
               </div>
               <div className="mt-1.5 flex gap-1.5">
                 <button
