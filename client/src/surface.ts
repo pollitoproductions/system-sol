@@ -176,6 +176,12 @@ const PALETTES: Record<string, Palette> = {
     scatter: "rock", scatterColor: 0x7a7061, scatterAccent: 0x5f564c,
     ground: "rock", boost: 2.6,
   },
+  triton: {
+    low: 0x8a6a52, mid: 0xbd9a76, high: 0xdec7a6, peak: 0xf8eeda,
+    water: null, waterColor: 0, sky: 0x090608,
+    scatter: "crystal", scatterColor: 0xe9dcc6, scatterAccent: 0x9a7a5c,
+    ground: "ice", boost: 2.1,
+  },
   pluto: {
     low: 0x7d6244, mid: 0xab8c60, high: 0xdbc49c, peak: 0xf8efdb,
     water: null, waterColor: 0, sky: 0x0b0d12,
@@ -197,7 +203,7 @@ const COLLECT_ANG = 0.05; // rad from a beacon centre that counts as found
 const JUMP_V = 9; // units/s at takeoff
 const GRAVITY: Record<string, number> = {
   earth: 22, mars: 11, moon: 6, mercury: 10, titan: 7, pluto: 4.5,
-  ceres: 5, io: 7, europa: 6, ganymede: 6, callisto: 6, enceladus: 4, charon: 4.5,
+  ceres: 5, io: 7, europa: 6, ganymede: 6, callisto: 6, enceladus: 4, charon: 4.5, triton: 5,
 };
 const DEFAULT_GRAVITY = 14;
 
@@ -291,6 +297,10 @@ const FEATURES: Record<string, [FeatureSpec, FeatureSpec]> = {
   charon: [
     { kind: "darkcap", size: 0.14, height: 0.03, tint: 0x4a2c1c, tintAmt: 0.7 },
     { kind: "canyon", size: 0.05, height: 0.30, length: 0.26, angle: 1.1 },
+  ],
+  triton: [
+    { kind: "crater", size: 0.11, height: 0.26, tint: 0x8a9455, tintAmt: 0.5 },
+    { kind: "geyser", size: 0.05, height: 0.05, tint: 0x3a3129, tintAmt: 0.65 },
   ],
 };
 

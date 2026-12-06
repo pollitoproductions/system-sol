@@ -43,6 +43,12 @@ export interface BodyDef {
    *  is unchanged — the two bodies simply share the orbiting
    *  between them instead of the moon doing all of it. */
   barycenterShare?: number;
+  /** Flies around its parent the opposite way to every other moon,
+   *  moons only. Only Triton sets one: it is a captured Kuiper Belt
+   *  world, and it still circles Neptune backwards — clockwise seen
+   *  from above the planet's north pole, against Neptune's spin and
+   *  against the flow of every other orbit in the game. */
+  retrograde?: boolean;
   /** Orbital eccentricity (0 = a circle). Only Pluto sets one: its
    *  real orbit is the most stretched of any planet or dwarf planet,
    *  e ≈ 0.249 — close enough to the Sun at perihelion to cross
@@ -437,6 +443,30 @@ export const BODIES: BodyDef[] = [
       {
         title: "Triton, the backwards moon",
         text: "Neptune's big moon Triton orbits backwards, the wrong way around — a captured world from the Kuiper Belt, with geysers of nitrogen erupting through its ice.",
+      },
+    ],
+  },
+  {
+    id: "triton",
+    name: "Triton",
+    kind: "moon",
+    parent: "neptune",
+    au: 125000,
+    periodYears: 5.877 / 365.25,
+    radiusEarth: 0.2124,
+    color: 0xc7a68b,
+    landable: true,
+    retrograde: true,
+    startAngle: 3.7,
+    blurb: "Neptune's great captured moon — a Kuiper Belt world of pink nitrogen ice and wrinkled cantaloupe terrain, circling its planet backwards. One honest note about the map it wears: Voyager 2 is the only spacecraft ever to visit Triton, and in 1989 it photographed just one side — the far north lay in darkness and has never been seen. So this map, the real Voyager mosaic, fills that unseen north in from the nearest photographed terrain.",
+    discoveries: [
+      {
+        title: "The cantaloupe terrain",
+        text: "A wrinkled landscape of dimples and ridges, like the skin of a cantaloupe melon, found nowhere else in the solar system. It may be the mark of great blobs of ice slowly rising and overturning in Triton's crust.",
+      },
+      {
+        title: "Nitrogen geysers",
+        text: "Voyager 2 caught dark plumes erupting some 8 km into Triton's thin air — geysers of nitrogen gas bursting through the ice — and their fallout paints the long dark streaks fanned across the pink south polar cap.",
       },
     ],
   },

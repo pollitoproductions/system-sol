@@ -979,35 +979,6 @@ export function App() {
               wearing its real photograph, each with two discoveries to log. Land where
               you can, scan the giants from orbit, and explore the surfaces on foot.
             </p>
-            <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-2">
-              <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">
-                WORLDS YOU'LL ENCOUNTER
-              </div>
-              <div className="font-mono text-[10px] tracking-widest text-[#8fa3bf]">
-                {BODIES.length} BODIES · {totalDiscoveries} DISCOVERIES
-              </div>
-            </div>
-            <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5">
-              {BODIES.map((b) => (
-                <li key={b.id} className="flex items-baseline gap-1.5 text-[13px] leading-snug">
-                  <span
-                    className="inline-block h-2 w-2 shrink-0 rounded-full"
-                    style={{ backgroundColor: `#${b.color.toString(16).padStart(6, "0")}` }}
-                  />
-                  <span>
-                    <span className="font-medium">{b.name}</span>{" "}
-                    <span className="whitespace-nowrap font-mono text-[9px] tracking-wider text-[#8fa3bf]">
-                      {b.kind === "moon"
-                        ? `MOON OF ${(BODY_BY_ID[b.parent ?? ""]?.name ?? "").toUpperCase()}`
-                        : b.kind === "dwarf"
-                          ? "DWARF PLANET"
-                          : "PLANET"}{" "}
-                      · {b.landable ? "▽ LAND" : "◎ SCAN"}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
             <p className="mt-3 font-mono text-[11px] leading-relaxed tracking-wider text-[#8fa3bf]">
               THE CONTROLS & THE FULL BRIEFING LIVE IN THE ☰ MENU (TOP RIGHT).
             </p>
@@ -1022,13 +993,6 @@ export function App() {
             >
               ▶ START EXPLORING
             </button>
-            <p className="mt-3 font-mono text-[10px] leading-relaxed text-[#5f7189]">
-              Every sphere wears its real photograph, from NASA mission imagery:
-              Sun, planets, Moon & Saturn's rings via Solar System Scope (CC BY 4.0);
-              Titan, Europa, Enceladus, Ceres & Pluto via Omnilude Cosmos;
-              Io, Ganymede & Callisto maps by Björn Jónsson (Voyager & Galileo images);
-              Charon (New Horizons) via the SpeedyDelete texture archive.
-            </p>
             <p className="mt-2 font-mono text-[10px] tracking-widest text-[#8fa3bf]">
               © 2026 Brant Fuller
             </p>
@@ -1251,8 +1215,9 @@ export function App() {
 
             {/* The full briefing lives here in the menu, not on the
                 home screen: the start card keeps only a short about
-                and the roster of worlds, so the first thing a player
-                sees is the system itself, not a wall of text. */}
+                and the Start button, so the first thing a player
+                sees is the system itself, not a wall of text. The
+                photo credits moved here with the briefing. */}
             <div className="mt-3 border border-[#22314d] bg-[#0b1220] px-4 py-3">
               <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">ABOUT THIS GAME</div>
               <p className="mt-2 text-sm leading-relaxed text-[#c6d2e4]">
@@ -1263,6 +1228,16 @@ export function App() {
                 it. Where landing is survivable you set down and explore the surface on
                 foot; the giants and Venus you scan from orbit. One drive, no drag in
                 space — and a gravity anchor to stop you.
+              </p>
+              <p className="mt-2 font-mono text-[10px] leading-relaxed text-[#5f7189]">
+                Every sphere wears its real photograph, from NASA mission imagery:
+                Sun, planets, Moon & Saturn's rings via Solar System Scope (CC BY 4.0);
+                Titan, Europa, Enceladus, Ceres & Pluto via Omnilude Cosmos;
+                Io, Ganymede & Callisto maps by Björn Jónsson (Voyager & Galileo images);
+                Charon (New Horizons) via the SpeedyDelete texture archive;
+                Triton wears the USGS Voyager 2 global mosaic (NASA/JPL, map by
+                Paul Schenk) — its unseen north filled in from nearby terrain, as
+                Triton's own ABOUT note explains.
               </p>
             </div>
 

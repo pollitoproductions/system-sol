@@ -124,6 +124,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { BODIES, heliocentricPoint, type BodyDef } from "./planets";
 import { SurfaceWorld, type SurfaceControl } from "./surface";
+import { TRITON_TEXTURE } from "./textures";
 import { buildShipModel, buildShipMapMark } from "./shipModel";
 import { ShipAudio } from "./sound";
 /** Real photo maps for every sphere, keyed by body id (plus "sun",
@@ -137,7 +138,14 @@ import { ShipAudio } from "./sound";
  *  `Access-Control-Allow-Origin: *`. Each sphere starts on its
  *  procedural canvas texture and swaps the photograph in the moment
  *  it has loaded, so a slow connection never leaves a world blank
- *  and a failed photo leaves the painted texture. */
+ *  and a failed photo leaves the painted texture.
+ *
+ *  One exception: Triton's map ships packed in the bundle as a data
+ *  URI (TRITON_TEXTURE, textures.ts). Its source — the USGS Voyager 2
+ *  global mosaic — exists for download only as a 287 MB TIFF, far
+ *  past what the weserv cache will fetch, so the 2048×1024 map was
+ *  rendered once from USGS's own map service and packed as text,
+ *  the way the surface tiles are. See DATA-PLAN.md. */
 const SSS_TEXTURE =
   "https://images.weserv.nl/?url=www.solarsystemscope.com%2Ftextures%2Fdownload%2F";
 const OMNILUDE_TEXTURE =
@@ -163,6 +171,7 @@ const PHOTO_TEXTURES: Record<string, string> = {
   titan: `${OMNILUDE_TEXTURE}titan.jpg`,
   uranus: `${SSS_TEXTURE}2k_uranus.jpg`,
   neptune: `${SSS_TEXTURE}2k_neptune.jpg`,
+  triton: TRITON_TEXTURE,
   pluto: `${OMNILUDE_TEXTURE}pluto.jpg`,
   charon:
     "https://images.weserv.nl/?url=speedydelete.com%2Fspace%2Fdata%2Ftextures%2Fnasa%2Fcharon.jpg",
@@ -721,6 +730,19 @@ function planetTexture(def: BodyDef): THREE.Texture {
         g.stroke();
       }
       g.globalAlpha = 1;
+      break;
+    }
+    case "triton": {
+      // Greenish-tan cantaloupe terrain in the north, the pale
+      // equatorial frost band, and the pink south polar cap with
+      // its dark geyser streaks.
+      blob("#8a9455", 20, 12, 38, 0.5);
+      blob("#b98a63", 18, 10, 32, 0.45);
+      g.fillStyle = "#e3c2ac";
+      g.globalAlpha = 0.85;
+      g.fillRect(0, 198, 512, 58);
+      g.globalAlpha = 1;
+      blob("#4a3a30", 26, 1.5, 5, 0.5); // geyser streaks on the cap
       break;
     }
     case "pluto": {
@@ -1648,7 +1670,12 @@ export class ExplorerEngine {
       const period = node.def.parent
         ? Math.max(periodSeconds(node.def.periodYears), 480)
         : periodSeconds(node.def.periodYears);
-      node.angle += (dt * this.timeWarp * Math.PI * 2) / period;
+      // A retrograde moon (Triton, the captured world) runs its
+      // angle the other way — it circles its planet backwards,
+      // as it does in life.
+      node.angle +=
+        ((dt * this.timeWarp * Math.PI * 2) / period) *
+        (node.def.retrograde ? -1 : 1);
     }
     for (const node of this.nodes.values()) {
       // node.angle is the MEAN anomaly: it advances uniformly, and
