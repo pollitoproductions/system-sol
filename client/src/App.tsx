@@ -853,32 +853,33 @@ export function App() {
       {/* ---------- full-screen map ---------- */}
       {mode === "map" && (
         <div className="pointer-events-none absolute inset-0 flex flex-col justify-between">
-          <div className="flex items-start justify-between px-4 pt-[calc(env(safe-area-inset-top,0px)+1.75rem)] pl-safe pr-safe">
-            <div className="pointer-events-auto border border-[#22314d] bg-[#04060d]/85 px-3 py-2">
-              <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">SYSTEM MAP</div>
-              <div className="map-desc mt-0.5 max-w-[240px] text-[12px] text-[#c6d2e4]">
-                Drag to look around. Pinch, scroll, or tap + / − to zoom. Tap a world — or pick
-                one below — to centre on it.
-              </div>
-              <div className="mt-2 font-mono text-[11px] tracking-widest text-[#8fa3bf]">
-                CENTRED ON:{" "}
-                <span className="text-[#eef2ff]">
-                  {mapFocus?.type === "body"
-                    ? mapFocus.body.name.toUpperCase()
-                    : mapFocus?.type === "ship"
-                      ? "YOUR SHUTTLE"
-                      : mapFocus?.type === "sun"
-                        ? "THE SUN"
-                        : "WHOLE SYSTEM"}
+          <div className="flex items-stretch justify-between px-4 pt-[calc(env(safe-area-inset-top,0px)+1.75rem)] pl-safe pr-safe">
+            <div className="pointer-events-auto border border-[#22314d] bg-[#04060d]/85 px-2.5 py-1.5">
+              <div className="flex items-baseline gap-2 whitespace-nowrap">
+                <span className="font-mono text-[10px] leading-none tracking-[0.25em] text-[#6fd8e7]">SYSTEM MAP</span>
+                <span className="font-mono text-[9px] leading-none tracking-widest text-[#8fa3bf]">
+                  CENTRED ON:{" "}
+                  <span className="text-[#eef2ff]">
+                    {mapFocus?.type === "body"
+                      ? mapFocus.body.name.toUpperCase()
+                      : mapFocus?.type === "ship"
+                        ? "YOUR SHUTTLE"
+                        : mapFocus?.type === "sun"
+                          ? "THE SUN"
+                          : "WHOLE SYSTEM"}
+                  </span>
                 </span>
               </div>
-              <div className="mt-2 flex flex-wrap gap-1.5">
+              <div className="map-desc mt-1 text-[10px] leading-none text-[#c6d2e4]">
+                Drag to look · pinch or scroll to zoom · tap a world.
+              </div>
+              <div className="mt-1.5 flex gap-1.5">
                 <button
                   type="button"
                   aria-label="Centre map zoom on the whole system"
                   aria-pressed={!mapFocus}
                   onClick={() => eng()?.resetMapView()}
-                  className={`border px-2.5 py-2 font-mono text-[11px] tracking-widest ${
+                  className={`min-h-7 border px-2 py-1 font-mono text-[10px] tracking-wider ${
                     !mapFocus
                       ? "border-[#6fd8e7] bg-[#6fd8e7] text-[#04060d]"
                       : "border-[#22314d] text-[#c6d2e4]"
@@ -891,7 +892,7 @@ export function App() {
                   aria-label="Centre map zoom on your shuttle"
                   aria-pressed={mapFocus?.type === "ship"}
                   onClick={() => eng()?.focusMapShip()}
-                  className={`border px-2.5 py-2 font-mono text-[11px] tracking-widest ${
+                  className={`min-h-7 border px-2 py-1 font-mono text-[10px] tracking-wider ${
                     mapFocus?.type === "ship"
                       ? "border-[#6fd8e7] bg-[#6fd8e7] text-[#04060d]"
                       : "border-[#22314d] text-[#c6d2e4]"
@@ -903,7 +904,7 @@ export function App() {
                   type="button"
                   aria-label="Zoom map in one step"
                   onClick={() => eng()?.zoomMapStep("in")}
-                  className="border border-[#22314d] px-3 py-2 font-mono text-[13px] font-bold tracking-widest text-[#c6d2e4]"
+                  className="min-h-7 border border-[#22314d] px-2 py-1 font-mono text-[12px] font-bold text-[#c6d2e4]"
                 >
                   +
                 </button>
@@ -911,13 +912,13 @@ export function App() {
                   type="button"
                   aria-label="Zoom map out one step"
                   onClick={() => eng()?.zoomMapStep("out")}
-                  className="border border-[#22314d] px-3 py-2 font-mono text-[13px] font-bold tracking-widest text-[#c6d2e4]"
+                  className="min-h-7 border border-[#22314d] px-2 py-1 font-mono text-[12px] font-bold text-[#c6d2e4]"
                 >
                   −
                 </button>
               </div>
             </div>
-            <div className="flex flex-col items-end gap-2">
+            <div className="flex flex-col items-end">
               <button
                 type="button"
                 aria-label="Close map and fly"
