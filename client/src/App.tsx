@@ -302,6 +302,20 @@ export function App() {
     // wherever they point the pinch.
   };
 
+  /** The map's bottom list is a toggle: tapping the world that is
+   *  already marked un-marks it, so the selection never locks the
+   *  player in — they can clear the course and keep looking around
+   *  the map freely. (Other course-setters — the log's SET COURSE,
+   *  warp — always set; only this list toggles.) */
+  const toggleTarget = (id: string) => {
+    if (target?.body.id === id) {
+      eng()?.setTargetById(null);
+      setTarget(null);
+    } else {
+      pickTarget(id);
+    }
+  };
+
   /** WARP TO: jump the shuttle straight to a world and make it the
    *  course target, from wherever the player is — flying, on the
    *  map, or standing on another world's surface. */
@@ -1034,6 +1048,9 @@ export function App() {
               <div className="map-desc mt-1.5 text-[12px] leading-snug text-[#c6d2e4]">
                 Drag to look · pinch or scroll to zoom where you point · tap a world to mark it.
               </div>
+              <div className="map-desc mt-1 text-[12px] leading-snug text-[#8fa3bf]">
+                Locked onto a world? Tap it again in the list below to clear the mark and look around freely.
+              </div>
               <div className="mt-2 flex gap-1.5">
                 <button
                   type="button"
@@ -1077,9 +1094,13 @@ export function App() {
               <button
                 key={b.id}
                 type="button"
-                aria-label={`Set course for ${b.name}`}
+                aria-label={
+                  target?.body.id === b.id
+                    ? `Clear course for ${b.name}`
+                    : `Set course for ${b.name}`
+                }
                 aria-pressed={target?.body.id === b.id}
-                onClick={() => pickTarget(b.id)}
+                onClick={() => toggleTarget(b.id)}
                 className={`shrink-0 border px-3 py-2.5 font-mono text-[12px] tracking-wider ${
                   target?.body.id === b.id
                     ? "border-[#6fd8e7] bg-[#6fd8e7] text-[#04060d]"

@@ -110,9 +110,15 @@
 // where its argument of perihelion puts the far end of the
 // ellipse). Its motion is solved through
 // Kepler's equation (heliocentricPoint in planets.ts), so it
-// hurries at perihelion and dawdles at aphelion. Charon simply
-// rides along: a moon's local circle is added to wherever its
-// parent actually is.
+// hurries at perihelion and dawdles at aphelion. And the pair
+// wobbles: what rides Pluto's ellipse is the Pluto–Charon
+// barycentre, not Pluto itself — Pluto is displaced from that
+// centre by Charon's barycenterShare of the pair's separation,
+// opposite Charon, so Pluto visibly circles the empty point
+// between them as Charon goes around (see placeBodies). Charon
+// then rides along as every moon does: its local circle is added
+// to wherever its parent actually is, so the pair's separation
+// is exactly what it always was.
 
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -817,6 +823,10 @@ interface BodyNode {
   /** Orbit radius — for Pluto, the SEMI-MAJOR axis of its ellipse. */
   orbitR: number;
   parentNode?: BodyNode;
+  /** The moon whose mass swings this body around their shared
+   *  centre of mass (Pluto ← Charon), when it has one: the body is
+   *  placed displaced from its own orbit path, opposite the moon. */
+  wobbleMoon?: BodyNode;
   /** World-space velocity (units/s), tracked so orbit capture can match it. */
   vel: THREE.Vector3;
   prevPos: THREE.Vector3;
@@ -1458,6 +1468,12 @@ export class ExplorerEngine {
     }
     for (const node of this.nodes.values()) {
       if (node.def.parent) node.parentNode = this.nodes.get(node.def.parent);
+      // A moon carrying a barycenterShare names itself as its
+      // parent's wobble partner: the parent gets placed displaced
+      // from the pair's centre, opposite the moon (placeBodies).
+      if (node.def.barycenterShare && node.parentNode) {
+        node.parentNode.wobbleMoon = node;
+      }
     }
 
     // Orbit paths. Each path is sampled through the same
@@ -1612,6 +1628,10 @@ export class ExplorerEngine {
   // ------------------------------------------------------------- simulation
 
   private placeBodies(dt: number) {
+    // Every angle advances first, positions second: a barycentric
+    // parent (Pluto) is placed from its moon's angle for THIS frame,
+    // so the pair stays exactly opposite each other across their
+    // shared centre of mass, with no frame of lag between them.
     for (const node of this.nodes.values()) {
       // Moons keep a stately pace (a floor of 480 s per orbit) — at
       // the wide moon-orbit radii their true periods would whip them
@@ -1624,6 +1644,8 @@ export class ExplorerEngine {
         ? Math.max(periodSeconds(node.def.periodYears), 480)
         : periodSeconds(node.def.periodYears);
       node.angle += (dt * this.timeWarp * Math.PI * 2) / period;
+    }
+    for (const node of this.nodes.values()) {
       // node.angle is the MEAN anomaly: it advances uniformly, and
       // heliocentricPoint turns it into the body's true place —
       // a circle in the plane for most worlds, Pluto's tilted
@@ -1642,6 +1664,23 @@ export class ExplorerEngine {
       } else {
         const [x, y, z] = heliocentricPoint(node.def, node.orbitR, node.angle);
         local.set(x, y, z);
+        // Barycentric wobble: a body with a wobbleMoon (Pluto, via
+        // Charon) does not sit ON its heliocentric path — the pair's
+        // shared centre of mass does. The body is displaced from
+        // that centre by the moon's barycenterShare of the pair's
+        // separation, on the opposite side from the moon, so Pluto
+        // visibly circles the empty point between itself and Charon
+        // while the centre rides Pluto's tilted Kepler ellipse.
+        // Charon is then placed from Pluto's displaced position with
+        // its usual local circle, so the pair's separation — and
+        // Charon's period — are exactly what they always were; the
+        // two bodies simply share the orbiting between them.
+        const moon = node.wobbleMoon;
+        if (moon) {
+          const w = (moon.def.barycenterShare ?? 0) * moon.orbitR;
+          local.x -= Math.cos(moon.angle) * w;
+          local.z -= Math.sin(moon.angle) * w;
+        }
       }
       // Track world velocity (a moon's includes its parent's motion) so
       // orbit capture can match speeds with whatever it circles.

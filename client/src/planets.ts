@@ -31,6 +31,18 @@ export interface BodyDef {
   hazard?: string;
   /** Parent body id for moons. */
   parent?: string;
+  /** Barycentric wobble share, moons only: the fraction of this
+   *  moon's orbital separation that lies on the PARENT's side of
+   *  the pair's shared centre of mass — m_moon / (m_parent +
+   *  m_moon). Only Charon sets one: at ≈ 12% of Pluto's mass it is
+   *  heavy enough that the pair's balance point sits in empty
+   *  space outside Pluto, so Pluto itself circles that point,
+   *  displaced by this share of the separation on the opposite
+   *  side from Charon, while the pair's centre rides Pluto's own
+   *  orbit around the Sun. The moon's separation from its parent
+   *  is unchanged — the two bodies simply share the orbiting
+   *  between them instead of the moon doing all of it. */
+  barycenterShare?: number;
   /** Orbital eccentricity (0 = a circle). Only Pluto sets one: its
    *  real orbit is the most stretched of any planet or dwarf planet,
    *  e ≈ 0.249 — close enough to the Sun at perihelion to cross
@@ -467,6 +479,13 @@ export const BODIES: BodyDef[] = [
     radiusEarth: 0.0951,
     color: 0xa79a86,
     landable: true,
+    // Charon's real share of the pair's separation on Pluto's side
+    // of the barycentre: masses 1.586×10²¹ kg (Charon) and
+    // 1.303×10²² kg (Pluto) give 1.586 / (13.03 + 1.586) ≈ 0.1085 —
+    // so Pluto swings ≈ 5,000 units around the pair's centre,
+    // about 1.8 of its own display radii, just as in life the real
+    // balance point sits ≈ 1.8 Pluto radii from Pluto's centre.
+    barycenterShare: 0.1085,
     startAngle: 0.9,
     blurb: "Pluto's great companion — half its size, so the two waltz around a point in empty space between them.",
     discoveries: [
