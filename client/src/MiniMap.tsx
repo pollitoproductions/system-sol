@@ -4,7 +4,7 @@
 
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
-import { BODIES } from "./planets";
+import { BODIES, heliocentricPoint } from "./planets";
 import type { ExplorerEngine } from "./engine";
 
 export function MiniMap({
@@ -26,11 +26,16 @@ export function MiniMap({
     renderer.setSize(132, 132, false);
     const scene = new THREE.Scene();
     const cam = new THREE.PerspectiveCamera(55, 1, 1, 56000000);
-    cam.position.set(0, 22400000, 0.001);
+    // The camera sits higher than it used to (30M, was 22.4M):
+    // Pluto's real ellipse reaches a ~14.1M aphelion where its old
+    // ~11.3M circle just fitted the frame — the wider berth keeps
+    // the whole tilted loop on the map. The marks below grew by
+    // the same ~1.34 factor so they keep their on-screen size.
+    cam.position.set(0, 30000000, 0.001);
     cam.lookAt(0, 0, 0);
 
     const sun = new THREE.Mesh(
-      new THREE.SphereGeometry(102400, 16, 12),
+      new THREE.SphereGeometry(140000, 16, 12),
       new THREE.MeshBasicMaterial({ color: 0xffd98a }),
     );
     scene.add(sun);
@@ -39,16 +44,20 @@ export function MiniMap({
     const ringMat = new THREE.LineBasicMaterial({ color: 0x2c4a66, transparent: true, opacity: 0.6 });
     for (const def of BODIES) {
       if (!def.parent) {
+        // Sampled through the same heliocentricPoint the engine
+        // flies, so Pluto's ring here is its tilted ellipse too.
         const pts: THREE.Vector3[] = [];
         const r = 800000 * Math.pow(def.au, 0.72);
-        for (let i = 0; i <= 72; i++) {
-          const a = (i / 72) * Math.PI * 2;
-          pts.push(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r));
+        const steps = def.eccentricity ? 128 : 72;
+        for (let i = 0; i <= steps; i++) {
+          const m = (i / steps) * Math.PI * 2;
+          const [x, y, z] = heliocentricPoint(def, r, m);
+          pts.push(new THREE.Vector3(x, y, z));
         }
         scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), ringMat));
       }
       const dot = new THREE.Mesh(
-        new THREE.SphereGeometry(Math.max(32000, 32000 * Math.pow(def.radiusEarth, 0.62)) * (def.sizeScale ?? 1), 12, 10),
+        new THREE.SphereGeometry(Math.max(44000, 44000 * Math.pow(def.radiusEarth, 0.62)) * (def.sizeScale ?? 1), 12, 10),
         new THREE.MeshBasicMaterial({ color: def.color }),
       );
       scene.add(dot);
@@ -60,16 +69,17 @@ export function MiniMap({
     // It renders on top of everything (no depth test): the old round
     // blip spawned inside Earth's much bigger dot and was swallowed
     // by it, so your own mark was the one thing the map hid.
-    // SIZE IS LOAD-BEARING: the camera frames ~23 million units
-    // across 132 px (~177k units per pixel), so the first caret —
+    // SIZE IS LOAD-BEARING: the camera frames ~31 million units
+    // across 132 px (~237k units per pixel), so the first caret —
     // 420k long, 240k wide — drew at barely 2×1 px and was for all
     // practical purposes invisible (worse in landscape, where the
-    // map shrinks to 92 px). This one is ~1.3M long (~7 px) with a
+    // map shrinks to 92 px). This one is ~1.7M long (~7 px) with a
     // slightly larger near-black twin underneath as an outline, so
     // the amber head reads against bright planet dots and the pale
-    // orbit rings alike.
+    // orbit rings alike. (It grew from ~1.3M when the camera pulled
+    // back to fit Pluto's aphelion — same on-screen size.)
     const shipMark = new THREE.Group();
-    const outlineGeo = new THREE.ConeGeometry(500000, 1560000, 20);
+    const outlineGeo = new THREE.ConeGeometry(670000, 2090000, 20);
     outlineGeo.rotateX(-Math.PI / 2); // tip from +Y to -Z: up-screen at yaw 0
     const outline = new THREE.Mesh(
       outlineGeo,
@@ -77,7 +87,7 @@ export function MiniMap({
     );
     outline.renderOrder = 19;
     shipMark.add(outline);
-    const caretGeo = new THREE.ConeGeometry(380000, 1300000, 20);
+    const caretGeo = new THREE.ConeGeometry(510000, 1740000, 20);
     caretGeo.rotateX(-Math.PI / 2); // tip from +Y to -Z: up-screen at yaw 0
     const caret = new THREE.Mesh(
       caretGeo,
@@ -91,7 +101,7 @@ export function MiniMap({
       color: 0x6fd8e7, side: THREE.DoubleSide, transparent: true, depthTest: false,
     });
     const targetRing = new THREE.Mesh(
-      new THREE.RingGeometry(190000, 235000, 40),
+      new THREE.RingGeometry(260000, 320000, 40),
       targetRingMat,
     );
     targetRing.rotation.x = -Math.PI / 2;

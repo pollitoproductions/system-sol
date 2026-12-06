@@ -86,10 +86,24 @@
 // capture does the fine matching once you're close. The planets
 // still visibly travel — Earth laps the Sun in twelve minutes at
 // 1x, and the warp buttons are there when you want them hurrying.
+//
+// One orbit is NOT a circle in the plane: Pluto flies its real
+// Keplerian elements (planets.ts) — eccentricity 0.2488 on the same
+// compressed semi-major axis (~11,284,000), so it swings from a
+// ~8,476,000 perihelion (inside Neptune's ~9,276,000 orbit, as in
+// life) out to a ~14,092,000 aphelion, on a plane tipped 17.16° to
+// the ecliptic, which carries it up to ~4.1 million units out of
+// the other worlds' plane (the deep side is the aphelion side —
+// where its argument of perihelion puts the far end of the
+// ellipse). Its motion is solved through
+// Kepler's equation (heliocentricPoint in planets.ts), so it
+// hurries at perihelion and dawdles at aphelion. Charon simply
+// rides along: a moon's local circle is added to wherever its
+// parent actually is.
 
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { BODIES, type BodyDef } from "./planets";
+import { BODIES, heliocentricPoint, type BodyDef } from "./planets";
 import { SurfaceWorld, type SurfaceControl } from "./surface";
 import { buildShipModel } from "./shipModel";
 import { ShipAudio } from "./sound";
@@ -210,7 +224,7 @@ const periodSeconds = (years: number) => 720 * Math.pow(years, 0.55);
 const SUN_R = 217600;
 const LANDABLE_APPROACH = 3.2; // multiples of body radius
 const SCAN_APPROACH = 4.2;
-const WORLD_LIMIT = 14400000; // soft wall, far past Pluto's orbit (~11284000)
+const WORLD_LIMIT = 17200000; // soft wall, past even Pluto's aphelion (~14092000 on its ellipse)
 const ORBIT_PERIOD = 26; // seconds per revolution once orbit-captured
 const captureRange = (r: number) => r * 9 + 16000; // centre distance that offers capture
 
@@ -792,7 +806,10 @@ interface BodyNode {
   def: BodyDef;
   group: THREE.Group; // positioned at the body's center each frame
   mesh: THREE.Mesh;
+  /** Mean anomaly: advances uniformly with time; heliocentricPoint
+   *  turns it into the true position (for Pluto, via Kepler). */
   angle: number;
+  /** Orbit radius — for Pluto, the SEMI-MAJOR axis of its ellipse. */
   orbitR: number;
   parentNode?: BodyNode;
   /** World-space velocity (units/s), tracked so orbit capture can match it. */
@@ -1182,7 +1199,7 @@ export class ExplorerEngine {
 
     this.flightCam = new THREE.PerspectiveCamera(58, 1, 0.5, 56000000);
     this.mapCam = new THREE.PerspectiveCamera(50, 1, 0.5, 56000000);
-    this.mapCam.position.set(0, 12800000, 15600000);
+    this.mapCam.position.set(0, 17600000, 21200000);
 
     this.controls = new OrbitControls(this.mapCam, canvas);
     this.controls.enableDamping = true;
@@ -1373,13 +1390,19 @@ export class ExplorerEngine {
       if (node.def.parent) node.parentNode = this.nodes.get(node.def.parent);
     }
 
-    // Orbit paths.
+    // Orbit paths. Each path is sampled through the same
+    // heliocentricPoint the bodies actually fly, so Pluto's ring is
+    // its true tilted ellipse — the line and the world can never
+    // disagree. The ellipse gets double the samples: uniform steps
+    // in mean anomaly spread out where Pluto hurries at perihelion.
     for (const node of this.nodes.values()) {
       if (node.def.parent) continue;
       const pts: THREE.Vector3[] = [];
-      for (let i = 0; i <= 128; i++) {
-        const a = (i / 128) * Math.PI * 2;
-        pts.push(new THREE.Vector3(Math.cos(a) * node.orbitR, 0, Math.sin(a) * node.orbitR));
+      const steps = node.def.eccentricity ? 256 : 128;
+      for (let i = 0; i <= steps; i++) {
+        const m = (i / steps) * Math.PI * 2;
+        const [x, y, z] = heliocentricPoint(node.def, node.orbitR, m);
+        pts.push(new THREE.Vector3(x, y, z));
       }
       const line = new THREE.Line(
         new THREE.BufferGeometry().setFromPoints(pts),
@@ -1531,12 +1554,25 @@ export class ExplorerEngine {
         ? Math.max(periodSeconds(node.def.periodYears), 480)
         : periodSeconds(node.def.periodYears);
       node.angle += (dt * this.timeWarp * Math.PI * 2) / period;
-      const local = new THREE.Vector3(
-        Math.cos(node.angle) * node.orbitR,
-        0,
-        Math.sin(node.angle) * node.orbitR,
-      );
-      if (node.parentNode) local.add(node.parentNode.group.position);
+      // node.angle is the MEAN anomaly: it advances uniformly, and
+      // heliocentricPoint turns it into the body's true place —
+      // a circle in the plane for most worlds, Pluto's tilted
+      // Kepler ellipse for Pluto (fast at perihelion, slow at
+      // aphelion). A moon's local circle then rides on its parent's
+      // real position, so Charon follows Pluto out of the plane.
+      const local = new THREE.Vector3();
+      if (node.parentNode) {
+        local
+          .set(
+            Math.cos(node.angle) * node.orbitR,
+            0,
+            Math.sin(node.angle) * node.orbitR,
+          )
+          .add(node.parentNode.group.position);
+      } else {
+        const [x, y, z] = heliocentricPoint(node.def, node.orbitR, node.angle);
+        local.set(x, y, z);
+      }
       // Track world velocity (a moon's includes its parent's motion) so
       // orbit capture can match speeds with whatever it circles.
       if (!node.prevInit) {
@@ -2403,10 +2439,13 @@ export class ExplorerEngine {
     this.controls.update();
   }
 
-  /** Back out to the whole system, centred on the Sun. */
+  /** Back out to the whole system, centred on the Sun. The berth
+   *  sits farther back than it used to: Pluto's ellipse reaches a
+   *  ~14.1M aphelion (its old circle stopped at ~11.3M), and the
+   *  whole-system view has to hold the full tilted loop. */
   resetMapView() {
     this.controls.target.set(0, 0, 0);
-    this.mapCam.position.set(0, 13600000, 16400000);
+    this.mapCam.position.set(0, 17600000, 21200000);
     this.controls.minDistance = 60000;
     this.setMapFocus(null, false, false);
     if (this.mode === "map") this.controls.update();

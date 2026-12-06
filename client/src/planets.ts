@@ -31,7 +31,26 @@ export interface BodyDef {
   hazard?: string;
   /** Parent body id for moons. */
   parent?: string;
-  /** Starting orbital angle in radians, so the planets aren't lined up. */
+  /** Orbital eccentricity (0 = a circle). Only Pluto sets one: its
+   *  real orbit is the most stretched of any planet or dwarf planet,
+   *  e ≈ 0.249 — close enough to the Sun at perihelion to cross
+   *  inside Neptune's orbit, far beyond it at aphelion. */
+  eccentricity?: number;
+  /** Orbital inclination in degrees to the ecliptic plane the other
+   *  worlds fly in. Only Pluto sets one: its real tilt, ≈ 17.2°. */
+  inclinationDeg?: number;
+  /** Longitude of the ascending node in degrees (where the orbit
+   *  crosses the ecliptic going north). Pluto's real value. */
+  lonAscNodeDeg?: number;
+  /** Argument of perihelion in degrees (where the orbit's close
+   *  approach to the Sun sits, measured from the ascending node).
+   *  Pluto's real value. */
+  argPeriDeg?: number;
+  /** Starting orbital angle in radians, so the planets aren't lined
+   *  up. For a body with an eccentric orbit (Pluto) this is its
+   *  starting MEAN anomaly — the angle its uniform clock has swept,
+   *  not the angle it is actually seen at (Kepler's equation turns
+   *  one into the other; see heliocentricPoint below). */
   startAngle: number;
   discoveries: Discovery[];
   blurb: string;
@@ -418,8 +437,15 @@ export const BODIES: BodyDef[] = [
     radiusEarth: 0.186,
     color: 0xcbb59a,
     landable: true,
+    // Pluto's real Keplerian elements (standard published values,
+    // NASA/JPL planetary fact sheet): the most eccentric orbit of
+    // any planet or dwarf planet, tilted well out of the plane.
+    eccentricity: 0.2488,
+    inclinationDeg: 17.16,
+    lonAscNodeDeg: 110.3,
+    argPeriDeg: 113.8,
     startAngle: 3.1,
-    blurb: "The beloved dwarf — a heart-bearing world in the Kuiper Belt.",
+    blurb: "The beloved dwarf — a heart-bearing world on the solar system's most stretched, tilted orbit: an ellipse tipped 17° out of the plane that dives inside Neptune's path at its closest.",
     discoveries: [
       {
         title: "The heart",
@@ -459,3 +485,61 @@ export const BODIES: BodyDef[] = [
 export const BODY_BY_ID: Record<string, BodyDef> = Object.fromEntries(
   BODIES.map((b) => [b.id, b]),
 );
+
+/**
+ * Where a body sits around the Sun at a given MEAN anomaly, in game
+ * coordinates — X/Z the ecliptic plane every other world flies in,
+ * Y north out of it — for a display semi-major axis `a` (the caller
+ * passes the same compressed orbit radius the circular worlds use,
+ * so an eccentric body's `a` is that radius and its ellipse swings
+ * either side of it).
+ *
+ * Bodies with no orbital elements take the circular path they have
+ * always flown. A body WITH elements (today: Pluto alone) flies a
+ * true Kepler ellipse: the mean anomaly is the angle a uniform
+ * clock sweeps, Kepler's equation M = E − e·sinE turns it into the
+ * eccentric anomaly (Newton iteration — a few steps converge at
+ * Pluto's e ≈ 0.25), and from there the true anomaly and the
+ * Sun-distance r = a(1 − e·cosE) follow. That is what makes Pluto
+ * hurry through perihelion and dawdle at aphelion (Kepler's second
+ * law) instead of sweeping its ellipse at a steady rate. The
+ * orbital-plane position is then rotated by the argument of
+ * perihelion, the inclination, and the longitude of the ascending
+ * node into ecliptic coordinates.
+ */
+export function heliocentricPoint(
+  def: BodyDef,
+  a: number,
+  meanAnomaly: number,
+): [number, number, number] {
+  const e = def.eccentricity ?? 0;
+  const incDeg = def.inclinationDeg ?? 0;
+  if (e === 0 && incDeg === 0) {
+    return [Math.cos(meanAnomaly) * a, 0, Math.sin(meanAnomaly) * a];
+  }
+  const inc = (incDeg * Math.PI) / 180;
+  const node = ((def.lonAscNodeDeg ?? 0) * Math.PI) / 180;
+  const peri = ((def.argPeriDeg ?? 0) * Math.PI) / 180;
+  // Wrap the anomaly so the solver's numbers stay small however
+  // long the game has run; the position is periodic in M.
+  const M = Math.atan2(Math.sin(meanAnomaly), Math.cos(meanAnomaly));
+  let E = M;
+  for (let i = 0; i < 6; i++) {
+    E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+  }
+  const cosE = Math.cos(E);
+  const r = a * (1 - e * cosE);
+  const denom = 1 - e * cosE;
+  const cosNu = (cosE - e) / denom;
+  const sinNu = (Math.sqrt(1 - e * e) * Math.sin(E)) / denom;
+  const u = peri + Math.atan2(sinNu, cosNu); // argument of latitude
+  const cosU = Math.cos(u);
+  const sinU = Math.sin(u);
+  const cosN = Math.cos(node);
+  const sinN = Math.sin(node);
+  const cosI = Math.cos(inc);
+  const x = r * (cosN * cosU - sinN * sinU * cosI);
+  const z = r * (sinN * cosU + cosN * sinU * cosI);
+  const y = r * (sinU * Math.sin(inc));
+  return [x, y, z];
+}
