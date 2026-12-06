@@ -1327,7 +1327,11 @@ export class ExplorerEngine {
       color: 0x6fd8e7, side: THREE.DoubleSide, transparent: true, depthTest: false,
     });
     this.mapTargetRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.8, 1, 48),
+      // A hairline band, not a hoop: the inner edge sits at 0.95 of
+      // the outer radius, so zoomed in on a world the mark reads as
+      // a fine circle drawn around it instead of a thick cyan ring
+      // painted across it.
+      new THREE.RingGeometry(0.95, 1, 64),
       this.mapTargetRingMat,
     );
     this.mapTargetRing.rotation.x = -Math.PI / 2; // lie in the system's plane
@@ -2407,9 +2411,11 @@ export class ExplorerEngine {
       const camDist = this.mapCam.position.distanceTo(tp);
       const r = Math.max(displayRadius(this.target.def) * 1.7, camDist * 0.028);
       this.mapTargetRing.scale.setScalar(r);
-      // The same hard blink as the mini-map's ring, so the two maps
-      // agree on what "targeted" looks like.
-      this.mapTargetRingMat.opacity = performance.now() % 1000 < 620 ? 1 : 0.07;
+      // A soft blink, dimmer than the mini-map's: there the ring
+      // circles a dot, but here it circles the world itself, so at
+      // full opacity it shouted over the planet. Peaking at 0.5 the
+      // mark stays findable while the world shows through it.
+      this.mapTargetRingMat.opacity = performance.now() % 1000 < 620 ? 0.5 : 0.08;
       this.mapTargetRing.visible = true;
       this.mapCoursePos.setXYZ(0, this.shipPos.x, this.shipPos.y, this.shipPos.z);
       this.mapCoursePos.setXYZ(1, tp.x, tp.y, tp.z);
