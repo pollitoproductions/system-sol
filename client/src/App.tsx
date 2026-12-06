@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BODIES, BODY_BY_ID, type BodyDef } from "./planets";
 import { clearLog, loadLog, saveDiscovery } from "./logStore";
-import { ExplorerEngine, type ProximityInfo, type VelocityInfo } from "./engine";
+import { ExplorerEngine, type ProximityInfo, type VelocityInfo, type ViewMode } from "./engine";
 import { MiniMap } from "./MiniMap";
 
 type UiMode = "flight" | "map" | "landing" | "surface" | "takeoff";
@@ -133,6 +133,7 @@ export function App() {
   const [warp, setWarp] = useState<number>(1);
   const [card, setCard] = useState<{ body: BodyDef; method: "orbit" } | null>(null);
   const [lookSteer, setLookSteer] = useState<"steer" | "look">("steer");
+  const [viewMode, setViewMode] = useState<ViewMode>("third");
   const [surfaceBody, setSurfaceBody] = useState<BodyDef | null>(null);
   const [surfaceFound, setSurfaceFound] = useState(0);
   const [foundCard, setFoundCard] = useState<{ body: BodyDef; index: number } | null>(null);
@@ -270,6 +271,7 @@ export function App() {
         }
       },
       onLookSteerChange: (m) => setLookSteer(m),
+      onViewModeChange: (m) => setViewMode(m),
       onError: (m) => setErrorMsg(m),
     });
     engineRef.current = engine;
@@ -455,6 +457,24 @@ export function App() {
     >
       <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" aria-label="Solar system flight view" />
 
+      {/* ---------- cockpit frame (first person) ---------- */}
+      {/* You are sitting IN the shuttle: the engine hides the ship
+          and puts the camera at the canopy, and this frame is the
+          cockpit around you — a dashboard sill along the bottom
+          with a lit centre line, and the canopy struts at the
+          lower corners. Pure dressing: pointer-events-none, and
+          it stands down whenever the chase camera is back on, a
+          card is open, or you're on foot / on the map. */}
+      {viewMode === "first" && inFlight && started && !card && (
+        <div className="cockpit-overlay pointer-events-none absolute inset-0" aria-hidden="true">
+          <div className="cockpit-strut cockpit-strut-l" />
+          <div className="cockpit-strut cockpit-strut-r" />
+          <div className="cockpit-dash">
+            <div className="cockpit-dash-line" />
+          </div>
+        </div>
+      )}
+
       {/* ---------- top bar: mini map · speedometer · menu ---------- */}
       {/* One cluster across the top of the flight view: the mini-map
           on the left, the velocity readout (the speedometer) flexing
@@ -473,7 +493,31 @@ export function App() {
       <div className="hud-topbar pointer-events-none absolute inset-x-3 top-6 flex flex-wrap items-start gap-2 pt-safe pl-safe pr-safe">
         <div className="hud-minimap w-[132px] shrink-0">
           {mode !== "map" && mode !== "surface" && (
-            <MiniMap engineRef={engineRef} targetId={target?.body.id ?? null} onOpen={openMap} />
+            <>
+              <MiniMap engineRef={engineRef} targetId={target?.body.id ?? null} onOpen={openMap} />
+              {/* First / third person toggle, right underneath the
+                  map (the player's ask): one tap sits you in the
+                  cockpit, the next puts you back behind the shuttle.
+                  It names the view you ARE in, like the STEER/LOOK
+                  button names its mode. */}
+              <button
+                type="button"
+                aria-label={
+                  viewMode === "first"
+                    ? "Cockpit view on — tap to switch to third person chase view"
+                    : "Chase view on — tap to switch to first person cockpit view"
+                }
+                aria-pressed={viewMode === "first"}
+                onClick={() => eng()?.toggleViewMode()}
+                className={`hud-view-toggle pointer-events-auto mt-1.5 block w-full border px-2 py-1.5 text-center font-mono text-[11px] font-bold tracking-widest shadow-[0_0_18px_rgba(0,0,0,0.6)] ${
+                  viewMode === "first"
+                    ? "border-[#6fd8e7] bg-[#6fd8e7] text-[#04060d]"
+                    : "border-[#22314d] bg-[#04060d]/80 text-[#eef2ff]"
+                }`}
+              >
+                {viewMode === "first" ? "👁 1ST PERSON" : "🚀 3RD PERSON"}
+              </button>
+            </>
           )}
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -1310,6 +1354,7 @@ export function App() {
                 <li>· VELOCITY (top centre, between the map and the menu) — if it isn't 0.0 you're drifting: there's no drag in space, so hold ANCHOR until it reads ANCHORED</li>
                 <li>· No drag in space: you coast until you drop the anchor</li>
                 <li>· TAP THE MAP (top left) — swing the whole system in 3D, pick a target, and zoom right in on any world, not just the Sun</li>
+                <li>· 1ST / 3RD PERSON (the little button right under the corner map) — tap it to sit in the cockpit and fly from the pilot's seat, tap again for the chase view behind the shuttle</li>
                 <li>· Get close to any world — planet or moon — then ◎ ENTER ORBIT: the shuttle matches its speed and circles it; then LAND or SCAN</li>
                 <li>· SET COURSE (discovery log or map) marks a world with a pulsing ring and draws your course line on the corner map — or skip the flight: ⚡ WARP TO in the log jumps you straight there</li>
                 <li>· SOUND — the engine hum and thruster burn are made live; the volume slider is in the FLIGHT DECK above</li>
@@ -1575,6 +1620,41 @@ export function App() {
            safe-area inset so it never tucks under a notch. */
         .surface-map { margin-right: env(safe-area-inset-right, 0px); }
 
+        /* The cockpit frame (first person): a dashboard sill along
+           the bottom of the view with a lit centre line, and canopy
+           struts rising at the lower corners — the inside of the
+           shuttle around the pilot's view. It sits under the round
+           flight buttons (z 5 vs their 6) and never takes a touch. */
+        .cockpit-overlay { z-index: 5; }
+        .cockpit-dash {
+          position: absolute;
+          left: 50%;
+          transform: translateX(-50%);
+          bottom: 0;
+          width: min(600px, 82%);
+          height: 60px;
+          background: linear-gradient(to top, rgba(3,6,12,0.94) 30%, rgba(10,17,30,0.82) 72%, rgba(10,17,30,0));
+          border-top: 2px solid rgba(111,216,231,0.28);
+          border-top-left-radius: 50% 100%;
+          border-top-right-radius: 50% 100%;
+        }
+        .cockpit-dash-line {
+          width: 128px; height: 3px;
+          margin: 15px auto 0;
+          background: #6fd8e7;
+          box-shadow: 0 0 10px rgba(111,216,231,0.8), 0 0 26px rgba(111,216,231,0.4);
+          opacity: 0.85;
+        }
+        .cockpit-strut {
+          position: absolute;
+          bottom: 34px;
+          width: 16px; height: 36%;
+          background: linear-gradient(to top, rgba(3,6,12,0.88), rgba(3,6,12,0));
+          border-radius: 8px;
+        }
+        .cockpit-strut-l { left: 4.5%; transform: rotate(16deg); transform-origin: bottom center; }
+        .cockpit-strut-r { right: 4.5%; transform: rotate(-16deg); transform-origin: bottom center; }
+
         /* Short landscape screens — a phone on its side is only
            ~360–430px tall. At full size the HUD spends that height
            like a portrait screen (132px mini-map, a three-line
@@ -1589,6 +1669,17 @@ export function App() {
           .hud-topbar { top: 12px; }
           .hud-minimap { width: 92px; }
           .hud-minimap button { width: 92px; height: 92px; }
+          /* …but the view toggle under the map is NOT the map: it
+             keeps its little pill height under the shrunk map. */
+          .hud-minimap .hud-view-toggle {
+            width: 92px; height: auto; min-height: 26px;
+            font-size: 9px; letter-spacing: 0.03em;
+            padding: 4px 2px; margin-top: 4px;
+            white-space: nowrap;
+          }
+          .cockpit-dash { height: 38px; }
+          .cockpit-dash-line { margin-top: 9px; }
+          .cockpit-strut { height: 28%; bottom: 22px; }
           .hud-velocity { padding-top: 4px; padding-bottom: 4px; }
           .hud-velocity .vel-label { display: none; }
           .hud-velocity .vel-num { font-size: 16px; }

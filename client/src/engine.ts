@@ -225,6 +225,8 @@ export interface OrbitInfo {
   captured: BodyDef | null;
 }
 
+export type ViewMode = "third" | "first";
+
 export interface EngineEvents {
   onProximity: (info: ProximityInfo | null) => void;
   onTarget: (body: BodyDef | null, distance: number) => void;
@@ -233,6 +235,7 @@ export interface EngineEvents {
   onEnterSurface: (body: BodyDef) => void;
   onDiscoveryFound: (body: BodyDef, index: number, foundCount: number) => void;
   onLookSteerChange: (mode: "steer" | "look") => void;
+  onViewModeChange: (mode: ViewMode) => void;
   onError: (message: string) => void;
 }
 
@@ -1137,6 +1140,7 @@ export class ExplorerEngine {
   // No chase-camera smoothing state: the flight camera is recomputed
   // rigid from the shuttle every frame (see updateChaseCamera).
   lookSteer: "steer" | "look" = "steer";
+  viewMode: ViewMode = "third";
   brakeHeld = false;
   // Velocity readout bookkeeping: the HUD number is re-sent only when
   // its displayed value (0.05 km/s steps) or the anchoring flag
@@ -1882,15 +1886,46 @@ export class ExplorerEngine {
     // Thruster visuals, Generation Ship style.
     this.flame.visible = thrust > 0.05;
     this.soundThrust = thrust;
-    if (this.flame.visible) {
-      const s = 0.85 + Math.random() * 0.4;
-      this.flame.scale.set(1, s, 1);
-    }
+    if (this.flame.visible) this.animateFlame(dt);
     this.retroL.visible = this.retroR.visible = thrust < -0.05;
     this.sideR.visible = yawIn > 0.05; // left turn fires the right pod
     this.sideL.visible = yawIn < -0.05;
 
     this.updateChaseCamera(fwd);
+  }
+
+  /**
+   * One frame of the plasma burn's life. The flame is three layered
+   * cones (halo, flame, white-hot core — shipModel) wearing a
+   * streaked texture; here the whole flame flickers in length and
+   * width (a fast sine shiver under per-frame randomness), each
+   * layer's brightness breathes around its base opacity, and each
+   * layer's texture offset scrolls so the streaks stream away from
+   * the nozzle — the core fastest, the halo slowest, so the plume
+   * churns instead of sliding as one sheet. Called every frame the
+   * flame is lit: main thrust, takeoff, and the capture burn.
+   */
+  private animateFlame(dt: number) {
+    const t = performance.now() / 1000;
+    const len =
+      0.92 + Math.sin(t * 43) * 0.07 + Math.sin(t * 17.3) * 0.05 + Math.random() * 0.22;
+    const wid = 0.95 + Math.sin(t * 31) * 0.04 + Math.random() * 0.09;
+    this.flame.scale.set(wid, len, wid);
+    let layer = 0;
+    this.flame.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const mat = o.material as THREE.MeshBasicMaterial;
+      if (mat.map) {
+        // Stream speed per layer: outer flame 2.4/s, halo 1.2/s,
+        // core 3.6/s (traversal order is flame, halo, core).
+        const speed = layer === 0 ? 2.4 : layer === 1 ? 1.2 : 3.6;
+        mat.map.offset.y -= dt * speed;
+        mat.map.offset.x = Math.sin(t * 9 + layer * 2.1) * 0.012;
+      }
+      const base = (mat.userData.baseOpacity as number | undefined) ?? mat.opacity;
+      mat.opacity = base * (0.86 + Math.sin(t * 37 + layer * 1.7) * 0.08 + Math.random() * 0.12);
+      layer++;
+    });
   }
 
   private updateChaseCamera(fwd: THREE.Vector3) {
@@ -1915,6 +1950,30 @@ export class ExplorerEngine {
     const camRight = new THREE.Vector3().crossVectors(upS, camFwd).normalize();
     camFwd.applyAxisAngle(camRight, -this.camPitch);
     const camUp = upS.clone().applyAxisAngle(camRight, -this.camPitch);
+    if (this.viewMode === "first") {
+      // First person: sit in the cockpit. The camera rides at the
+      // canopy — up on the spine, a step behind the nose point
+      // (canopy local spot (0, 0.30, -0.75) in shipModel) — looking
+      // along the same camFwd the chase camera uses, so LOOK drags
+      // still swing the view exactly as they do outside. The ship
+      // itself hides: from inside, its own hull would fill the
+      // frame and clip through the near plane; the cockpit frame
+      // the HUD draws (App) sells the seat instead. Visibility is
+      // restored by the third-person branch below and by the
+      // landing / surface / map paths, which all show the ship.
+      this.ship.visible = false;
+      const cockpit = new THREE.Vector3(0, 0.32, -0.85).applyQuaternion(
+        this.ship.quaternion,
+      );
+      this.camPos.copy(this.shipPos).add(cockpit);
+      this.flightCam.position.copy(this.camPos);
+      this.flightCam.up.copy(camUp);
+      this.flightCam.lookAt(
+        this.camPos.clone().add(camFwd),
+      );
+      return;
+    }
+    this.ship.visible = true;
     this.camPos
       .copy(this.shipPos)
       .addScaledVector(camFwd, -CAM_BACK)
@@ -1925,6 +1984,8 @@ export class ExplorerEngine {
   }
 
   private stepLanding(dt: number) {
+    // Landing / takeoff are watched from outside, cockpit or not.
+    this.ship.visible = true;
     this.landAnim += dt / (this.mode === "landing" ? 3.2 : 2.6);
     const t = Math.min(1, this.landAnim);
     const eased = t * t * (3 - 2 * t);
@@ -1932,6 +1993,7 @@ export class ExplorerEngine {
     this.ship.position.copy(this.shipPos);
     this.vel.set(0, 0, 0);
     this.flame.visible = this.mode === "takeoff";
+    if (this.flame.visible) this.animateFlame(dt);
     this.soundThrust = this.mode === "takeoff" ? 1 : 0;
     const body = this.landedBody;
     if (body) {
@@ -1963,6 +2025,9 @@ export class ExplorerEngine {
   }
 
   private enterSurface(body: BodyNode) {
+    // The parked shuttle stands beside the landing site — visible
+    // even if the flight view was first-person.
+    this.ship.visible = true;
     this.surface?.dispose();
     this.surface = new SurfaceWorld(body.def, this.landOut, {
       onDiscoveryFound: (index) => {
@@ -2291,6 +2356,7 @@ export class ExplorerEngine {
     // whole time you're circling a world.
     const closing = cap.residual.length();
     this.flame.visible = closing > 0.25;
+    if (this.flame.visible) this.animateFlame(dt);
     this.soundThrust = closing > 2500 ? 0.7 : 0;
     this.retroL.visible = this.retroR.visible = false;
     this.sideL.visible = this.sideR.visible = false;
@@ -2361,6 +2427,21 @@ export class ExplorerEngine {
       this.camPitch = 0;
     }
     this.events.onLookSteerChange(this.lookSteer);
+  }
+
+  /** Switch between the chase camera (third person) and the
+   *  cockpit (first person). Flight only in effect — the chase
+   *  camera derives its seat from this every flight frame, so the
+   *  change lands on the very next frame with no hand-off. */
+  setViewMode(mode: ViewMode) {
+    if (this.viewMode === mode) return;
+    this.viewMode = mode;
+    if (mode === "third") this.ship.visible = true;
+    this.events.onViewModeChange(mode);
+  }
+
+  toggleViewMode() {
+    this.setViewMode(this.viewMode === "third" ? "first" : "third");
   }
 
   setTimeWarp(w: number) {
@@ -2540,6 +2621,7 @@ export class ExplorerEngine {
   enterMap() {
     if (this.mode !== "flight") return;
     this.capture = null;
+    this.ship.visible = true;
     this.mode = "map";
     for (const line of this.orbitLines) {
       (line.material as THREE.LineBasicMaterial).opacity = 0.55;

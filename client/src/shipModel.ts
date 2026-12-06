@@ -99,6 +99,78 @@ function brushedMetalTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+/**
+ * Plasma exhaust texture: a vertical ramp from a white-hot base
+ * through electric cyan to deep plasma blue, broken up by ragged
+ * longitudinal streaks and speckles so the cone never reads as a
+ * flat solid. Drawn along the canvas Y axis; the cone's V runs
+ * along its length, and the engine scrolls each layer's offset
+ * every frame so the streaks stream away from the nozzle — the
+ * burn moves. Each layer gets its own instance (own offset), so
+ * core, flame and halo stream at different rates.
+ */
+function plasmaTexture(seedStart: number): THREE.CanvasTexture {
+  const W = 128;
+  const H = 256;
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const g = c.getContext("2d")!;
+  let seed = seedStart;
+  const rnd = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  // Base ramp: white-hot at the nozzle (bottom of the canvas,
+  // which the cone samples at its base) to deep blue at the tip.
+  const grad = g.createLinearGradient(0, H, 0, 0);
+  grad.addColorStop(0, "rgba(240,252,255,1)");
+  grad.addColorStop(0.22, "rgba(160,225,255,0.95)");
+  grad.addColorStop(0.55, "rgba(64,165,255,0.75)");
+  grad.addColorStop(0.85, "rgba(30,90,255,0.35)");
+  grad.addColorStop(1, "rgba(20,60,255,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, W, H);
+  // Ragged streaks running the length of the plume: brighter
+  // filaments and darker gaps, wobbling as they go, brightest
+  // near the base and tearing apart toward the tip.
+  for (let i = 0; i < 46; i++) {
+    const bright = rnd() > 0.42;
+    let x = rnd() * W;
+    const w = 1 + rnd() * 3.2;
+    g.strokeStyle = bright
+      ? `rgba(230,250,255,${0.12 + rnd() * 0.3})`
+      : `rgba(10,40,160,${0.1 + rnd() * 0.24})`;
+    g.lineWidth = w;
+    g.beginPath();
+    g.moveTo(x, H);
+    const segs = 5;
+    for (let s = 1; s <= segs; s++) {
+      x += (rnd() - 0.5) * 9;
+      g.lineTo(x, H - (H * s) / segs);
+    }
+    g.stroke();
+  }
+  // Speckle: little torn-off blobs of plasma, denser near the base.
+  for (let i = 0; i < 130; i++) {
+    const y = H - Math.pow(rnd(), 1.6) * H;
+    const x = rnd() * W;
+    const r = 0.8 + rnd() * 2.6;
+    g.fillStyle =
+      rnd() > 0.4
+        ? `rgba(210,245,255,${0.15 + rnd() * 0.35})`
+        : `rgba(20,70,220,${0.12 + rnd() * 0.25})`;
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export function buildShipModel(): ShipModel {
   const group = new THREE.Group();
   // The hull wears the Generation Ship's brushed-metal skin. Metalness
@@ -225,11 +297,42 @@ export function buildShipModel(): ShipModel {
   const nozzle = new THREE.Mesh(nozzleGeo, dark);
   nozzle.position.z = 1.8;
   group.add(nozzle);
-  const flameMat = new THREE.MeshBasicMaterial({
-    color: 0xffa63d, transparent: true, opacity: 0.9,
-    blending: THREE.AdditiveBlending, depthWrite: false,
-  });
-  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.34, 2.3, 16, 1, true), flameMat);
+  // The burn is PLASMA BLUE and layered, so it reads as moving
+  // exhaust, not a solid cone: a deep-blue outer flame, a wider
+  // faint halo around it, and a white-hot core hugging the nozzle.
+  // Every layer wears the streaked plasma texture (plasmaTexture);
+  // the engine scrolls the layers' texture offsets and flickers
+  // the whole flame's length, width and brightness each frame it
+  // burns (engine.animateFlame), and each layer's base opacity is
+  // stashed in userData so that flicker scales from it. The layers
+  // are children of the main flame mesh, in its un-rotated local
+  // frame (cone axis +Y, tip up): they inherit its rotation, its
+  // position, its visibility and its flicker scale.
+  const plasmaMat = (seed: number, opacity: number) => {
+    const mat = new THREE.MeshBasicMaterial({
+      map: plasmaTexture(seed), transparent: true, opacity,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    mat.userData.baseOpacity = opacity;
+    return mat;
+  };
+  const flame = new THREE.Mesh(
+    new THREE.ConeGeometry(0.34, 2.3, 16, 1, true),
+    plasmaMat(777, 0.9),
+  );
+  const flameHalo = new THREE.Mesh(
+    new THREE.ConeGeometry(0.54, 2.8, 16, 1, true),
+    plasmaMat(31337, 0.22),
+  );
+  flameHalo.position.y = 0.12;
+  flame.add(flameHalo);
+  const flameCore = new THREE.Mesh(
+    new THREE.ConeGeometry(0.17, 1.6, 12, 1, true),
+    plasmaMat(4242, 0.95),
+  );
+  flameCore.position.y = -0.35; // bright core stays near the nozzle
+  flame.add(flameCore);
   flame.rotation.x = Math.PI / 2; // cone tip trails behind (+Z)
   flame.position.z = 2.9;
   flame.visible = false;
