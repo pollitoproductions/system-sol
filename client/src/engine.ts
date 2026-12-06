@@ -1106,6 +1106,21 @@ export class ExplorerEngine {
   private mapTapStart: { x: number; y: number; pointerId: number } | null = null;
 
   private target: BodyNode | null = null;
+  // Full-map markers (map mode only — the flight view stays clean,
+  // per the note in buildScene). At whole-system zoom every world is
+  // a sub-pixel dot and the shuttle is microscopic, so without these
+  // the player cannot see which world they set a course to, nor
+  // where their own ship is: a blinking ring on the targeted world,
+  // a course line to it, and an amber caret for the ship, mirroring
+  // the mini-map's marks. All three are re-sized every frame from
+  // the map camera's distance, so they hold a constant on-screen
+  // size at any zoom (see updateMapMarkers).
+  private mapTargetRing!: THREE.Mesh;
+  private mapTargetRingMat!: THREE.MeshBasicMaterial;
+  private mapShipMark = new THREE.Group();
+  private mapCourseLine!: THREE.Line;
+  private mapCoursePos!: THREE.BufferAttribute;
+  private mapCaretYaw = 0; // held while nearly stopped, like the mini-map's
   // Map zoom focus: the point OrbitControls zooms toward. Without one
   // the controls target stays at the origin, so every pinch zoom dives
   // straight at the Sun no matter where you're looking. A focus follows
@@ -1299,6 +1314,64 @@ export class ExplorerEngine {
     // it, and the player asked for it gone. A set course is shown on
     // the mini-map instead (blinking ring + course line), where a
     // marker belongs.
+
+    // The FULL MAP gets the same three marks, though: there the
+    // worlds shrink to dots and the shuttle vanishes entirely, so a
+    // set course and your own ship were impossible to find. The
+    // marks below live in the main scene but are only visible in map
+    // mode, and updateMapMarkers keeps them at a constant on-screen
+    // size whatever the zoom. Geometry is unit-sized; the per-frame
+    // scale does the sizing.
+    this.mapTargetRingMat = new THREE.MeshBasicMaterial({
+      color: 0x6fd8e7, side: THREE.DoubleSide, transparent: true, depthTest: false,
+    });
+    this.mapTargetRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.8, 1, 48),
+      this.mapTargetRingMat,
+    );
+    this.mapTargetRing.rotation.x = -Math.PI / 2; // lie in the system's plane
+    this.mapTargetRing.renderOrder = 19;
+    this.mapTargetRing.visible = false;
+    this.mapTargetRing.frustumCulled = false;
+    scene.add(this.mapTargetRing);
+    // Your ship's arrow on the full map: the mini-map's caret, an
+    // amber cone with a near-black twin underneath as an outline,
+    // tip toward -Z at yaw 0.
+    const shipOutlineGeo = new THREE.ConeGeometry(0.3, 1.2, 20);
+    shipOutlineGeo.rotateX(-Math.PI / 2);
+    const shipOutline = new THREE.Mesh(
+      shipOutlineGeo,
+      new THREE.MeshBasicMaterial({ color: 0x04060d, depthTest: false, transparent: true }),
+    );
+    shipOutline.renderOrder = 19;
+    this.mapShipMark.add(shipOutline);
+    const shipCaretGeo = new THREE.ConeGeometry(0.23, 1, 20);
+    shipCaretGeo.rotateX(-Math.PI / 2);
+    const shipCaret = new THREE.Mesh(
+      shipCaretGeo,
+      new THREE.MeshBasicMaterial({ color: 0xf2b544, depthTest: false, transparent: true }),
+    );
+    shipCaret.renderOrder = 20;
+    this.mapShipMark.add(shipCaret);
+    this.mapShipMark.visible = false;
+    this.mapShipMark.frustumCulled = false;
+    scene.add(this.mapShipMark);
+    // The course line: the same straight cyan thread the mini-map
+    // draws, from your ship to the targeted world.
+    const courseGeo = new THREE.BufferGeometry();
+    this.mapCoursePos = new THREE.BufferAttribute(new Float32Array(6), 3);
+    this.mapCoursePos.setUsage(THREE.DynamicDrawUsage);
+    courseGeo.setAttribute("position", this.mapCoursePos);
+    this.mapCourseLine = new THREE.Line(
+      courseGeo,
+      new THREE.LineBasicMaterial({
+        color: 0x6fd8e7, transparent: true, opacity: 0.55, depthTest: false,
+      }),
+    );
+    this.mapCourseLine.renderOrder = 18;
+    this.mapCourseLine.visible = false;
+    this.mapCourseLine.frustumCulled = false;
+    scene.add(this.mapCourseLine);
 
     // The sky: a painted star texture — the real constellations at
     // their real places, a faint Milky Way, thousands of field stars
@@ -1629,6 +1702,7 @@ export class ExplorerEngine {
 
   private step(dt: number) {
     this.placeBodies(dt);
+    this.updateMapMarkers();
 
     if (this.mode === "flight") this.stepFlight(dt);
     else if (this.mode === "landing" || this.mode === "takeoff") this.stepLanding(dt);
@@ -2332,6 +2406,61 @@ export class ExplorerEngine {
     if (this.mapFocusShip) return out.copy(this.shipPos), true;
     if (this.mapFocusSun) return out.set(0, 0, 0), true;
     return false;
+  }
+
+  /**
+   * Feed the full-map markers (built in buildScene): the blinking
+   * ring on the targeted world, the course line, and your ship's
+   * caret. Map mode only — every other mode hides all three, so the
+   * flight view keeps the clean look the player asked for. Sizes
+   * derive from the map camera's distance to each mark, holding
+   * them at a roughly constant on-screen size: at whole-system
+   * zoom the ring spans ~5% of the view height around a world that
+   * is itself a sub-pixel dot, and zoomed in on a world the ring
+   * hugs it at 1.7 radii instead of ballooning.
+   */
+  private updateMapMarkers() {
+    const inMap = this.mode === "map";
+    if (inMap && this.target) {
+      const tp = this.target.group.position;
+      this.mapTargetRing.position.copy(tp);
+      const camDist = this.mapCam.position.distanceTo(tp);
+      const r = Math.max(displayRadius(this.target.def) * 1.7, camDist * 0.028);
+      this.mapTargetRing.scale.setScalar(r);
+      // The same hard blink as the mini-map's ring, so the two maps
+      // agree on what "targeted" looks like.
+      this.mapTargetRingMat.opacity = performance.now() % 1000 < 620 ? 1 : 0.07;
+      this.mapTargetRing.visible = true;
+      this.mapCoursePos.setXYZ(0, this.shipPos.x, this.shipPos.y, this.shipPos.z);
+      this.mapCoursePos.setXYZ(1, tp.x, tp.y, tp.z);
+      this.mapCoursePos.needsUpdate = true;
+      this.mapCourseLine.visible = true;
+    } else {
+      this.mapTargetRing.visible = false;
+      this.mapCourseLine.visible = false;
+    }
+    if (inMap) {
+      this.mapShipMark.position.copy(this.shipPos);
+      // Point along the direction of travel; below ~0.5 km/s the
+      // heading is noise, so fall back to the nose — the same rule
+      // the mini-map's caret follows.
+      const v = this.vel;
+      if (Math.hypot(v.x, v.z) > 500) {
+        this.mapCaretYaw = Math.atan2(-v.x, -v.z);
+      } else {
+        const f = this.forward();
+        if (Math.hypot(f.x, f.z) > 0.01) this.mapCaretYaw = Math.atan2(-f.x, -f.z);
+      }
+      this.mapShipMark.rotation.y = this.mapCaretYaw;
+      const camDist = this.mapCam.position.distanceTo(this.shipPos);
+      // The mini-map's breathing pulse too: your mark is the one
+      // that moves, so it stays findable among the still worlds.
+      const pulse = 1 + 0.18 * Math.sin(performance.now() / 280);
+      this.mapShipMark.scale.setScalar(camDist * 0.05 * pulse);
+      this.mapShipMark.visible = true;
+    } else {
+      this.mapShipMark.visible = false;
+    }
   }
 
   /**
