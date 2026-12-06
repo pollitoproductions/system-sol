@@ -1142,8 +1142,20 @@ export function App() {
 
       {/* ---------- menu panel: target + how to fly ---------- */}
       {menuOpen && (
-        <div className="absolute inset-0 z-10 overflow-y-auto bg-[#04060d]/97 px-4 pt-[calc(env(safe-area-inset-top,0px)+2rem)] pb-[calc(env(safe-area-inset-bottom,0px)+1.25rem)] pl-safe pr-safe">
-          <div className="mx-auto max-w-lg">
+        <div
+          className="absolute inset-0 z-10 overflow-y-auto bg-[#04060d]/97 px-4 pt-[calc(env(safe-area-inset-top,0px)+2rem)] pb-[calc(env(safe-area-inset-bottom,0px)+1.25rem)] pl-safe pr-safe"
+          onClick={(e) => {
+            // Tap outside the menu column (the dimmed surround, or the
+            // gaps between sections) closes the menu.
+            if (e.target === e.currentTarget) setMenuOpen(false);
+          }}
+        >
+          <div
+            className="mx-auto max-w-lg"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setMenuOpen(false);
+            }}
+          >
             <div className="flex items-start justify-between">
               <div>
                 <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">NAVIGATION</div>
@@ -1159,7 +1171,28 @@ export function App() {
               </button>
             </div>
 
+            {/* The discovery log sits at the very top of the menu,
+                above TARGET and ABOUT THIS GAME — it's the mission
+                record players check most. */}
             <div className="mt-4 border border-[#22314d] bg-[#0b1220] px-4 py-3">
+              <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">DISCOVERY LOG</div>
+              <div className="mt-2 font-mono text-[12px] tracking-widest text-[#8fa3bf]">
+                {foundDiscoveries}/{totalDiscoveries} DISCOVERIES · {logged.size}/{BODIES.length} BODIES LOGGED
+              </div>
+              <button
+                type="button"
+                aria-label="Open discovery log"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setLogOpen(true);
+                }}
+                className="mt-3 w-full border border-[#22314d] px-4 py-3 text-left font-mono text-[13px] tracking-widest text-[#eef2ff]"
+              >
+                ▤ OPEN DISCOVERY LOG
+              </button>
+            </div>
+
+            <div className="mt-3 border border-[#22314d] bg-[#0b1220] px-4 py-3">
               <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">TARGET</div>
               {target ? (
                 <>
@@ -1212,26 +1245,13 @@ export function App() {
               </p>
             </div>
 
-            {/* The log, full screen, time warp, and discoveries count
-                live ONLY here, in the menu's FLIGHT DECK — they were
-                removed from the flight screen's top-right stack so the
-                view stays clean while flying. */}
+            {/* Full screen, time warp, and volume live ONLY here, in
+                the menu's FLIGHT DECK — they were removed from the
+                flight screen's top-right stack so the view stays clean
+                while flying. (The discovery log has its own section at
+                the top of the menu.) */}
             <div className="mt-3 border border-[#22314d] bg-[#0b1220] px-4 py-3">
               <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">FLIGHT DECK</div>
-              <div className="mt-2 font-mono text-[12px] tracking-widest text-[#8fa3bf]">
-                {foundDiscoveries}/{totalDiscoveries} DISCOVERIES · {logged.size}/{BODIES.length} BODIES LOGGED
-              </div>
-              <button
-                type="button"
-                aria-label="Open discovery log"
-                onClick={() => {
-                  setMenuOpen(false);
-                  setLogOpen(true);
-                }}
-                className="mt-3 w-full border border-[#22314d] px-4 py-3 text-left font-mono text-[13px] tracking-widest text-[#eef2ff]"
-              >
-                ▤ DISCOVERY LOG
-              </button>
               <button
                 type="button"
                 aria-label={isFullscreen ? "Exit full screen" : "Go full screen"}

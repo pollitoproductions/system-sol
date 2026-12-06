@@ -243,23 +243,27 @@ const FEATURES: Record<string, [FeatureSpec, FeatureSpec]> = {
     { kind: "crater", size: 0.10, height: 0.28 },
   ],
   mars: [
-    { kind: "mountain", size: 0.15, height: 0.42, caldera: true },
+    // Olympus Mons is the tallest volcano in the solar system, so in
+    // game it is HUGE on purpose: ~48 units of summit above the
+    // surrounding plains (eye height is 2.4) — it towers over the
+    // walker and takes a real climb, not a stroll up a rise.
+    { kind: "mountain", size: 0.15, height: 1.6, caldera: true },
     { kind: "canyon", size: 0.055, height: 0.34, length: 0.30, angle: 0.7, tint: 0x6e2f1a, tintAmt: 0.45 },
   ],
   ceres: [
     { kind: "spots", size: 0.10, height: 0.26 },
-    { kind: "mountain", size: 0.11, height: 0.34, caldera: true },
+    { kind: "mountain", size: 0.105, height: 0.62, caldera: true },
   ],
   io: [
     { kind: "caldera", size: 0.11, height: 0.24 },
-    { kind: "mountain", size: 0.13, height: 0.22 },
+    { kind: "mountain", size: 0.12, height: 0.55 },
   ],
   europa: [
     { kind: "mare", size: 0.12, height: 0, tint: 0xe8eef2, tintAmt: 0.35 },
     { kind: "crack", size: 0.028, height: 0.10, length: 0.26, angle: -0.5, tint: 0x9a4a26, tintAmt: 0.8 },
   ],
   ganymede: [
-    { kind: "mountain", size: 0.13, height: 0.30 },
+    { kind: "mountain", size: 0.12, height: 0.6 },
     { kind: "crater", size: 0.10, height: 0.26 },
   ],
   callisto: [
@@ -276,7 +280,7 @@ const FEATURES: Record<string, [FeatureSpec, FeatureSpec]> = {
   ],
   pluto: [
     { kind: "heart", size: 0.17, height: 0, tint: 0xf4ead2, tintAmt: 0.5 },
-    { kind: "mountain", size: 0.12, height: 0.34 },
+    { kind: "mountain", size: 0.115, height: 0.62 },
   ],
   charon: [
     { kind: "darkcap", size: 0.14, height: 0.03, tint: 0x4a2c1c, tintAmt: 0.7 },
@@ -286,7 +290,7 @@ const FEATURES: Record<string, [FeatureSpec, FeatureSpec]> = {
 
 const DEFAULT_FEATURES: [FeatureSpec, FeatureSpec] = [
   { kind: "crater", size: 0.10, height: 0.28 },
-  { kind: "mountain", size: 0.12, height: 0.32 },
+  { kind: "mountain", size: 0.115, height: 0.6 },
 ];
 
 interface FeatureFrame {
@@ -499,9 +503,16 @@ export class SurfaceWorld {
       const s = f.spec;
       switch (s.kind) {
         case "mountain": {
-          h += s.height * Math.exp(-(((r / (s.size * 0.62)) ** 2)));
+          // A real peak, not a swell: a straight conical flank running
+          // the full footprint (so the slope stays steep all the way
+          // up) crowned by a narrow Gaussian summit. The old profile
+          // was one broad Gaussian — all shoulder, no peak — which is
+          // why Olympus Mons read as a gentle hill from the ground.
+          const flank = s.height * 0.62 * Math.max(0, 1 - r / s.size);
+          const summit = s.height * Math.exp(-(((r / (s.size * 0.34)) ** 2)));
+          h += Math.max(flank, summit);
           if (s.caldera) {
-            h -= s.height * 0.38 * Math.exp(-(((r / (s.size * 0.2)) ** 2)));
+            h -= s.height * 0.5 * Math.exp(-(((r / (s.size * 0.22)) ** 2)));
           }
           break;
         }
@@ -678,7 +689,7 @@ export class SurfaceWorld {
     scene.add(this.suitLight);
 
     // Terrain: displaced, vertex-coloured sphere.
-    const geo = new THREE.SphereGeometry(R, 150, 110);
+    const geo = new THREE.SphereGeometry(R, 320, 224);
     const pos = geo.attributes.position as THREE.BufferAttribute;
     const colors = new Float32Array(pos.count * 3);
     const n = new THREE.Vector3();
