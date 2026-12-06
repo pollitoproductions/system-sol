@@ -1117,8 +1117,9 @@ export class ExplorerEngine {
   private clouds?: THREE.Mesh;
   /** Wind drift accumulated on top of Earth's spin (radians): the
    *  cloud shell copies the land's rotation every frame and adds only
-   *  this, so clouds stay glued to the continents with a bare hint of
-   *  independent drift, the way real clouds ride the rotating air. */
+   *  this, so the weather visibly slides over the continents the way
+   *  real clouds ride the rotating air — a full drift lap takes ~3.5
+   *  minutes of watching, slow but plainly moving. */
   private cloudDrift = 0;
   private belt!: THREE.InstancedMesh;
 
@@ -1759,12 +1760,13 @@ export class ExplorerEngine {
     }
     if (this.clouds) {
       // Clouds spin WITH the land: copy Earth's mesh rotation exactly,
-      // then add a whisper of wind drift (0.004 rad/s against the
-      // land's 0.15 — under 3%, a full drift revolution takes ~26
-      // minutes of watching). The old code turned the shell at a flat
-      // third of the land's speed, so the continents slid underneath
-      // nearly-still clouds.
-      this.cloudDrift += dt * 0.004;
+      // then add the wind drift on top (0.03 rad/s against the land's
+      // 0.15 — 20% faster than the surface, so a cloud bank visibly
+      // crosses a continent in a couple of minutes; a full drift
+      // revolution takes ~3.5 minutes of watching). The old code turned
+      // the shell at a flat third of the land's speed, so the
+      // continents slid underneath nearly-still clouds.
+      this.cloudDrift += dt * 0.03;
       const earthMesh = this.nodes.get("earth")?.mesh;
       this.clouds.rotation.y =
         (earthMesh ? earthMesh.rotation.y : this.clouds.rotation.y) +

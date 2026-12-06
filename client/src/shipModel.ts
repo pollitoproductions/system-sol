@@ -156,15 +156,19 @@ export function buildShipModel(): ShipModel {
 
   // Delta wing: one swept planform extruded thin, tips well behind the
   // root's leading edge. Shape Y maps to -Z after the rotation, so the
-  // shape is drawn with +Y as "forward".
+  // shape is drawn with +Y as "forward". The planform stops at the
+  // hinge line (|x| = 1.70, where the leading edge sits at Y -0.568
+  // and the trailing edge at Y -1.074); the outboard piece is built
+  // separately and folded up, below.
+  const HINGE = 1.7;
   const wingShape = new THREE.Shape();
   wingShape.moveTo(-0.3, 0.15);
-  wingShape.lineTo(-2.25, -0.85);
-  wingShape.lineTo(-2.42, -1.02);
+  wingShape.lineTo(-HINGE, -0.568);
+  wingShape.lineTo(-HINGE, -1.074);
   wingShape.lineTo(-0.3, -1.18);
   wingShape.lineTo(0.3, -1.18);
-  wingShape.lineTo(2.42, -1.02);
-  wingShape.lineTo(2.25, -0.85);
+  wingShape.lineTo(HINGE, -1.074);
+  wingShape.lineTo(HINGE, -0.568);
   wingShape.lineTo(0.3, 0.15);
   wingShape.closePath();
   const wingGeo = new THREE.ExtrudeGeometry(wingShape, { depth: 0.07, bevelEnabled: false });
@@ -172,6 +176,30 @@ export function buildShipModel(): ShipModel {
   const wing = new THREE.Mesh(wingGeo, orange);
   wing.position.y = -0.1;
   group.add(wing);
+
+  // Wingtips folded up 90°: each tip is the planform outboard of the
+  // hinge, drawn flat in hinge-local coords, then its group is rotated
+  // about Z so the panel stands vertical. The panel is 0.72 long, so
+  // its top edge reaches y ≈ 0.65 — about the tail fins' height. The
+  // slab is centred on the hinge plane so the fold reads as one wing
+  // bent upward, not a fin glued on beside it.
+  for (const side of [-1, 1] as const) {
+    const tipShape = new THREE.Shape();
+    tipShape.moveTo(0, -0.568);
+    tipShape.lineTo(side * 0.55, -0.85);
+    tipShape.lineTo(side * 0.72, -1.02);
+    tipShape.lineTo(0, -1.074);
+    tipShape.closePath();
+    const tipGeo = new THREE.ExtrudeGeometry(tipShape, { depth: 0.07, bevelEnabled: false });
+    tipGeo.rotateX(-Math.PI / 2);
+    tipGeo.translate(0, -0.035, 0);
+    const tip = new THREE.Mesh(tipGeo, orange);
+    const hingeGroup = new THREE.Group();
+    hingeGroup.position.set(side * HINGE, -0.065, 0);
+    hingeGroup.rotation.z = (side * Math.PI) / 2;
+    hingeGroup.add(tip);
+    group.add(hingeGroup);
+  }
 
   // Twin tail fins, canted outward. The profile is drawn in (aft, up)
   // and baked into the ZY plane.
@@ -219,12 +247,13 @@ export function buildShipModel(): ShipModel {
   retroR.position.set(0.3, 0.05, -1.45);
   retroL.visible = retroR.visible = false;
   group.add(retroL, retroR);
-  // RCS side pods at the wingtips: the far-side pod fires on a turn.
+  // RCS side pods at the folded wingtips: perched at the top edge of
+  // each upturned tip; the far-side pod fires on a turn.
   const sideGeo = new THREE.SphereGeometry(0.13, 10, 8);
   const sideL = new THREE.Mesh(sideGeo, glowMat());
-  sideL.position.set(-2.32, 0, 0.95);
+  sideL.position.set(-1.7, 0.58, 0.94);
   const sideR = new THREE.Mesh(sideGeo, glowMat());
-  sideR.position.set(2.32, 0, 0.95);
+  sideR.position.set(1.7, 0.58, 0.94);
   sideL.visible = sideR.visible = false;
   group.add(sideL, sideR);
 
