@@ -5,6 +5,7 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { BODIES, heliocentricPoint } from "./planets";
+import { buildShipMapMark } from "./shipModel";
 import type { ExplorerEngine } from "./engine";
 
 export function MiniMap({
@@ -63,38 +64,26 @@ export function MiniMap({
       scene.add(dot);
       dots.set(def.id, dot);
     }
-    // Your blip is a caret — a flat arrowhead lying in the system's
-    // plane — not a dot: it POINTS along your direction of travel, so
+    // Your blip is the ship itself — the real shuttle model, flattened
+    // (shipModel.buildShipMapMark) — not a dot and not the plain cone
+    // caret it replaces: it POINTS along your direction of travel, so
     // the map answers "which way am I going" as well as "where am I".
     // It renders on top of everything (no depth test): the old round
     // blip spawned inside Earth's much bigger dot and was swallowed
     // by it, so your own mark was the one thing the map hid.
     // SIZE IS LOAD-BEARING: the camera frames ~31 million units
-    // across 132 px (~237k units per pixel), so the first caret —
-    // 420k long, 240k wide — drew at barely 2×1 px and was for all
-    // practical purposes invisible (worse in landscape, where the
-    // map shrinks to 92 px). This one is ~1.7M long (~7 px) with a
-    // slightly larger near-black twin underneath as an outline, so
-    // the amber head reads against bright planet dots and the pale
-    // orbit rings alike. (It grew from ~1.3M when the camera pulled
-    // back to fit Pluto's aphelion — same on-screen size.)
+    // across 132 px (~237k units per pixel), so a mark under ~1.5M
+    // units long draws at a couple of pixels and is for all practical
+    // purposes invisible (worse in landscape, where the map shrinks
+    // to 92 px). The model is ~4.5 units nose-to-tail, so the inner
+    // scale below makes the mark ~2.1M long (~9 px) — the size the
+    // old caret reached when the camera pulled back to fit Pluto's
+    // aphelion. The model's black silhouette twin does the outlining
+    // the caret's black cone used to do.
     const shipMark = new THREE.Group();
-    const outlineGeo = new THREE.ConeGeometry(670000, 2090000, 20);
-    outlineGeo.rotateX(-Math.PI / 2); // tip from +Y to -Z: up-screen at yaw 0
-    const outline = new THREE.Mesh(
-      outlineGeo,
-      new THREE.MeshBasicMaterial({ color: 0x04060d, depthTest: false, transparent: true }),
-    );
-    outline.renderOrder = 19;
-    shipMark.add(outline);
-    const caretGeo = new THREE.ConeGeometry(510000, 1740000, 20);
-    caretGeo.rotateX(-Math.PI / 2); // tip from +Y to -Z: up-screen at yaw 0
-    const caret = new THREE.Mesh(
-      caretGeo,
-      new THREE.MeshBasicMaterial({ color: 0xf2b544, depthTest: false, transparent: true }),
-    );
-    caret.renderOrder = 20;
-    shipMark.add(caret);
+    const shipGlyph = buildShipMapMark();
+    shipGlyph.scale.setScalar(461000);
+    shipMark.add(shipGlyph);
     scene.add(shipMark);
     let caretYaw = 0; // kept while nearly stopped, so the arrow holds its heading
     const targetRingMat = new THREE.MeshBasicMaterial({
@@ -135,7 +124,7 @@ export function MiniMap({
         }
         const sp = engine.shipPosition();
         shipMark.position.copy(sp);
-        // Point the caret along the horizontal direction of travel.
+        // Point the ship along the horizontal direction of travel.
         // Below ~0.5 km/s the heading is noise, so the last real
         // heading is kept — an anchored ship's arrow stays put
         // instead of spinning on rounding error.

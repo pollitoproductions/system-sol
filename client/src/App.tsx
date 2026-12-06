@@ -7,6 +7,112 @@ import { MiniMap } from "./MiniMap";
 
 type UiMode = "flight" | "map" | "landing" | "surface" | "takeoff";
 
+/**
+ * The surface map: a small live plan of the world you're walking,
+ * drawn on a 2D canvas each frame from the engine's surfaceNav —
+ * you at the centre facing up, the two discovery sites as numbered
+ * dots (cyan and amber, matching their light beams), and your
+ * shuttle as a white diamond. Bearings turn with you, so "the dot
+ * up-left" is always "walk up-left". Display only: it never takes
+ * a touch from the walking stick.
+ */
+function SurfaceMap({ engineRef }: { engineRef: React.RefObject<ExplorerEngine | null> }) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    let raf = 0;
+    const draw = () => {
+      raf = requestAnimationFrame(draw);
+      const canvas = canvasRef.current;
+      const eng = engineRef.current;
+      if (!canvas || !eng) return;
+      const nav = eng.surfaceNav();
+      const g = canvas.getContext("2d");
+      if (!g || !nav) return;
+      const S = 132;
+      const C = S / 2;
+      const RING = C - 7;
+      g.clearRect(0, 0, S, S);
+      g.beginPath();
+      g.arc(C, C, C - 1, 0, Math.PI * 2);
+      g.fillStyle = "rgba(4,6,13,0.78)";
+      g.fill();
+      g.strokeStyle = "#22314d";
+      g.lineWidth = 1;
+      g.stroke();
+      for (const f of [0.5, 1]) {
+        g.beginPath();
+        g.arc(C, C, RING * f, 0, Math.PI * 2);
+        g.strokeStyle = "rgba(34,49,77,0.7)";
+        g.stroke();
+      }
+      // Bearing 0 plots straight up (the way you face); angular
+      // distance scales so ~0.85 rad reaches the rim — both sites
+      // start well inside that from any landing.
+      const plot = (bearing: number, dist: number) => {
+        const d = Math.min(dist / 0.85, 1) * RING;
+        return { x: C + Math.sin(bearing) * d, y: C - Math.cos(bearing) * d };
+      };
+      const home = plot(nav.home.bearing, nav.home.dist);
+      g.save();
+      g.translate(home.x, home.y);
+      g.rotate(Math.PI / 4);
+      g.fillStyle = "#eef2ff";
+      g.fillRect(-3.4, -3.4, 6.8, 6.8);
+      g.restore();
+      for (const s of nav.sites) {
+        const p = plot(s.bearing, s.dist);
+        g.beginPath();
+        g.arc(p.x, p.y, s.found ? 4 : 5.5, 0, Math.PI * 2);
+        g.fillStyle = s.found
+          ? "rgba(143,163,191,0.45)"
+          : s.index === 0
+            ? "#6fd8e7"
+            : "#f2b544";
+        g.fill();
+        if (!s.found) {
+          g.strokeStyle = "rgba(4,6,13,0.9)";
+          g.lineWidth = 1.5;
+          g.stroke();
+        }
+        g.fillStyle = "#04060d";
+        g.font = "bold 8px monospace";
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText(String(s.index + 1), p.x, p.y + 0.5);
+      }
+      // You: an amber arrow at the centre, pointing the way you face.
+      g.beginPath();
+      g.moveTo(C, C - 8);
+      g.lineTo(C + 5.5, C + 6);
+      g.lineTo(C, C + 2.5);
+      g.lineTo(C - 5.5, C + 6);
+      g.closePath();
+      g.fillStyle = "#ffd98a";
+      g.fill();
+      g.strokeStyle = "#04060d";
+      g.lineWidth = 1.2;
+      g.stroke();
+    };
+    draw();
+    return () => cancelAnimationFrame(raf);
+  }, [engineRef]);
+  return (
+    <div className="pointer-events-none absolute bottom-4 left-4">
+      <canvas
+        ref={canvasRef}
+        width={132}
+        height={132}
+        role="img"
+        aria-label="Surface map: the two discovery sites and your shuttle, relative to where you stand and face"
+        className="block h-[132px] w-[132px]"
+      />
+      <div className="mt-1 text-center font-mono text-[10px] tracking-[0.25em] text-[#8fa3bf]">
+        SURFACE MAP
+      </div>
+    </div>
+  );
+}
+
 const WARP_STEPS = [0, 1, 5, 20] as const;
 
 export function App() {
@@ -245,6 +351,54 @@ export function App() {
     onPointerCancel: () => set(false),
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   });
+
+  // RUN does double duty. Hold it to sprint — and keep holding while
+  // sliding your finger off the button onto the right side of the
+  // screen, and the same touch steers: the drag hands over to the
+  // engine's surface look, so one thumb runs and aims at once. The
+  // button captures its pointer, so leaving the button never ends
+  // the sprint; only lifting the finger does.
+  const runDrag = useRef<{ id: number; x: number; y: number; steering: boolean } | null>(null);
+  const runProps = {
+    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+      e.preventDefault();
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // capture is a nicety, not a requirement
+      }
+      runDrag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, steering: false };
+      eng()?.setSprint(true);
+    },
+    onPointerMove: (e: React.PointerEvent<HTMLButtonElement>) => {
+      const d = runDrag.current;
+      if (!d || e.pointerId !== d.id) return;
+      if (!d.steering) {
+        const r = e.currentTarget.getBoundingClientRect();
+        if (
+          e.clientX >= r.left && e.clientX <= r.right &&
+          e.clientY >= r.top && e.clientY <= r.bottom
+        ) {
+          d.x = e.clientX;
+          d.y = e.clientY;
+          return;
+        }
+        d.steering = true;
+      }
+      eng()?.addSurfaceLook(e.clientX - d.x, e.clientY - d.y);
+      d.x = e.clientX;
+      d.y = e.clientY;
+    },
+    onPointerUp: (e: React.PointerEvent) => {
+      if (runDrag.current?.id === e.pointerId) runDrag.current = null;
+      eng()?.setSprint(false);
+    },
+    onPointerCancel: () => {
+      runDrag.current = null;
+      eng()?.setSprint(false);
+    },
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  };
 
   const totalDiscoveries = BODIES.reduce((n, b) => n + b.discoveries.length, 0);
   const foundDiscoveries = BODIES.reduce(
@@ -675,7 +829,7 @@ export function App() {
               <div className="font-mono text-[11px] text-[#8fa3bf]">
                 {surfaceFound >= 2
                   ? "BOTH DISCOVERIES FOUND"
-                  : `FOLLOW THE LIGHT BEAMS · ${surfaceFound}/2 DISCOVERIES · SPACE / JUMP TO HOP`}
+                  : `FOLLOW THE BEAMS — OR THE MAP · ${surfaceFound}/2 DISCOVERIES · SPACE / JUMP TO HOP`}
               </div>
             </div>
             {/* The surface actions ride in the band directly under the
@@ -721,10 +875,11 @@ export function App() {
           >
             JUMP
           </button>
+          <SurfaceMap engineRef={engineRef} />
           <button
             type="button"
-            aria-label="Sprint — hold to run"
-            {...holdProps((on) => eng()?.setSprint(on))}
+            aria-label="Sprint — hold to run; slide off the button to steer while running"
+            {...runProps}
             className="ctl-round right-4"
           >
             RUN
@@ -1129,7 +1284,8 @@ export function App() {
               <ul className="mt-2 space-y-1.5 text-sm leading-relaxed text-[#c6d2e4]">
                 <li>· LEFT STICK / WASD — walk · DRAG — look around</li>
                 <li>· SPACE / JUMP — hop (floatier on small worlds) · RUN — hold to sprint</li>
-                <li>· Walk to the light beams to log each discovery, then ▲ TAKE OFF</li>
+                <li>· Keep holding RUN and slide your finger off it to steer while you run</li>
+                <li>· Each discovery is the real landform — the mountain, canyon, crater — with a light beam over it; the SURFACE MAP (bottom left) shows where both sites and your shuttle are</li>
               </ul>
             </div>
           </div>

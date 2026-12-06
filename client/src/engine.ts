@@ -40,8 +40,9 @@
 // drag, right-drag), one finger drags to look around within a tilt
 // band, and the minimum distance is one small fixed floor, so you
 // can zoom right in on any world wherever it sits. The panel keeps
-// + / − step buttons for mouse users. Your shuttle's caret, the
-// target's blinking ring, and the course line are drawn on the map
+// + / − step buttons for mouse users. Your shuttle (the real ship
+// model, flattened), the target's blinking ring, and the course
+// line are drawn on the map
 // so you can find yourself and your destination at any zoom.
 //
 // Why zoomToCursor and not another hand-rolled glide: OrbitControls
@@ -117,7 +118,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { BODIES, heliocentricPoint, type BodyDef } from "./planets";
 import { SurfaceWorld, type SurfaceControl } from "./surface";
-import { buildShipModel } from "./shipModel";
+import { buildShipModel, buildShipMapMark } from "./shipModel";
 import { ShipAudio } from "./sound";
 /** Real photo maps for every sphere, keyed by body id (plus "sun",
  *  "earthClouds" and "saturnRing"). Built from NASA mission imagery —
@@ -1119,8 +1120,8 @@ export class ExplorerEngine {
   // a sub-pixel dot and the shuttle is microscopic, so without these
   // the player cannot see which world they set a course to, nor
   // where their own ship is: a blinking ring on the targeted world,
-  // a course line to it, and an amber caret for the ship, mirroring
-  // the mini-map's marks. All three are re-sized every frame from
+  // a course line to it, and the ship itself for your own mark,
+  // mirroring the mini-map's marks. All three are re-sized every frame from
   // the map camera's distance, so they hold a constant on-screen
   // size at any zoom (see updateMapMarkers).
   private mapTargetRing!: THREE.Mesh;
@@ -1339,25 +1340,16 @@ export class ExplorerEngine {
     this.mapTargetRing.visible = false;
     this.mapTargetRing.frustumCulled = false;
     scene.add(this.mapTargetRing);
-    // Your ship's arrow on the full map: the mini-map's caret, an
-    // amber cone with a near-black twin underneath as an outline,
-    // tip toward -Z at yaw 0.
-    const shipOutlineGeo = new THREE.ConeGeometry(0.3, 1.2, 20);
-    shipOutlineGeo.rotateX(-Math.PI / 2);
-    const shipOutline = new THREE.Mesh(
-      shipOutlineGeo,
-      new THREE.MeshBasicMaterial({ color: 0x04060d, depthTest: false, transparent: true }),
-    );
-    shipOutline.renderOrder = 19;
-    this.mapShipMark.add(shipOutline);
-    const shipCaretGeo = new THREE.ConeGeometry(0.23, 1, 20);
-    shipCaretGeo.rotateX(-Math.PI / 2);
-    const shipCaret = new THREE.Mesh(
-      shipCaretGeo,
-      new THREE.MeshBasicMaterial({ color: 0xf2b544, depthTest: false, transparent: true }),
-    );
-    shipCaret.renderOrder = 20;
-    this.mapShipMark.add(shipCaret);
+    // Your ship on the full map: the actual shuttle model, flattened
+    // (shipModel.buildShipMapMark) over its black silhouette twin —
+    // it replaces the plain amber cone caret the player called a
+    // carrot. The model is ~4.5 units nose-to-tail, so the inner
+    // scale sizes the mark to the old caret's 1.2-unit length; the
+    // group's per-frame scale (updateMapMarkers) does the rest. Nose
+    // toward -Z at yaw 0, same convention the caret had.
+    const shipGlyph = buildShipMapMark();
+    shipGlyph.scale.setScalar(0.265);
+    this.mapShipMark.add(shipGlyph);
     this.mapShipMark.visible = false;
     this.mapShipMark.frustumCulled = false;
     scene.add(this.mapShipMark);
@@ -2179,6 +2171,33 @@ export class ExplorerEngine {
     if (on) this.jumpLatch = true;
   }
 
+  /**
+   * Feed look-drag pixels that never touched the canvas: the RUN
+   * button hands its drag over once the finger slides off it, so a
+   * player can hold RUN and steer from the right side of the screen
+   * in the same touch. Surface mode only — the deltas land in the
+   * same accumulator the canvas drag feeds.
+   */
+  addSurfaceLook(dx: number, dy: number) {
+    if (this.mode !== "surface") return;
+    this.lookDragYaw += dx;
+    this.lookDragPitch += dy;
+  }
+
+  /**
+   * Where the surface walk's points of interest lie, for the surface
+   * map: each discovery site's bearing (radians, 0 = straight ahead,
+   * positive = to the right) and angular distance from the walker,
+   * plus the same for the parked shuttle. Null off the surface.
+   */
+  surfaceNav(): {
+    sites: { index: number; bearing: number; dist: number; found: boolean }[];
+    home: { bearing: number; dist: number };
+  } | null {
+    if (this.mode !== "surface" || !this.surface) return null;
+    return this.surface.navInfo();
+  }
+
   toggleLookSteer() {
     this.lookSteer = this.lookSteer === "steer" ? "look" : "steer";
     if (this.lookSteer === "steer") {
@@ -2395,7 +2414,7 @@ export class ExplorerEngine {
   /**
    * Feed the full-map markers (built in buildScene): the blinking
    * ring on the targeted world, the course line, and your ship's
-   * caret. Map mode only — every other mode hides all three, so the
+   * mark. Map mode only — every other mode hides all three, so the
    * flight view keeps the clean look the player asked for. Sizes
    * derive from the map camera's distance to each mark, holding
    * them at a roughly constant on-screen size: at whole-system
@@ -2429,7 +2448,7 @@ export class ExplorerEngine {
       this.mapShipMark.position.copy(this.shipPos);
       // Point along the direction of travel; below ~0.5 km/s the
       // heading is noise, so fall back to the nose — the same rule
-      // the mini-map's caret follows.
+      // the mini-map's ship follows.
       const v = this.vel;
       if (Math.hypot(v.x, v.z) > 500) {
         this.mapCaretYaw = Math.atan2(-v.x, -v.z);

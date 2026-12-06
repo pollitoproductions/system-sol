@@ -230,3 +230,46 @@ export function buildShipModel(): ShipModel {
 
   return { group, flame, retroL, retroR, sideL, sideR };
 }
+
+/**
+ * The ship as a map mark: the real shuttle model, flattened for the
+ * system maps. The maps used to draw a plain cone caret for the ship;
+ * the player asked for the actual ship instead. The model's lit
+ * materials are swapped for flat basic ones in the same colours (the
+ * mini-map's scene has no lights, and a map mark should read as a
+ * symbol, not a shaded model), laid over a slightly larger all-black
+ * twin as an outline so the white hull reads against bright planet
+ * dots and pale orbit rings alike. Everything renders with no depth
+ * test, on top of the map. Nose leads along -Z, exactly like the
+ * flight model — and like the caret it replaces — so the existing
+ * yaw math at both map sites points it unchanged. Thruster glows and
+ * the flame stay hidden, as the model builds them.
+ */
+export function buildShipMapMark(): THREE.Group {
+  const { group } = buildShipModel();
+  const wrap = new THREE.Group();
+
+  const silhouette = group.clone();
+  silhouette.traverse((o) => {
+    if (o instanceof THREE.Mesh) {
+      o.material = new THREE.MeshBasicMaterial({
+        color: 0x04060d, depthTest: false, transparent: true,
+      });
+      o.renderOrder = 19;
+    }
+  });
+  silhouette.scale.setScalar(1.22);
+  wrap.add(silhouette);
+
+  group.traverse((o) => {
+    if (o instanceof THREE.Mesh) {
+      const m = o.material as THREE.MeshBasicMaterial;
+      o.material = new THREE.MeshBasicMaterial({
+        color: m.color, map: m.map ?? null, depthTest: false, transparent: true,
+      });
+      o.renderOrder = 20;
+    }
+  });
+  wrap.add(group);
+  return wrap;
+}

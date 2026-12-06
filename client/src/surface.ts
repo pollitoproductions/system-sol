@@ -12,6 +12,57 @@
 import * as THREE from "three";
 import type { BodyDef } from "./planets";
 import { buildShipModel } from "./shipModel";
+import {
+  FOLIAGE_TEXTURE,
+  GRASS_TEXTURE,
+  ICE_TEXTURE,
+  ROCK_TEXTURE,
+} from "./textures";
+
+// ---------------------------------------------------------------------
+// Ground textures: real photographs, packed as text (see
+// DATA-PLAN.md). The four tiles live in ./textures.ts as base64 data
+// URIs — no binary image files ship with the artifact, so the
+// text-only repo push carries them as source, the same way the
+// planet game carries its textures. The grass, foliage and rock
+// tiles are the Vocabulario Español planet game's own surface
+// textures (512×512 mirror-tiled photographs, lifted from the class
+// build's game.html at the player's request); the ice tile is an
+// aerial photograph of Lake Baikal's cracked ice sheet. All four
+// tile seamlessly under mirrored repeat.
+//
+// A texture MULTIPLIES the terrain's vertex colours, and the photos
+// are not equally bright — the grass averages ~0.79 luminance, the ice
+// ~0.43, the rock ~0.25 — so each palette carries a `boost` that
+// brings its ground back to the brightness the flat colours had, and
+// differs per ice world so Europa, Enceladus and Pluto don't share
+// one uniform ice: the boost and the palette's own vertex colours
+// together give Europa paler, warmer ice, Enceladus the brightest
+// white-blue, Pluto a dimmer cream.
+
+const textureCache = new Map<string, THREE.Texture>();
+
+function groundTexture(url: string, rx: number, ry: number): THREE.Texture {
+  const key = `${url}|${rx}|${ry}`;
+  const hit = textureCache.get(key);
+  if (hit) return hit;
+  const tex = new THREE.TextureLoader().load(url);
+  tex.wrapS = THREE.MirroredRepeatWrapping;
+  tex.wrapT = THREE.MirroredRepeatWrapping;
+  tex.repeat.set(rx, ry);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  textureCache.set(key, tex);
+  return tex;
+}
+
+type GroundKind = "grass" | "rock" | "ice";
+
+const GROUND_URL: Record<GroundKind, string> = {
+  grass: GRASS_TEXTURE,
+  rock: ROCK_TEXTURE,
+  ice: ICE_TEXTURE,
+};
 
 export interface SurfaceControl {
   /** -1..1 forward/back movement (W/S, left stick). */
@@ -40,6 +91,10 @@ interface Palette {
   scatter: "pine" | "rock" | "crystal";
   scatterColor: number;
   scatterAccent: number;
+  /** Which photograph the ground wears (see groundTexture). */
+  ground: GroundKind;
+  /** Brightness compensation for that photograph (see above). */
+  boost: number;
 }
 
 const PALETTES: Record<string, Palette> = {
@@ -47,66 +102,79 @@ const PALETTES: Record<string, Palette> = {
     low: 0xc9b078, mid: 0x3f9142, high: 0x707a68, peak: 0xeef3f6,
     water: 0.30, waterColor: 0x1d5fae, sky: 0x87b5e5,
     scatter: "pine", scatterColor: 0x2c6e35, scatterAccent: 0x7d7468,
+    ground: "grass", boost: 1.15,
   },
   mars: {
     low: 0x7e3520, mid: 0xb3552f, high: 0xd08050, peak: 0xecd3ac,
     water: null, waterColor: 0, sky: 0x2a140c,
     scatter: "rock", scatterColor: 0x8a4526, scatterAccent: 0x6e3a20,
+    ground: "rock", boost: 2.6,
   },
   moon: {
     low: 0x5f5f5a, mid: 0x8f8f89, high: 0xb5b5ad, peak: 0xdeded6,
     water: null, waterColor: 0, sky: 0x050505,
     scatter: "rock", scatterColor: 0x8f8f89, scatterAccent: 0x6a6a64,
+    ground: "rock", boost: 2.6,
   },
   mercury: {
     low: 0x5d5044, mid: 0x857463, high: 0xab9a83, peak: 0xcfc0a8,
     water: null, waterColor: 0, sky: 0x0a0806,
     scatter: "rock", scatterColor: 0x7a6a58, scatterAccent: 0x5d5044,
+    ground: "rock", boost: 2.6,
   },
   titan: {
     low: 0x8a4d16, mid: 0xc07f2a, high: 0xdda347, peak: 0xf4d488,
     water: 0.30, waterColor: 0x274b4f, sky: 0x4a2f10,
     scatter: "rock", scatterColor: 0x9c6a24, scatterAccent: 0x75501c,
+    ground: "rock", boost: 2.6,
   },
   ceres: {
     low: 0x554c42, mid: 0x7d7264, high: 0xa29885, peak: 0xd8cfb8,
     water: null, waterColor: 0, sky: 0x070605,
     scatter: "rock", scatterColor: 0x776c5e, scatterAccent: 0x554c42,
+    ground: "rock", boost: 2.6,
   },
   io: {
     low: 0x8a6d1f, mid: 0xc9a227, high: 0xe3cf6a, peak: 0xf7ecc8,
     water: null, waterColor: 0, sky: 0x0a0803,
     scatter: "rock", scatterColor: 0x4a3a20, scatterAccent: 0xd96c2c,
+    ground: "rock", boost: 2.6,
   },
   europa: {
     low: 0x9a8a76, mid: 0xcfc0a8, high: 0xe8e0cc, peak: 0xffffff,
     water: null, waterColor: 0, sky: 0x060608,
     scatter: "crystal", scatterColor: 0xdfe8ee, scatterAccent: 0xb08954,
+    ground: "ice", boost: 1.9,
   },
   ganymede: {
     low: 0x5d564c, mid: 0x8a8175, high: 0xb5ab9c, peak: 0xe8e2d4,
     water: null, waterColor: 0, sky: 0x050505,
     scatter: "rock", scatterColor: 0x7d7466, scatterAccent: 0x5d564c,
+    ground: "rock", boost: 2.6,
   },
   callisto: {
     low: 0x4a423a, mid: 0x6e6459, high: 0x948a7c, peak: 0xcfc6b4,
     water: null, waterColor: 0, sky: 0x050505,
     scatter: "rock", scatterColor: 0x655b4f, scatterAccent: 0x4a423a,
+    ground: "rock", boost: 2.6,
   },
   enceladus: {
     low: 0xb9c8d4, mid: 0xdfe9f2, high: 0xf2f7fb, peak: 0xffffff,
     water: null, waterColor: 0, sky: 0x04060a,
     scatter: "crystal", scatterColor: 0xeaf4fc, scatterAccent: 0x9fc4de,
+    ground: "ice", boost: 2.4,
   },
   charon: {
     low: 0x5f564c, mid: 0x877c6e, high: 0xada191, peak: 0xd9d0bf,
     water: null, waterColor: 0, sky: 0x070608,
     scatter: "rock", scatterColor: 0x7a7061, scatterAccent: 0x5f564c,
+    ground: "rock", boost: 2.6,
   },
   pluto: {
     low: 0x7d6244, mid: 0xab8c60, high: 0xdbc49c, peak: 0xf8efdb,
     water: null, waterColor: 0, sky: 0x0b0d12,
     scatter: "crystal", scatterColor: 0xcfe4f2, scatterAccent: 0xab8c60,
+    ground: "ice", boost: 2.0,
   },
 };
 
@@ -126,6 +194,110 @@ const GRAVITY: Record<string, number> = {
   ceres: 5, io: 7, europa: 6, ganymede: 6, callisto: 6, enceladus: 4, charon: 4.5,
 };
 const DEFAULT_GRAVITY = 14;
+
+// ---------------------------------------------------------------------
+// Discovery features: each world's two discoveries are real terrain,
+// sculpted into the height field at the beacon sites — not just a
+// beam of light over flat ground. Olympus Mons is a broad shield
+// volcano with a caldera you climb; Valles Marineris is a canyon you
+// can walk down into; Caloris and Valhalla are craters (Valhalla with
+// its concentric rings); Europa's red cracks and Enceladus's tiger
+// stripes are grooves cut into the ice and tinted; Sputnik Planitia
+// is a smooth bright basin; Mordor is a dark cap. Sizes are angular
+// (radians on the surface sphere): at R = 260 a 0.10 rad feature is
+// ~26 units across and a 0.40 height-frac is ~12 units tall — land-
+// forms that read at walking scale, rising or dropping away as you
+// approach, not pebbles and not planet-wide swells. `size` is the
+// feature's radius (a canyon's half-width), `height` its strength in
+// height-frac units, `length` the half-length of the linear features,
+// `angle` their direction in the site's tangent plane.
+
+type FeatureKind =
+  | "mountain" | "crater" | "rings" | "canyon" | "crack" | "stripes"
+  | "lake" | "geyser" | "mare" | "heart" | "darkcap" | "grove"
+  | "caldera" | "spots";
+
+interface FeatureSpec {
+  kind: FeatureKind;
+  size: number;
+  height: number;
+  length?: number;
+  angle?: number;
+  caldera?: boolean;
+  tint?: number;
+  tintAmt?: number;
+}
+
+/** Index-matched to each body's two discoveries in planets.ts. */
+const FEATURES: Record<string, [FeatureSpec, FeatureSpec]> = {
+  mercury: [
+    { kind: "crater", size: 0.13, height: 0.30 },
+    { kind: "crater", size: 0.09, height: 0.26, tint: 0xdff2ff, tintAmt: 0.6 },
+  ],
+  earth: [
+    { kind: "grove", size: 0.11, height: 0.10, tint: 0x2e7d32, tintAmt: 0.5 },
+    { kind: "lake", size: 0.10, height: 0.16 },
+  ],
+  moon: [
+    { kind: "mare", size: 0.13, height: 0, tint: 0x3a3a38, tintAmt: 0.65 },
+    { kind: "crater", size: 0.10, height: 0.28 },
+  ],
+  mars: [
+    { kind: "mountain", size: 0.15, height: 0.42, caldera: true },
+    { kind: "canyon", size: 0.055, height: 0.34, length: 0.30, angle: 0.7, tint: 0x6e2f1a, tintAmt: 0.45 },
+  ],
+  ceres: [
+    { kind: "spots", size: 0.10, height: 0.26 },
+    { kind: "mountain", size: 0.11, height: 0.34, caldera: true },
+  ],
+  io: [
+    { kind: "caldera", size: 0.11, height: 0.24 },
+    { kind: "mountain", size: 0.13, height: 0.22 },
+  ],
+  europa: [
+    { kind: "mare", size: 0.12, height: 0, tint: 0xe8eef2, tintAmt: 0.35 },
+    { kind: "crack", size: 0.028, height: 0.10, length: 0.26, angle: -0.5, tint: 0x9a4a26, tintAmt: 0.8 },
+  ],
+  ganymede: [
+    { kind: "mountain", size: 0.13, height: 0.30 },
+    { kind: "crater", size: 0.10, height: 0.26 },
+  ],
+  callisto: [
+    { kind: "rings", size: 0.085, height: 0.30 },
+    { kind: "crater", size: 0.11, height: 0.28 },
+  ],
+  enceladus: [
+    { kind: "stripes", size: 0.030, height: 0.09, length: 0.24, angle: 0.3, tint: 0xa8d8ff, tintAmt: 0.55 },
+    { kind: "geyser", size: 0.05, height: 0.05, tint: 0xeaf6ff, tintAmt: 0.5 },
+  ],
+  titan: [
+    { kind: "mare", size: 0.12, height: 0, tint: 0x8a6a3a, tintAmt: 0.4 },
+    { kind: "lake", size: 0.11, height: 0.15 },
+  ],
+  pluto: [
+    { kind: "heart", size: 0.17, height: 0, tint: 0xf4ead2, tintAmt: 0.5 },
+    { kind: "mountain", size: 0.12, height: 0.34 },
+  ],
+  charon: [
+    { kind: "darkcap", size: 0.14, height: 0.03, tint: 0x4a2c1c, tintAmt: 0.7 },
+    { kind: "canyon", size: 0.05, height: 0.30, length: 0.26, angle: 1.1 },
+  ],
+};
+
+const DEFAULT_FEATURES: [FeatureSpec, FeatureSpec] = [
+  { kind: "crater", size: 0.10, height: 0.28 },
+  { kind: "mountain", size: 0.12, height: 0.32 },
+];
+
+interface FeatureFrame {
+  spec: FeatureSpec;
+  anchor: THREE.Vector3;
+  east: THREE.Vector3;
+  north: THREE.Vector3;
+  /** Beyond this angular distance the feature has no effect. */
+  reach: number;
+  tintColor: THREE.Color | null;
+}
 
 function mulberry(seed: number) {
   let a = seed >>> 0;
@@ -178,6 +350,9 @@ export class SurfaceWorld {
   private smoothCamR = -1;
 
   private beacons: Beacon[] = [];
+  private featureFrames: FeatureFrame[] = [];
+  private plumes: { group: THREE.Group; mats: THREE.MeshBasicMaterial[]; phase: number }[] = [];
+  private lavaMats: THREE.MeshBasicMaterial[] = [];
   private suitLight: THREE.PointLight | null = null;
   private time = 0;
   private disposables: { dispose: () => void }[] = [];
@@ -233,7 +408,14 @@ export class SurfaceWorld {
       }
       return Math.max(0.02, Math.min(1.15, h));
     };
-    this.flatFrac = rawFrac(this.landingNormal.x, this.landingNormal.y, this.landingNormal.z);
+    // The discovery features are sculpted into the height field
+    // around their beacon sites (see FEATURES), so the featured
+    // height is what the landing flattening and everything downstream
+    // (terrain mesh, walking, the parked shuttle) all read.
+    this.featureFrames = this.buildFeatureFrames();
+    const featured = (nx: number, ny: number, nz: number) =>
+      this.applyFeatures(rawFrac(nx, ny, nz), nx, ny, nz);
+    this.flatFrac = featured(this.landingNormal.x, this.landingNormal.y, this.landingNormal.z);
     // Flatten around the landing site so the shuttle sits on level ground.
     this.heightFrac = (nx, ny, nz) => {
       const dot = Math.max(-1, Math.min(1,
@@ -241,7 +423,7 @@ export class SurfaceWorld {
       ));
       const ang = Math.acos(dot);
       const f = smoothstep(0.05, 0.18, ang);
-      return this.flatFrac + (rawFrac(nx, ny, nz) - this.flatFrac) * f;
+      return this.flatFrac + (featured(nx, ny, nz) - this.flatFrac) * f;
     };
 
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 7000);
@@ -254,6 +436,213 @@ export class SurfaceWorld {
 
   private radiusAt(n: THREE.Vector3): number {
     return R + (this.heightFrac(n.x, n.y, n.z) - BASE_FRAC) * TERRAIN_H;
+  }
+
+  // ------------------------------------------------------- features
+
+  /** The two discovery sites sit where the beacons have always stood
+   *  (the same offsets from the landing site buildBeacons used), each
+   *  with its own tangent frame for shaping elongated features. */
+  private buildFeatureFrames(): FeatureFrame[] {
+    const { east, north } = this.tangentsFor(this.landingNormal);
+    const anchors = [
+      this.landingNormal.clone().addScaledVector(east, Math.tan(0.5)).normalize(),
+      this.landingNormal.clone()
+        .addScaledVector(east, -Math.tan(0.62))
+        .addScaledVector(north, -Math.tan(0.62))
+        .normalize(),
+    ];
+    const specs = FEATURES[this.def.id] ?? DEFAULT_FEATURES;
+    return specs.map((spec, i) => {
+      const anchor = anchors[i]!;
+      const t = this.tangentsFor(anchor);
+      const linear = spec.kind === "canyon" || spec.kind === "crack" || spec.kind === "stripes";
+      const reach = spec.kind === "rings"
+        ? spec.size * 2.7
+        : linear
+          ? (spec.length ?? spec.size) + spec.size * 2.4
+          : spec.size * 1.8;
+      return {
+        spec,
+        anchor,
+        east: t.east,
+        north: t.north,
+        reach,
+        tintColor: spec.tint ? new THREE.Color(spec.tint) : null,
+      };
+    });
+  }
+
+  /** A point in a feature's local frame: x/z are tangent-plane
+   *  offsets (≈ radians), r their length, u/v the same offsets
+   *  rotated onto the feature's long axis. */
+  private featureLocal(f: FeatureFrame, nx: number, ny: number, nz: number) {
+    const dx = nx - f.anchor.x;
+    const dy = ny - f.anchor.y;
+    const dz = nz - f.anchor.z;
+    const x = dx * f.east.x + dy * f.east.y + dz * f.east.z;
+    const z = dx * f.north.x + dy * f.north.y + dz * f.north.z;
+    const a = f.spec.angle ?? 0;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    return { x, z, r: Math.hypot(x, z), u: x * ca + z * sa, v: -x * sa + z * ca };
+  }
+
+  /** Sculpt one point of the height field: the base noise height
+   *  with each feature's landform added (or, for the flat features —
+   *  maria, the Heart — blended toward their plain). */
+  private applyFeatures(base: number, nx: number, ny: number, nz: number): number {
+    let h = base;
+    for (const f of this.featureFrames) {
+      const { r, u, v } = this.featureLocal(f, nx, ny, nz);
+      if (r > f.reach) continue;
+      const s = f.spec;
+      switch (s.kind) {
+        case "mountain": {
+          h += s.height * Math.exp(-(((r / (s.size * 0.62)) ** 2)));
+          if (s.caldera) {
+            h -= s.height * 0.38 * Math.exp(-(((r / (s.size * 0.2)) ** 2)));
+          }
+          break;
+        }
+        case "crater":
+        case "spots": {
+          h += s.height * 0.5 * Math.exp(-((((r - s.size) / (s.size * 0.17)) ** 2)));
+          h -= s.height * (1 - smoothstep(s.size * 0.55, s.size * 0.95, r));
+          break;
+        }
+        case "caldera": {
+          h += s.height * 0.35 * Math.exp(-((((r - s.size) / (s.size * 0.17)) ** 2)));
+          h -= s.height * 0.8 * (1 - smoothstep(s.size * 0.5, s.size * 0.9, r));
+          break;
+        }
+        case "rings": {
+          h -= s.height * 0.55 * (1 - smoothstep(s.size * 0.5, s.size * 0.9, r));
+          h += s.height * 0.34 * Math.exp(-((((r - s.size * 1.5) / (s.size * 0.13)) ** 2)));
+          h += s.height * 0.24 * Math.exp(-((((r - s.size * 2.15) / (s.size * 0.13)) ** 2)));
+          break;
+        }
+        case "canyon": {
+          const end = 1 - smoothstep((s.length ?? s.size) * 0.75, s.length ?? s.size, Math.abs(u));
+          h -= s.height * end * (1 - smoothstep(s.size * 0.45, s.size, Math.abs(v)));
+          h += s.height * 0.14 * end * Math.exp(-((((Math.abs(v) - s.size * 1.25) / (s.size * 0.3)) ** 2)));
+          break;
+        }
+        case "crack": {
+          const end = 1 - smoothstep((s.length ?? s.size) * 0.75, s.length ?? s.size, Math.abs(u));
+          h -= s.height * end * Math.exp(-(((v / (s.size * 0.5)) ** 2)));
+          break;
+        }
+        case "stripes": {
+          const end = 1 - smoothstep((s.length ?? s.size) * 0.75, s.length ?? s.size, Math.abs(u));
+          const dv = Math.min(Math.abs(v), Math.abs(v - s.size * 1.6), Math.abs(v + s.size * 1.6));
+          h -= s.height * end * Math.exp(-(((dv / (s.size * 0.42)) ** 2)));
+          break;
+        }
+        case "lake": {
+          h -= s.height * (1 - smoothstep(s.size * 0.65, s.size, r));
+          break;
+        }
+        case "geyser": {
+          h += s.height * Math.exp(-(((r / (s.size * 0.5)) ** 2)));
+          break;
+        }
+        case "grove": {
+          h += s.height * Math.exp(-(((r / (s.size * 0.7)) ** 2)));
+          break;
+        }
+        case "mare": {
+          const m = 1 - smoothstep(s.size * 0.7, s.size, r);
+          h += (0.3 - h) * m * 0.9;
+          break;
+        }
+        case "heart": {
+          const m = 1 - smoothstep(s.size * 0.72, s.size, r);
+          h += (0.37 - h) * m * 0.92;
+          break;
+        }
+        case "darkcap": {
+          h -= s.height * (1 - smoothstep(s.size * 0.8, s.size, r));
+          break;
+        }
+      }
+    }
+    return h;
+  }
+
+  /** Mix each feature's tint into a terrain vertex colour, with the
+   *  same shapes the height field used — the red crack is red along
+   *  the groove, Occator's spots are white inside their crater, the
+   *  lava floor glows orange, Mordor is dark across its cap. */
+  private applyFeatureTints(nx: number, ny: number, nz: number, c: THREE.Color) {
+    for (const f of this.featureFrames) {
+      if (!f.tintColor && f.spec.kind !== "spots" && f.spec.kind !== "caldera") continue;
+      const { r, u, v } = this.featureLocal(f, nx, ny, nz);
+      if (r > f.reach) continue;
+      const s = f.spec;
+      let mask = 0;
+      let tint = f.tintColor;
+      switch (s.kind) {
+        case "crack":
+        case "stripes": {
+          const end = 1 - smoothstep((s.length ?? s.size) * 0.75, s.length ?? s.size, Math.abs(u));
+          if (s.kind === "crack") {
+            mask = end * Math.exp(-(((v / (s.size * 0.6)) ** 2)));
+          } else {
+            const dv = Math.min(Math.abs(v), Math.abs(v - s.size * 1.6), Math.abs(v + s.size * 1.6));
+            mask = end * (Math.exp(-(((dv / (s.size * 0.55)) ** 2))) + 0.22 * (1 - smoothstep(s.size * 2.0, s.size * 3.4, Math.abs(v))));
+          }
+          break;
+        }
+        case "canyon": {
+          const end = 1 - smoothstep((s.length ?? s.size) * 0.75, s.length ?? s.size, Math.abs(u));
+          mask = end * (1 - smoothstep(s.size * 0.4, s.size * 1.15, Math.abs(v)));
+          break;
+        }
+        case "crater": {
+          mask = 1 - smoothstep(s.size * 0.55, s.size * 0.95, r);
+          break;
+        }
+        case "caldera": {
+          mask = 1 - smoothstep(s.size * 0.3, s.size * 0.52, r);
+          tint = new THREE.Color(0xff5a1a);
+          c.lerp(tint, Math.min(1, mask * 0.9));
+          continue;
+        }
+        case "spots": {
+          // Occator's bright spots: a bright heart and two companions,
+          // straight from the Dawn photographs of the crater floor.
+          const spot = (ox: number, oz: number, w: number) =>
+            Math.exp(-(((Math.hypot(u - ox, v - oz)) / w) ** 2));
+          mask = Math.min(1,
+            spot(0, 0, s.size * 0.30) +
+            0.75 * spot(s.size * 0.38, s.size * 0.15, s.size * 0.15) +
+            0.75 * spot(-s.size * 0.30, -s.size * 0.28, s.size * 0.15));
+          tint = new THREE.Color(0xffffff);
+          c.lerp(tint, Math.min(1, mask * 0.85));
+          continue;
+        }
+        case "mare":
+        case "heart": {
+          mask = 1 - smoothstep(s.size * 0.7, s.size, r);
+          break;
+        }
+        case "darkcap": {
+          mask = 1 - smoothstep(s.size * 0.8, s.size, r);
+          break;
+        }
+        case "grove":
+        case "geyser": {
+          mask = Math.exp(-(((r / (s.size * 0.85)) ** 2)));
+          break;
+        }
+        default:
+          break;
+      }
+      if (tint && mask > 0) {
+        c.lerp(tint, Math.min(1, mask * (s.tintAmt ?? 0.6)));
+      }
+    }
   }
 
   private buildWorld(rnd: () => number) {
@@ -309,13 +698,27 @@ export class SurfaceWorld {
       else if (frac < 0.82) tmpC.copy(cHigh);
       else tmpC.copy(cPeak);
       const jitter = 0.92 + 0.16 * ((Math.sin(n.x * 91.7 + n.y * 57.3 + n.z * 73.9) + 1) / 2);
-      colors.set([tmpC.r * jitter, tmpC.g * jitter, tmpC.b * jitter], i * 3);
+      tmpC.multiplyScalar(jitter);
+      // The discovery features tint their own ground (see
+      // applyFeatureTints) on top of the height bands.
+      this.applyFeatureTints(n.x, n.y, n.z, tmpC);
+      colors.set([tmpC.r, tmpC.g, tmpC.b], i * 3);
     }
     geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
+    // The ground wears its photograph (see the texture note at the
+    // top of the file): grass on Earth, rock on the rocky worlds,
+    // cracked ice on the icy ones — multiplied by the vertex colours
+    // and lifted by the palette's boost, with the same photo as a
+    // bump map so the grain catches the light.
+    const gtex = groundTexture(GROUND_URL[pal.ground], 40, 20);
     const terrain = new THREE.Mesh(
       geo,
-      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }),
+      new THREE.MeshStandardMaterial({
+        vertexColors: true, roughness: 1, metalness: 0,
+        map: gtex, bumpMap: gtex, bumpScale: pal.ground === "grass" ? 0.5 : 1.1,
+        color: new THREE.Color(pal.boost, pal.boost, pal.boost),
+      }),
     );
     scene.add(terrain);
     this.disposables.push(geo, terrain.material as THREE.Material);
@@ -350,6 +753,7 @@ export class SurfaceWorld {
     this.buildScatter(rnd);
     this.buildShuttleProp();
     this.buildBeacons();
+    this.buildFeatureProps(rnd);
   }
 
   private buildScatter(rnd: () => number) {
@@ -390,12 +794,22 @@ export class SurfaceWorld {
     if (pal.scatter === "pine") {
       const coneGeo = new THREE.ConeGeometry(1.6, 5.2, 7);
       coneGeo.translate(0, 3.4, 0);
-      const coneMat = new THREE.MeshStandardMaterial({ color: pal.scatterColor, roughness: 1 });
+      // The planet game's foliage photograph on the pines — dark
+      // canopy green, lifted so the photo's own shading survives the
+      // multiply (its mean is ~0.14 luminance).
+      const coneMat = new THREE.MeshStandardMaterial({
+        map: groundTexture(FOLIAGE_TEXTURE, 1, 1), roughness: 1,
+        color: new THREE.Color(1.7, 2.0, 1.7),
+      });
       place(new THREE.InstancedMesh(coneGeo, coneMat, 420), 420, waterFrac + 0.03, 0.8, 1.7);
     }
     const rockGeo = new THREE.DodecahedronGeometry(1.1);
+    // Boulders wear the rock photograph too, tinted by the palette's
+    // scatter colour and lifted by the same ~2.6 the ground needed.
     const rockMat = new THREE.MeshStandardMaterial({
-      color: pal.scatter === "pine" ? pal.scatterAccent : pal.scatterColor,
+      map: pal.scatter === "crystal" ? null : groundTexture(ROCK_TEXTURE, 1, 1),
+      color: new THREE.Color(pal.scatter === "pine" ? pal.scatterAccent : pal.scatterColor)
+        .multiplyScalar(pal.scatter === "crystal" ? 1 : 2.6),
       roughness: 1,
       emissive: pal.scatter === "crystal" ? 0x3d7ea6 : 0x000000,
       emissiveIntensity: pal.scatter === "crystal" ? 0.5 : 0,
@@ -440,15 +854,11 @@ export class SurfaceWorld {
   }
 
   private buildBeacons() {
-    const { east, north } = this.tangentsFor(this.landingNormal);
-    const dirs = [
-      this.landingNormal.clone().addScaledVector(east, Math.tan(0.5)).normalize(),
-      this.landingNormal.clone()
-        .addScaledVector(east, -Math.tan(0.62))
-        .addScaledVector(north, -Math.tan(0.62))
-        .normalize(),
-    ];
-    dirs.forEach((dir, index) => {
+    // The beacons stand at the heart of the sculpted features (the
+    // frames' anchors) — the beam marks the landform; it no longer
+    // has to be the landform.
+    this.featureFrames.forEach((frame, index) => {
+      const dir = frame.anchor;
       const group = new THREE.Group();
       const r = this.radiusAt(dir);
       group.position.copy(dir).multiplyScalar(r);
@@ -478,6 +888,103 @@ export class SurfaceWorld {
       this.disposables.push(beam.geometry, beamMat, gem.geometry, gemMat);
       this.beacons.push({ normal: dir, index, found: false, group, gem });
     });
+  }
+
+  /** The props a sculpted feature needs beyond shaped ground: a
+   *  lake's water disc in its basin, a caldera's lava pool, a
+   *  geyser's plume, and the grove's dense stand of pines. */
+  private buildFeatureProps(rnd: () => number) {
+    const pal = this.palette;
+    const zAxis = new THREE.Vector3(0, 0, 1);
+    const yAxis = new THREE.Vector3(0, 1, 0);
+    for (const f of this.featureFrames) {
+      const s = f.spec;
+      const anchor = f.anchor;
+      if (s.kind === "lake") {
+        // Water pooled in the sculpted basin: the disc floats a
+        // little above the basin floor the height field carved.
+        const floorFrac = this.heightFrac(anchor.x, anchor.y, anchor.z);
+        const levelFrac = floorFrac + s.height * 0.38;
+        const discGeo = new THREE.CircleGeometry(s.size * R * 0.74, 40);
+        const discMat = new THREE.MeshStandardMaterial({
+          color: pal.waterColor, transparent: true, opacity: 0.92,
+          roughness: 0.25, metalness: 0.1,
+        });
+        const disc = new THREE.Mesh(discGeo, discMat);
+        disc.quaternion.setFromUnitVectors(zAxis, anchor);
+        disc.position.copy(anchor).multiplyScalar(R + (levelFrac - BASE_FRAC) * TERRAIN_H + 0.15);
+        this.scene.add(disc);
+        this.disposables.push(discGeo, discMat);
+      } else if (s.kind === "caldera") {
+        // Loki Patera's lava lake: a glowing pool on the caldera
+        // floor, pulsing slowly in frame().
+        const floorFrac = this.heightFrac(anchor.x, anchor.y, anchor.z);
+        const discGeo = new THREE.CircleGeometry(s.size * R * 0.45, 32);
+        const discMat = new THREE.MeshBasicMaterial({ color: 0xff6a22 });
+        const disc = new THREE.Mesh(discGeo, discMat);
+        disc.quaternion.setFromUnitVectors(zAxis, anchor);
+        disc.position.copy(anchor).multiplyScalar(R + (floorFrac - BASE_FRAC) * TERRAIN_H + 0.2);
+        this.scene.add(disc);
+        this.disposables.push(discGeo, discMat);
+        this.lavaMats.push(discMat);
+      } else if (s.kind === "geyser") {
+        // A plume of ice vapour over the vent: two nested open cones,
+        // additive and faint, breathing in frame().
+        const group = new THREE.Group();
+        group.quaternion.setFromUnitVectors(yAxis, anchor);
+        group.position.copy(anchor).multiplyScalar(this.radiusAt(anchor) + 0.4);
+        const mats: THREE.MeshBasicMaterial[] = [];
+        for (const [rad, hgt, op] of [[2.4, 16, 0.26], [1.3, 11, 0.4]] as const) {
+          const geo = new THREE.ConeGeometry(rad, hgt, 12, 1, true);
+          geo.translate(0, hgt / 2, 0);
+          const mat = new THREE.MeshBasicMaterial({
+            color: 0xdff2ff, transparent: true, opacity: op,
+            blending: THREE.AdditiveBlending, depthWrite: false,
+            side: THREE.DoubleSide, fog: false,
+          });
+          const cone = new THREE.Mesh(geo, mat);
+          group.add(cone);
+          mats.push(mat);
+          this.disposables.push(geo, mat);
+        }
+        this.scene.add(group);
+        this.plumes.push({ group, mats, phase: rnd() * 6.28 });
+      } else if (s.kind === "grove") {
+        // Earth's "only known life": a dense stand of pines crowding
+        // the hill, far thicker than the scattered forest.
+        const coneGeo = new THREE.ConeGeometry(1.6, 5.2, 7);
+        coneGeo.translate(0, 3.4, 0);
+        const coneMat = new THREE.MeshStandardMaterial({
+          map: groundTexture(FOLIAGE_TEXTURE, 1, 1), roughness: 1,
+          color: new THREE.Color(1.7, 2.0, 1.7),
+        });
+        const mesh = new THREE.InstancedMesh(coneGeo, coneMat, 46);
+        const dummy = new THREE.Object3D();
+        let placed = 0;
+        let guard = 0;
+        while (placed < 46 && guard++ < 46 * 40) {
+          const dir = anchor.clone()
+            .addScaledVector(f.east, (rnd() * 2 - 1) * s.size * 0.62)
+            .addScaledVector(f.north, (rnd() * 2 - 1) * s.size * 0.62)
+            .normalize();
+          if (dir.angleTo(this.landingNormal) < 0.09) continue;
+          const frac = this.heightFrac(dir.x, dir.y, dir.z);
+          if (frac < (pal.water ?? 0) + 0.02) continue;
+          dummy.position.copy(dir).multiplyScalar(this.radiusAt(dir) - 0.2);
+          dummy.quaternion.setFromUnitVectors(yAxis, dir);
+          dummy.rotateY(rnd() * Math.PI * 2);
+          const sc = 0.9 + rnd() * 1.1;
+          dummy.scale.set(sc, sc * (0.85 + rnd() * 0.5), sc);
+          dummy.updateMatrix();
+          mesh.setMatrixAt(placed, dummy.matrix);
+          placed++;
+        }
+        mesh.count = placed;
+        mesh.instanceMatrix.needsUpdate = true;
+        this.scene.add(mesh);
+        this.disposables.push(coneGeo, coneMat);
+      }
+    }
   }
 
   // ------------------------------------------------------------ player math
@@ -604,6 +1111,18 @@ export class SurfaceWorld {
     this.updateTangents();
     this.updateCamera(dt);
 
+    // Geyser plumes breathe; lava pools pulse.
+    for (const p of this.plumes) {
+      p.group.scale.y = 1 + 0.16 * Math.sin(this.time * 2.2 + p.phase);
+      const glow = 0.8 + 0.25 * Math.sin(this.time * 3.7 + p.phase);
+      p.mats.forEach((m, i) => {
+        m.opacity = (i === 0 ? 0.26 : 0.4) * glow;
+      });
+    }
+    for (const m of this.lavaMats) {
+      m.color.setHex(0xff6a22).multiplyScalar(0.85 + 0.2 * Math.sin(this.time * 2.6));
+    }
+
     // Beacons: bob, spin, and collect on arrival.
     for (const b of this.beacons) {
       if (b.found) continue;
@@ -617,6 +1136,37 @@ export class SurfaceWorld {
         this.events.onDiscoveryFound(b.index);
       }
     }
+  }
+
+  /**
+   * For the surface map: each discovery site's bearing and angular
+   * distance relative to where the walker faces (bearing 0 = straight
+   * ahead, positive = to the right), and the same for the landing
+   * site, where the shuttle waits.
+   */
+  navInfo(): {
+    sites: { index: number; bearing: number; dist: number; found: boolean }[];
+    home: { bearing: number; dist: number };
+  } {
+    const { east, north } = this.tangentsFor(this.playerNormal);
+    const headFwd = new THREE.Vector3()
+      .addScaledVector(north, Math.cos(this.sphereYaw))
+      .addScaledVector(east, Math.sin(this.sphereYaw));
+    const headRight = new THREE.Vector3()
+      .addScaledVector(north, Math.sin(this.sphereYaw))
+      .addScaledVector(east, -Math.cos(this.sphereYaw));
+    const rel = (t: THREE.Vector3): { bearing: number; dist: number } => {
+      const p = this.playerNormal;
+      const dist = Math.acos(Math.max(-1, Math.min(1, p.dot(t))));
+      const proj = t.clone().addScaledVector(p, -p.dot(t));
+      if (proj.lengthSq() < 1e-8) return { bearing: 0, dist };
+      proj.normalize();
+      return { bearing: Math.atan2(proj.dot(headRight), proj.dot(headFwd)), dist };
+    };
+    return {
+      sites: this.beacons.map((b) => ({ index: b.index, found: b.found, ...rel(b.normal) })),
+      home: rel(this.landingNormal),
+    };
   }
 
   setAspect(aspect: number) {
