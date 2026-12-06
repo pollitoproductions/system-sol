@@ -13,23 +13,29 @@ import * as THREE from "three";
 import type { BodyDef } from "./planets";
 import { buildShipModel } from "./shipModel";
 import {
+  BARK_TEXTURE,
   FOLIAGE_TEXTURE,
   GRASS_TEXTURE,
   ICE_TEXTURE,
   ROCK_TEXTURE,
+  WATER_TEXTURE,
 } from "./textures";
 
 // ---------------------------------------------------------------------
 // Ground textures: real photographs, packed as text (see
-// DATA-PLAN.md). The four tiles live in ./textures.ts as base64 data
+// DATA-PLAN.md). The tiles live in ./textures.ts as base64 data
 // URIs — no binary image files ship with the artifact, so the
 // text-only repo push carries them as source, the same way the
-// planet game carries its textures. The grass, foliage and rock
-// tiles are the Vocabulario Español planet game's own surface
-// textures (512×512 mirror-tiled photographs, lifted from the class
-// build's game.html at the player's request); the ice tile is an
-// aerial photograph of Lake Baikal's cracked ice sheet. All four
-// tile seamlessly under mirrored repeat.
+// planet game carries its textures. The grass, foliage, rock,
+// water and bark tiles are the Vocabulario Español planet game's
+// own surface textures (512×512 mirror-tiled photographs, lifted
+// from the class build's game.html at the player's request); the
+// ice tile is an aerial photograph of Lake Baikal's cracked ice
+// sheet. All tile seamlessly under mirrored repeat. The water
+// tile is the planet game's liquid-water photograph: on Earth it
+// skins the sea sphere and the discovery lake, the way the planet
+// game skins its own lakes (white tint, repeat 24×12). The bark
+// tile skins the pine trunks, as it does every trunk there.
 //
 // A texture MULTIPLIES the terrain's vertex colours, and the photos
 // are not equally bright — the grass averages ~0.79 luminance, the ice
@@ -735,10 +741,18 @@ export class SurfaceWorld {
     this.disposables.push(geo, terrain.material as THREE.Material);
 
     // Water / methane lakes: a smooth sphere at the water level.
+    // Earth's sea wears the planet game's liquid-water photograph
+    // (white tint, its own 24×12 repeat, near-opaque with a low
+    // roughness so the light sheens off it like liquid); Titan's
+    // methane keeps its flat dark tint.
     if (pal.water !== null) {
       const wGeo = new THREE.SphereGeometry(R + (pal.water - BASE_FRAC) * TERRAIN_H + 0.4, 96, 64);
+      const isEarth = this.def.id === "earth";
       const wMat = new THREE.MeshStandardMaterial({
-        color: pal.waterColor, transparent: true, opacity: 0.88, roughness: 0.3, metalness: 0.1,
+        map: isEarth ? groundTexture(WATER_TEXTURE, 24, 12) : null,
+        color: isEarth ? 0xffffff : pal.waterColor,
+        transparent: true, opacity: isEarth ? 0.92 : 0.88,
+        roughness: isEarth ? 0.18 : 0.3, metalness: 0.1,
       });
       const water = new THREE.Mesh(wGeo, wMat);
       scene.add(water);
@@ -767,17 +781,43 @@ export class SurfaceWorld {
     this.buildFeatureProps(rnd);
   }
 
+  /** A pine, planet-game style: a bark-skinned trunk rooted at the
+   *  geometry origin — base at y = 0, sunk into the ground by the
+   *  placement offset — with the foliage cone seated over its top.
+   *  The old lone cone floated: translated up 3.4 with a 5.2 height
+   *  its base hovered ~0.6 above the soil with nothing under it.
+   *  Here the trunk spans 0–2.6 and the cone 1.4–6.6, so a clear
+   *  length of trunk stands on the ground below the canopy. The
+   *  foliage and bark are the planet game's own photographs, the
+   *  bark lifted warm so its furrows survive the multiply. */
+  private pineParts() {
+    const trunkGeo = new THREE.CylinderGeometry(0.22, 0.4, 2.6, 6);
+    trunkGeo.translate(0, 1.3, 0);
+    const coneGeo = new THREE.ConeGeometry(1.6, 5.2, 7);
+    coneGeo.translate(0, 4.0, 0);
+    const trunkMat = new THREE.MeshStandardMaterial({
+      map: groundTexture(BARK_TEXTURE, 2, 1), roughness: 1,
+      color: new THREE.Color(1.8, 1.6, 1.4),
+    });
+    const coneMat = new THREE.MeshStandardMaterial({
+      map: groundTexture(FOLIAGE_TEXTURE, 1, 1), roughness: 1,
+      color: new THREE.Color(1.7, 2.0, 1.7),
+    });
+    return { trunkGeo, coneGeo, trunkMat, coneMat };
+  }
+
   private buildScatter(rnd: () => number) {
     const pal = this.palette;
     const dummy = new THREE.Object3D();
     const up = new THREE.Vector3(0, 1, 0);
     const place = (
-      mesh: THREE.InstancedMesh,
+      mesh: THREE.InstancedMesh | THREE.InstancedMesh[],
       count: number,
       minFrac: number,
       sMin: number,
       sMax: number,
     ) => {
+      const meshes = Array.isArray(mesh) ? mesh : [mesh];
       let placed = 0;
       let guard = 0;
       while (placed < count && guard++ < count * 30) {
@@ -792,27 +832,29 @@ export class SurfaceWorld {
         const s = sMin + rnd() * (sMax - sMin);
         dummy.scale.set(s, s * (0.8 + rnd() * 0.5), s);
         dummy.updateMatrix();
-        mesh.setMatrixAt(placed, dummy.matrix);
+        for (const m of meshes) m.setMatrixAt(placed, dummy.matrix);
         placed++;
       }
-      mesh.count = placed;
-      mesh.instanceMatrix.needsUpdate = true;
-      this.scene.add(mesh);
-      this.disposables.push(mesh.geometry, mesh.material as THREE.Material);
+      for (const m of meshes) {
+        m.count = placed;
+        m.instanceMatrix.needsUpdate = true;
+        this.scene.add(m);
+        this.disposables.push(m.geometry, m.material as THREE.Material);
+      }
     };
 
     const waterFrac = pal.water ?? 0;
     if (pal.scatter === "pine") {
-      const coneGeo = new THREE.ConeGeometry(1.6, 5.2, 7);
-      coneGeo.translate(0, 3.4, 0);
-      // The planet game's foliage photograph on the pines — dark
-      // canopy green, lifted so the photo's own shading survives the
-      // multiply (its mean is ~0.14 luminance).
-      const coneMat = new THREE.MeshStandardMaterial({
-        map: groundTexture(FOLIAGE_TEXTURE, 1, 1), roughness: 1,
-        color: new THREE.Color(1.7, 2.0, 1.7),
-      });
-      place(new THREE.InstancedMesh(coneGeo, coneMat, 420), 420, waterFrac + 0.03, 0.8, 1.7);
+      // Trunk and canopy share every placement matrix, so each pine
+      // stands on its own trunk, rooted 0.2 into the ground.
+      const { trunkGeo, coneGeo, trunkMat, coneMat } = this.pineParts();
+      place(
+        [
+          new THREE.InstancedMesh(trunkGeo, trunkMat, 420),
+          new THREE.InstancedMesh(coneGeo, coneMat, 420),
+        ],
+        420, waterFrac + 0.03, 0.8, 1.7,
+      );
     }
     const rockGeo = new THREE.DodecahedronGeometry(1.1);
     // Boulders wear the rock photograph too, tinted by the palette's
@@ -914,12 +956,17 @@ export class SurfaceWorld {
       if (s.kind === "lake") {
         // Water pooled in the sculpted basin: the disc floats a
         // little above the basin floor the height field carved.
+        // Earth's lake wears the same liquid-water photograph as
+        // its sea; Titan's methane lake keeps its flat tint.
         const floorFrac = this.heightFrac(anchor.x, anchor.y, anchor.z);
         const levelFrac = floorFrac + s.height * 0.38;
         const discGeo = new THREE.CircleGeometry(s.size * R * 0.74, 40);
+        const isEarth = this.def.id === "earth";
         const discMat = new THREE.MeshStandardMaterial({
-          color: pal.waterColor, transparent: true, opacity: 0.92,
-          roughness: 0.25, metalness: 0.1,
+          map: isEarth ? groundTexture(WATER_TEXTURE, 3, 3) : null,
+          color: isEarth ? 0xffffff : pal.waterColor,
+          transparent: true, opacity: 0.92,
+          roughness: isEarth ? 0.18 : 0.25, metalness: 0.1,
         });
         const disc = new THREE.Mesh(discGeo, discMat);
         disc.quaternion.setFromUnitVectors(zAxis, anchor);
@@ -962,14 +1009,11 @@ export class SurfaceWorld {
         this.plumes.push({ group, mats, phase: rnd() * 6.28 });
       } else if (s.kind === "grove") {
         // Earth's "only known life": a dense stand of pines crowding
-        // the hill, far thicker than the scattered forest.
-        const coneGeo = new THREE.ConeGeometry(1.6, 5.2, 7);
-        coneGeo.translate(0, 3.4, 0);
-        const coneMat = new THREE.MeshStandardMaterial({
-          map: groundTexture(FOLIAGE_TEXTURE, 1, 1), roughness: 1,
-          color: new THREE.Color(1.7, 2.0, 1.7),
-        });
+        // the hill, far thicker than the scattered forest — the same
+        // trunked pines as the scattered forest (see pineParts).
+        const { trunkGeo, coneGeo, trunkMat, coneMat } = this.pineParts();
         const mesh = new THREE.InstancedMesh(coneGeo, coneMat, 46);
+        const trunkMesh = new THREE.InstancedMesh(trunkGeo, trunkMat, 46);
         const dummy = new THREE.Object3D();
         let placed = 0;
         let guard = 0;
@@ -988,12 +1032,16 @@ export class SurfaceWorld {
           dummy.scale.set(sc, sc * (0.85 + rnd() * 0.5), sc);
           dummy.updateMatrix();
           mesh.setMatrixAt(placed, dummy.matrix);
+          trunkMesh.setMatrixAt(placed, dummy.matrix);
           placed++;
         }
         mesh.count = placed;
         mesh.instanceMatrix.needsUpdate = true;
+        trunkMesh.count = placed;
+        trunkMesh.instanceMatrix.needsUpdate = true;
         this.scene.add(mesh);
-        this.disposables.push(coneGeo, coneMat);
+        this.scene.add(trunkMesh);
+        this.disposables.push(coneGeo, coneMat, trunkGeo, trunkMat);
       }
     }
   }
