@@ -97,7 +97,7 @@ function SurfaceMap({ engineRef }: { engineRef: React.RefObject<ExplorerEngine |
     return () => cancelAnimationFrame(raf);
   }, [engineRef]);
   return (
-    <div className="pointer-events-none absolute bottom-4 left-4">
+    <div className="surface-map pointer-events-none absolute right-3 top-full mt-2">
       <canvas
         ref={canvasRef}
         width={132}
@@ -866,6 +866,13 @@ export function App() {
                 </button>
               </div>
             )}
+            {/* The surface map hangs in the upper right, just under
+                this band (top-full = below the banner and the button
+                row, however tall they wrap) — clear of the JUMP/RUN
+                buttons at the bottom right and of the walking view's
+                centre. It renders inside the band so its top edge
+                always tracks the band's bottom edge. */}
+            <SurfaceMap engineRef={engineRef} />
           </div>
           <button
             type="button"
@@ -875,7 +882,6 @@ export function App() {
           >
             JUMP
           </button>
-          <SurfaceMap engineRef={engineRef} />
           <button
             type="button"
             aria-label="Sprint — hold to run; slide off the button to steer while running"
@@ -902,14 +908,28 @@ export function App() {
             </p>
             <div className="mt-3 flex gap-2">
               {surfaceFound >= 2 ? (
-                <button
-                  type="button"
-                  aria-label={`Take off from ${foundCard.body.name}`}
-                  onClick={doTakeoff}
-                  className="flex-1 bg-[#f2b544] px-4 py-3 font-mono text-sm font-bold tracking-widest text-[#04060d]"
-                >
-                  ▲ TAKE OFF
-                </button>
+                <>
+                  <button
+                    type="button"
+                    aria-label={`Take off from ${foundCard.body.name}`}
+                    onClick={doTakeoff}
+                    className="flex-1 bg-[#f2b544] px-4 py-3 font-mono text-sm font-bold tracking-widest text-[#04060d]"
+                  >
+                    ▲ TAKE OFF
+                  </button>
+                  {/* Both discoveries logged — but leaving is a
+                      choice, not an eviction: the player can close
+                      the card and keep walking the surface. TAKE OFF
+                      stays in the top band whenever they want it. */}
+                  <button
+                    type="button"
+                    aria-label="Keep exploring the surface"
+                    onClick={() => setFoundCard(null)}
+                    className="flex-1 border border-[#6fd8e7]/60 px-4 py-3 font-mono text-sm font-bold tracking-widest text-[#6fd8e7]"
+                  >
+                    KEEP EXPLORING
+                  </button>
+                </>
               ) : (
                 <button
                   type="button"
@@ -1285,7 +1305,7 @@ export function App() {
                 <li>· LEFT STICK / WASD — walk · DRAG — look around</li>
                 <li>· SPACE / JUMP — hop (floatier on small worlds) · RUN — hold to sprint</li>
                 <li>· Keep holding RUN and slide your finger off it to steer while you run</li>
-                <li>· Each discovery is the real landform — the mountain, canyon, crater — with a light beam over it; the SURFACE MAP (bottom left) shows where both sites and your shuttle are</li>
+                <li>· Each discovery is the real landform — the mountain, canyon, crater — with a light beam over it; the SURFACE MAP (upper right) shows where both sites and your shuttle are</li>
               </ul>
             </div>
           </div>
@@ -1532,6 +1552,11 @@ export function App() {
            unlayered rule beats the Tailwind py-2 top padding.) */
         .surface-banner { padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
 
+        /* The surface map hangs at the upper right under the top
+           band; like the round buttons it stands off the right
+           safe-area inset so it never tucks under a notch. */
+        .surface-map { margin-right: env(safe-area-inset-right, 0px); }
+
         /* Short landscape screens — a phone on its side is only
            ~360–430px tall. At full size the HUD spends that height
            like a portrait screen (132px mini-map, a three-line
@@ -1613,6 +1638,11 @@ export function App() {
           .map-desc { display: none; }
           .start-card { max-width: 620px; padding: 14px 18px; }
           .surface-banner { padding-top: calc(6px + env(safe-area-inset-top, 0px)); padding-bottom: 6px; }
+          /* Landscape: the surface map shrinks like the flight
+             mini-map, so the upper right spends less of the short
+             screen. The canvas scales down; its drawing is a plan
+             view, so it stays legible. */
+          .surface-map canvas { width: 92px; height: 92px; }
         }
       `}</style>
     </div>
