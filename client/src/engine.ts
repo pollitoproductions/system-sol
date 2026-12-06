@@ -1080,6 +1080,11 @@ export class ExplorerEngine {
   private orbitLines: THREE.Line[] = [];
   private sun!: THREE.Mesh;
   private clouds?: THREE.Mesh;
+  /** Wind drift accumulated on top of Earth's spin (radians): the
+   *  cloud shell copies the land's rotation every frame and adds only
+   *  this, so clouds stay glued to the continents with a bare hint of
+   *  independent drift, the way real clouds ride the rotating air. */
+  private cloudDrift = 0;
   private belt!: THREE.InstancedMesh;
 
   // Shuttle state — Generation Ship model: yaw/pitch are the truth.
@@ -1694,7 +1699,19 @@ export class ExplorerEngine {
       node.group.position.copy(local);
       node.mesh.rotation.y += dt * 0.15;
     }
-    if (this.clouds) this.clouds.rotation.y += dt * 0.05;
+    if (this.clouds) {
+      // Clouds spin WITH the land: copy Earth's mesh rotation exactly,
+      // then add a whisper of wind drift (0.004 rad/s against the
+      // land's 0.15 — under 3%, a full drift revolution takes ~26
+      // minutes of watching). The old code turned the shell at a flat
+      // third of the land's speed, so the continents slid underneath
+      // nearly-still clouds.
+      this.cloudDrift += dt * 0.004;
+      const earthMesh = this.nodes.get("earth")?.mesh;
+      this.clouds.rotation.y =
+        (earthMesh ? earthMesh.rotation.y : this.clouds.rotation.y) +
+        this.cloudDrift;
+    }
     if (this.belt) this.belt.rotation.y += dt * this.timeWarp * 0.004;
     this.sun.rotation.y += dt * 0.01;
   }
