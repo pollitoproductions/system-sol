@@ -2220,6 +2220,20 @@ export class ExplorerEngine {
   takeOff() {
     const body = this.landedBody;
     if (!body || this.mode !== "surface") return;
+    // Takeoff puts you back in STEER mode. Orbit capture drops
+    // you into LOOK automatically (so admiring a world can't
+    // steer you out of its orbit), and that setting otherwise
+    // survives the landing and the walk — so you'd lift off
+    // dragging the camera when you meant to steer. Reset the
+    // LOOK offsets too, the same way the toggle does when it
+    // switches to STEER, so the chase camera starts dead behind
+    // the nose.
+    this.camYaw = 0;
+    this.camPitch = 0;
+    if (this.lookSteer !== "steer") {
+      this.lookSteer = "steer";
+      this.events.onLookSteerChange("steer");
+    }
     this.surface?.dispose();
     this.surface = null;
     const center = body.group.position.clone();
