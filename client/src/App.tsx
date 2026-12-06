@@ -852,19 +852,19 @@ export function App() {
       {mode === "map" && (
         <div className="pointer-events-none absolute inset-0 flex flex-col justify-between">
           <div className="flex items-stretch justify-between px-4 pt-[calc(env(safe-area-inset-top,0px)+1.75rem)] pl-safe pr-safe">
-            <div className="pointer-events-auto border border-[#22314d] bg-[#04060d]/85 px-2.5 py-1.5">
+            <div className="pointer-events-auto border border-[#22314d] bg-[#04060d]/85 px-3 py-2">
               <div className="flex items-baseline gap-2 whitespace-nowrap">
-                <span className="font-mono text-[10px] leading-none tracking-[0.25em] text-[#6fd8e7]">SYSTEM MAP</span>
+                <span className="font-mono text-[13px] leading-none font-bold tracking-[0.22em] text-[#6fd8e7]">SYSTEM MAP</span>
               </div>
-              <div className="map-desc mt-1 text-[10px] leading-none text-[#c6d2e4]">
+              <div className="map-desc mt-1.5 text-[12px] leading-snug text-[#c6d2e4]">
                 Drag to look · pinch or scroll to zoom where you point · tap a world to mark it.
               </div>
-              <div className="mt-1.5 flex gap-1.5">
+              <div className="mt-2 flex gap-1.5">
                 <button
                   type="button"
                   aria-label="Zoom map in one step"
                   onClick={() => eng()?.zoomMapStep("in")}
-                  className="min-h-7 border border-[#22314d] px-2 py-1 font-mono text-[12px] font-bold text-[#c6d2e4]"
+                  className="min-h-8 border border-[#22314d] px-2.5 py-1 font-mono text-[15px] font-bold text-[#c6d2e4]"
                 >
                   +
                 </button>
@@ -872,7 +872,7 @@ export function App() {
                   type="button"
                   aria-label="Zoom map out one step"
                   onClick={() => eng()?.zoomMapStep("out")}
-                  className="min-h-7 border border-[#22314d] px-2 py-1 font-mono text-[12px] font-bold text-[#c6d2e4]"
+                  className="min-h-8 border border-[#22314d] px-2.5 py-1 font-mono text-[15px] font-bold text-[#c6d2e4]"
                 >
                   −
                 </button>
