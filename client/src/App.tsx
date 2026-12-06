@@ -857,12 +857,11 @@ export function App() {
             <div className="pointer-events-auto border border-[#22314d] bg-[#04060d]/85 px-3 py-2">
               <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">SYSTEM MAP</div>
               <div className="map-desc mt-0.5 max-w-[240px] text-[12px] text-[#c6d2e4]">
-                Drag to rotate · pinch or scroll to zoom — the zoom dives toward the spot under
-                your fingers, so you can zoom right into any world. Tap a planet — or pick one
-                below — to centre the zoom on it and follow it as it orbits.
+                Drag to look around. Pinch, scroll, or tap + / − to zoom. Tap a world — or pick
+                one below — to centre on it.
               </div>
               <div className="mt-2 font-mono text-[11px] tracking-widest text-[#8fa3bf]">
-                ZOOM CENTRED ON:{" "}
+                CENTRED ON:{" "}
                 <span className="text-[#eef2ff]">
                   {mapFocus?.type === "body"
                     ? mapFocus.body.name.toUpperCase()
@@ -889,19 +888,6 @@ export function App() {
                 </button>
                 <button
                   type="button"
-                  aria-label="Centre map zoom on the Sun"
-                  aria-pressed={mapFocus?.type === "sun"}
-                  onClick={() => eng()?.focusMapSun()}
-                  className={`border px-2.5 py-2 font-mono text-[11px] tracking-widest ${
-                    mapFocus?.type === "sun"
-                      ? "border-[#6fd8e7] bg-[#6fd8e7] text-[#04060d]"
-                      : "border-[#22314d] text-[#c6d2e4]"
-                  }`}
-                >
-                  SUN
-                </button>
-                <button
-                  type="button"
                   aria-label="Centre map zoom on your shuttle"
                   aria-pressed={mapFocus?.type === "ship"}
                   onClick={() => eng()?.focusMapShip()}
@@ -912,6 +898,22 @@ export function App() {
                   }`}
                 >
                   YOUR SHUTTLE
+                </button>
+                <button
+                  type="button"
+                  aria-label="Zoom map in one step"
+                  onClick={() => eng()?.zoomMapStep("in")}
+                  className="border border-[#22314d] px-3 py-2 font-mono text-[13px] font-bold tracking-widest text-[#c6d2e4]"
+                >
+                  +
+                </button>
+                <button
+                  type="button"
+                  aria-label="Zoom map out one step"
+                  onClick={() => eng()?.zoomMapStep("out")}
+                  className="border border-[#22314d] px-3 py-2 font-mono text-[13px] font-bold tracking-widest text-[#c6d2e4]"
+                >
+                  −
                 </button>
               </div>
             </div>

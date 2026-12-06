@@ -28,15 +28,19 @@
 //    mode a drag turns the camera only and never steers; in STEER
 //    mode a drag steers the ship and the camera offsets never move.
 //
-// Map mode: OrbitControls (pinch / two-finger zoom, drag to rotate).
-// Zoom runs at double speed and, with no centre locked, dives toward
-// the spot under your fingers (zoomToCursor) instead of tunnelling
-// into the Sun — the system is so spread out now that a Sun-anchored
-// zoom could never reach a planet at all. Tap a world (or pick one
-// from the list) and the controls re-centre on it, land close, let
-// pinch get down to just above its surface, and follow it along its
-// orbit. Buttons in the map panel re-centre on the Sun, the shuttle,
-// or the whole system instead.
+// Map mode: OrbitControls, deliberately calmed down at the player's
+// call ("simplified, and it is quite touchy"). One finger drags to
+// rotate — slowly, and only within a tilt band, so the view can't
+// flip under the plane or spin away. Pinch / scroll zooms straight
+// toward whatever the view is centred on (never toward the spot
+// under your fingers: zoomToCursor's dive made every pinch lurch
+// sideways), at one gentle fixed speed, and panning is OFF, so no
+// gesture can slide the system off-screen and lose it. The panel's
+// + / − buttons zoom in steps for anyone who'd rather not pinch at
+// all. Tap a world (or pick one from the list) and the controls
+// re-centre on it, land close, let pinch get down to just above its
+// surface, and follow it along its orbit. Buttons in the map panel
+// re-centre on the shuttle or the whole system instead.
 //
 // Landing drops into the planet-game surface mode (surface.ts): a
 // walkable spherical world per body, first-person on foot, with the
@@ -1182,24 +1186,27 @@ export class ExplorerEngine {
 
     this.controls = new OrbitControls(this.mapCam, canvas);
     this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.08;
+    // Heavier damping + a halved rotate speed: the view eases to a
+    // stop instead of answering every tremor in the drag.
+    this.controls.dampingFactor = 0.16;
+    this.controls.rotateSpeed = 0.45;
     this.controls.minDistance = 60000;
     this.controls.maxDistance = 30000000;
     this.controls.enabled = false;
-    // The spread-out system spans a ~2000x range from the whole-system
-    // view down to a world's surface, so no single zoom speed serves
-    // both ends: fast enough to cross the system blows straight
-    // through a planet at close range. The speed therefore scales
-    // with distance (set per frame in the render loop, see there).
-    // Zoom-to-cursor makes a pinch or scroll DIVE toward the spot
-    // under your fingers instead of always tunnelling into the Sun:
-    // pinch over a planet and you fly down to it. While a focus is
-    // locked, setMapFocus turns cursor zoom off — the dive is already
-    // aimed at that world and the follow code owns the target. The
-    // zoom SPEED is set per frame in the render loop, scaled by the
-    // distance to the zoom target (see there).
-    this.controls.zoomSpeed = 1;
-    this.controls.zoomToCursor = true;
+    // Simplified map gestures (see the header note): no panning, so
+    // the centred world can never be slid off-screen and lost; the
+    // tilt stays inside a band (never top-down-flat, never under the
+    // plane looking up); and zoom runs at ONE gentle fixed speed
+    // straight at the centre of the view — no zoom-to-cursor dive,
+    // no per-distance speed scaling. Crossing the whole system takes
+    // a few more pinches than the old dive did, but every pinch goes
+    // exactly where the player expects, and the + / − panel buttons
+    // cover the long haul in steps.
+    this.controls.enablePan = false;
+    this.controls.minPolarAngle = 0.3;
+    this.controls.maxPolarAngle = 1.35;
+    this.controls.zoomSpeed = 0.6;
+    this.controls.zoomToCursor = false;
 
     this.buildScene();
     this.buildSticks();
@@ -1222,15 +1229,6 @@ export class ExplorerEngine {
         this.step(dt);
         if (this.mode === "map") {
           this.updateMapFollow();
-          // Zoom speed follows distance: fast when crossing the whole
-          // system, gentle when you're closing on one world — a fixed
-          // speed either crawls out here or blows straight through
-          // the planet you're trying to look at.
-          this.controls.zoomSpeed = THREE.MathUtils.clamp(
-            this.mapCam.position.distanceTo(this.controls.target) / 4000000,
-            0.4,
-            1.6,
-          );
           this.controls.update();
           this.renderView(this.scene, this.mapCam);
         } else if (this.mode === "surface" && this.surface) {
@@ -2284,10 +2282,9 @@ export class ExplorerEngine {
     this.mapFocusShip = ship;
     this.mapFocusSun = sun;
     this.mapFocusInit = false;
-    // With a locked centre the dive is already aimed at that world, so
-    // zoom goes straight at it; with no centre, zoom dives toward the
-    // spot under the player's fingers instead (see the constructor).
-    this.controls.zoomToCursor = !body && !ship && !sun;
+    // Zoom always runs straight at the controls target — the centred
+    // world, or the Sun at whole-system view — never toward the spot
+    // under the player's fingers (zoomToCursor stays off for good).
     if (body) this.events.onMapFocus({ type: "body", body: body.def });
     else if (ship) this.events.onMapFocus({ type: "ship" });
     else if (sun) this.events.onMapFocus({ type: "sun" });
@@ -2380,6 +2377,29 @@ export class ExplorerEngine {
     this.setMapFocus(null, true, false);
     this.mapFocusLast.copy(this.shipPos);
     this.mapFocusInit = true;
+    this.controls.update();
+  }
+
+  /**
+   * Step the map zoom by a fixed factor toward (in) or away from
+   * (out) whatever the view is centred on — the button alternative
+   * to pinching, for players who find the pinch touchy. Clamped to
+   * the controls' own distance limits, so a step at the surface or
+   * at whole-system range is a no-op rather than a jump.
+   */
+  zoomMapStep(dir: "in" | "out") {
+    if (this.mode !== "map") return;
+    const offset = this.mapCam.position.clone().sub(this.controls.target);
+    const dist = offset.length();
+    if (dist < 1) return;
+    const next = THREE.MathUtils.clamp(
+      dir === "in" ? dist * 0.55 : dist * 1.8,
+      this.controls.minDistance,
+      this.controls.maxDistance,
+    );
+    this.mapCam.position
+      .copy(this.controls.target)
+      .addScaledVector(offset.normalize(), next);
     this.controls.update();
   }
 
@@ -2539,7 +2559,10 @@ export class ExplorerEngine {
         ev.pointerId === this.mapTapStart.pointerId
       ) {
         const moved = Math.hypot(ev.clientX - this.mapTapStart.x, ev.clientY - this.mapTapStart.y);
-        if (moved < 6) this.pickAt(ev.clientX, ev.clientY);
+        // A tap tolerates a wobbly finger: up to 16px of drift still
+        // counts as a tap (the old 6px cutoff turned most real taps
+        // into tiny rotates and the pick never fired).
+        if (moved < 16) this.pickAt(ev.clientX, ev.clientY);
         this.mapTapStart = null;
       }
     };
