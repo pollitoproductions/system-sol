@@ -209,7 +209,10 @@ export interface ProximityInfo {
 
 export interface VelocityInfo {
   /** Shuttle speed in km/s — the Generation Ship readout's scale and
-   *  style: one plain number, always on while flying. */
+   *  style: one plain number, always on while flying. Display-only
+   *  REAL scale: expressed in the frame of the world the shuttle is
+   *  moving with, so riding with a planet reads that planet's true
+   *  orbital speed (see updateVelocityInfo). */
   speedKms: number;
   /** True while the gravity anchor is held (button, Space, or B). */
   anchoring: boolean;
@@ -233,6 +236,9 @@ export interface EngineEvents {
   onError: (message: string) => void;
 }
 
+/** Shared zero vector: a planet's "parent velocity" (it circles the
+ *  Sun, which stands still in the sim frame). Never mutated. */
+const ZERO_VEL = new THREE.Vector3(0, 0, 0);
 const orbitRadius = (au: number) => 800000 * Math.pow(au, 0.72);
 const displayRadius = (def: BodyDef) =>
   Math.max(2560, 8000 * Math.pow(def.radiusEarth, 0.62)) * (def.sizeScale ?? 1);
@@ -851,6 +857,13 @@ interface BodyNode {
   wobbleMoon?: BodyNode;
   /** World-space velocity (units/s), tracked so orbit capture can match it. */
   vel: THREE.Vector3;
+  /** The same motion expressed at REAL scale (km/s): this body's own
+   *  orbital velocity re-magnituded to its realOrbitKms, riding on its
+   *  parent's real velocity — so a planet's points along its sim
+   *  direction of travel at its true heliocentric speed, and a moon's
+   *  is its parent's true velocity plus its own true circling. Only
+   *  the velocity READOUT uses it; the physics never sees it. */
+  realVel: THREE.Vector3;
   prevPos: THREE.Vector3;
   prevInit: boolean;
 }
@@ -1488,6 +1501,7 @@ export class ExplorerEngine {
         angle: def.startAngle,
         orbitR: def.parent ? def.au : orbitRadius(def.au),
         vel: new THREE.Vector3(),
+        realVel: new THREE.Vector3(),
         prevPos: new THREE.Vector3(),
         prevInit: false,
       };
@@ -1722,6 +1736,23 @@ export class ExplorerEngine {
       } else if (dt > 0) {
         node.vel.copy(local).sub(node.prevPos).divideScalar(dt);
         node.prevPos.copy(local);
+      }
+      // The same motion at REAL scale (km/s), for the velocity
+      // readout only: take this frame's velocity relative to the
+      // parent (the Sun, for a planet), keep its direction, set its
+      // size to the body's real orbital speed, and ride it on the
+      // parent's real velocity. Parents are placed before their
+      // moons, so the parent's realVel is already this frame's.
+      // The physics never reads this — it only changes what the
+      // speedometer says.
+      {
+        const rel = new THREE.Vector3().copy(node.vel);
+        if (node.parentNode) rel.sub(node.parentNode.vel);
+        const len = rel.length();
+        if (len > 1e-6) rel.multiplyScalar(node.def.realOrbitKms / len);
+        else rel.set(0, 0, 0);
+        node.realVel.copy(rel);
+        if (node.parentNode) node.realVel.add(node.parentNode.realVel);
       }
       node.group.position.copy(local);
       node.mesh.rotation.y += dt * 0.15;
@@ -2072,11 +2103,51 @@ export class ExplorerEngine {
    * until the anchor kills it; the readout is what makes that visible.
    * Anchoring reads the same inputs the anchor itself does (button,
    * Space, B), so the HUD state can never disagree with the physics.
+   *
+   * The number is DISPLAY-ONLY real scale (the player's ask, Dec 6):
+   * the sim compresses every world's speed into a 5,000–7,700
+   * units/s band the drive can match, which made the old readout
+   * (units/s ÷ 1000) call Earth ~7 km/s when the real Earth flies
+   * at 29.8. So the readout now re-expresses the shuttle's velocity
+   * in the frame of the world it is moving with — the body whose
+   * sim velocity sits closest to the shuttle's, which is the
+   * captured body whenever one is held: that world's real velocity
+   * (realVel, tracked in placeBodies) plus the shuttle's motion
+   * relative to it, rescaled by the same real/sim ratio as the
+   * world's own circling. Riding with Earth reads ≈ 29.8 km/s,
+   * with Mercury ≈ 47.4, with Neptune ≈ 5.4; a shuttle at rest
+   * against the Sun reads exactly 0 in any frame. Nothing about
+   * the flight itself changes — same drift, same speeds, only
+   * the number on the glass is honest about the real system.
    */
   private updateVelocityInfo() {
     if (this.mode !== "flight") return;
     const anchoring = this.brakeHeld || this.keys.has(" ") || this.keys.has("b");
-    const speedKms = this.vel.length() / 1000;
+    let ref: BodyNode | null = null;
+    let refDiff = Infinity;
+    for (const node of this.nodes.values()) {
+      const d = this.vel.distanceToSquared(node.vel);
+      if (d < refDiff) {
+        refDiff = d;
+        ref = node;
+      }
+    }
+    let speedKms: number;
+    if (ref) {
+      // The reference world's own sim circling speed (around its
+      // parent, or the Sun) sets the local real/sim ratio.
+      const parentVel = ref.parentNode ? ref.parentNode.vel : ZERO_VEL;
+      const simOrbit = ref.vel.distanceTo(parentVel) / 1000;
+      const ratio = simOrbit > 1e-9 ? ref.def.realOrbitKms / simOrbit : 1;
+      const disp = new THREE.Vector3()
+        .copy(this.vel)
+        .sub(ref.vel)
+        .multiplyScalar(ratio / 1000)
+        .add(ref.realVel);
+      speedKms = disp.length();
+    } else {
+      speedKms = this.vel.length() / 1000;
+    }
     const key = `${anchoring ? "A" : "-"}|${Math.round(speedKms * 20)}`;
     if (key === this.lastVelKey) return;
     const now = performance.now();

@@ -17,6 +17,14 @@ export interface BodyDef {
   au: number;
   /** Orbital period in Earth years (for moons: days). */
   periodYears: number;
+  /** Real mean orbital speed in km/s — around the Sun for planets
+   *  and dwarfs, around the parent for moons (NASA planetary
+   *  factsheet values). The flight simulation compresses every
+   *  world's speed into a narrow band the drive can match (see
+   *  engine.ts), so this field is what the velocity READOUT is
+   *  scaled by: drifting along with a world shows that world's
+   *  real speed, even though nothing in the physics changes. */
+  realOrbitKms: number;
   /** Radius in Earth radii. */
   radiusEarth: number;
   /** Display-only diameter multiplier on top of the compressed
@@ -81,6 +89,7 @@ export const BODIES: BodyDef[] = [
     kind: "planet",
     au: 0.387,
     periodYears: 0.241,
+    realOrbitKms: 47.4,
     radiusEarth: 0.383,
     color: 0x9c8e82,
     landable: true,
@@ -103,6 +112,7 @@ export const BODIES: BodyDef[] = [
     kind: "planet",
     au: 0.723,
     periodYears: 0.615,
+    realOrbitKms: 35.0,
     radiusEarth: 0.949,
     color: 0xe6c87a,
     landable: false,
@@ -127,6 +137,7 @@ export const BODIES: BodyDef[] = [
     kind: "planet",
     au: 1.0,
     periodYears: 1.0,
+    realOrbitKms: 29.8,
     radiusEarth: 1.0,
     color: 0x3f7fd1,
     landable: true,
@@ -150,6 +161,7 @@ export const BODIES: BodyDef[] = [
     parent: "earth",
     au: 112000,
     periodYears: 27.3 / 365.25,
+    realOrbitKms: 1.02,
     radiusEarth: 0.272,
     color: 0xbdbdb4,
     landable: true,
@@ -172,6 +184,7 @@ export const BODIES: BodyDef[] = [
     kind: "planet",
     au: 1.524,
     periodYears: 1.881,
+    realOrbitKms: 24.1,
     radiusEarth: 0.532,
     color: 0xc1613b,
     landable: true,
@@ -194,6 +207,7 @@ export const BODIES: BodyDef[] = [
     kind: "dwarf",
     au: 2.767,
     periodYears: 4.6,
+    realOrbitKms: 17.9,
     radiusEarth: 0.0737,
     color: 0x9a8f83,
     landable: true,
@@ -216,6 +230,7 @@ export const BODIES: BodyDef[] = [
     kind: "planet",
     au: 5.203,
     periodYears: 11.86,
+    realOrbitKms: 13.1,
     radiusEarth: 11.21,
     sizeScale: 2,
     color: 0xd8b48f,
@@ -242,6 +257,7 @@ export const BODIES: BodyDef[] = [
     parent: "jupiter",
     au: 149000,
     periodYears: 1.769 / 365.25,
+    realOrbitKms: 17.3,
     radiusEarth: 0.2857,
     color: 0xd9b84a,
     landable: true,
@@ -265,6 +281,7 @@ export const BODIES: BodyDef[] = [
     parent: "jupiter",
     au: 237000,
     periodYears: 3.551 / 365.25,
+    realOrbitKms: 13.7,
     radiusEarth: 0.2449,
     color: 0xd8cbb2,
     landable: true,
@@ -288,6 +305,7 @@ export const BODIES: BodyDef[] = [
     parent: "jupiter",
     au: 379000,
     periodYears: 7.155 / 365.25,
+    realOrbitKms: 10.9,
     radiusEarth: 0.4132,
     color: 0x9a8d7a,
     landable: true,
@@ -311,6 +329,7 @@ export const BODIES: BodyDef[] = [
     parent: "jupiter",
     au: 666000,
     periodYears: 16.689 / 365.25,
+    realOrbitKms: 8.2,
     radiusEarth: 0.3781,
     color: 0x8a7d6d,
     landable: true,
@@ -333,6 +352,7 @@ export const BODIES: BodyDef[] = [
     kind: "planet",
     au: 9.537,
     periodYears: 29.45,
+    realOrbitKms: 9.7,
     radiusEarth: 9.45,
     sizeScale: 2,
     color: 0xe3cf9e,
@@ -359,6 +379,7 @@ export const BODIES: BodyDef[] = [
     parent: "saturn",
     au: 215000,
     periodYears: 1.37 / 365.25,
+    realOrbitKms: 12.6,
     radiusEarth: 0.0395,
     color: 0xe8f1f8,
     landable: true,
@@ -382,6 +403,7 @@ export const BODIES: BodyDef[] = [
     parent: "saturn",
     au: 432000,
     periodYears: 15.9 / 365.25,
+    realOrbitKms: 5.6,
     radiusEarth: 0.404,
     color: 0xd9a441,
     landable: true,
@@ -404,6 +426,7 @@ export const BODIES: BodyDef[] = [
     kind: "planet",
     au: 19.19,
     periodYears: 84.02,
+    realOrbitKms: 6.8,
     radiusEarth: 4.01,
     color: 0x9fd8dd,
     landable: false,
@@ -428,6 +451,7 @@ export const BODIES: BodyDef[] = [
     kind: "planet",
     au: 30.07,
     periodYears: 164.8,
+    realOrbitKms: 5.4,
     radiusEarth: 3.88,
     color: 0x4f6fe8,
     landable: false,
@@ -453,6 +477,7 @@ export const BODIES: BodyDef[] = [
     parent: "neptune",
     au: 125000,
     periodYears: 5.877 / 365.25,
+    realOrbitKms: 4.4,
     radiusEarth: 0.2124,
     color: 0xc7a68b,
     landable: true,
@@ -476,6 +501,7 @@ export const BODIES: BodyDef[] = [
     kind: "dwarf",
     au: 39.48,
     periodYears: 248.0,
+    realOrbitKms: 4.7,
     radiusEarth: 0.186,
     color: 0xcbb59a,
     landable: true,
@@ -506,6 +532,7 @@ export const BODIES: BodyDef[] = [
     parent: "pluto",
     au: 46500,
     periodYears: 6.387 / 365.25,
+    realOrbitKms: 0.22,
     radiusEarth: 0.0951,
     color: 0xa79a86,
     landable: true,

@@ -428,9 +428,11 @@ export function App() {
 
   // Velocity readout, Generation Ship style: one plain number, always
   // on while flying, plus the state word that answers the pilot's real
-  // question — am I moving, and do I need the anchor? Speeds here run
-  // to thousands of units a second, so the number is shown in km/s
-  // (the planets themselves travel at roughly 5–8 km/s in this scale).
+  // question — am I moving, and do I need the anchor? The number is
+  // shown in real km/s: the engine expresses the shuttle's speed in
+  // the frame of the world it's moving with, so drifting along with
+  // Earth reads ≈ 29.8 km/s, Mercury ≈ 47.4, Neptune ≈ 5.4 — the
+  // flight itself is unchanged, only the reading is true-scale.
   const velText =
     velocity.speedKms >= 100
       ? Math.round(velocity.speedKms).toLocaleString("en-US")
