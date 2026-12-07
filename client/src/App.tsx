@@ -115,6 +115,158 @@ function SurfaceMap({ engineRef }: { engineRef: React.RefObject<ExplorerEngine |
 
 const WARP_STEPS = [0, 1, 5, 20] as const;
 
+/** The PHOTO CREDITS page: every photograph in the game, grouped by
+ *  source, each with the story of the picture and a fact about the
+ *  place it shows. Provenance for every entry is in DATA-PLAN.md;
+ *  this is the player-facing version of the same record. */
+const CREDIT_GROUPS: {
+  source: string;
+  intro: string;
+  link?: { label: string; href: string };
+  items: { name: string; text: string }[];
+}[] = [
+  {
+    source: "SOLAR SYSTEM SCOPE",
+    intro:
+      "Solar System Scope builds its texture library from NASA mission imagery and shares it under the CC BY 4.0 licence — free to use, with credit given. This page is that credit, expanded. Twelve of the game's photographs come from this one library.",
+    link: { label: "solarsystemscope.com/textures", href: "https://www.solarsystemscope.com/textures/" },
+    items: [
+      {
+        name: "The Sun",
+        text: "Our star, wearing a texture built from NASA solar imagery. The Sun holds about 99.8% of all the mass in the solar system — everything you fly to is orbiting the leftovers — and its visible surface runs at roughly 5,500 °C.",
+      },
+      {
+        name: "Mercury",
+        text: "The most cratered face in the game: Mercury has no real atmosphere to burn up incoming rocks, so billions of years of impacts are all still written on it. It is the smallest planet and the closest to the Sun, yet water ice survives in craters at its poles that sunlight never reaches.",
+      },
+      {
+        name: "Venus",
+        text: "Venus wears its atmosphere map — the swirled sulphuric-acid clouds — because that is all any camera in visible light has ever seen of it. The rock underneath, mapped by radar instead, is the hottest ground in the solar system: hot enough to melt lead, under air pressure like the bottom of an ocean.",
+      },
+      {
+        name: "Earth — day map and clouds",
+        text: "Earth gets two photographs: the day map of the land, and a separate cloud layer that drifts over the continents as you watch. Every other photo on this page was taken by a machine somebody here built and sent out — Earth is the only world in the game with anyone looking back.",
+      },
+      {
+        name: "The Moon",
+        text: "The familiar face: the dark patches are the maria, plains of lava that flooded ancient impact basins billions of years ago. One of them, the Sea of Tranquility, is where Apollo 11 landed in 1969 — and where you can set down and walk in this game.",
+      },
+      {
+        name: "Mars",
+        text: "The red planet's real face, rust-coloured by iron oxide — actual rust — in its dust. Both of the game's Mars discoveries are in this photograph: Olympus Mons, the tallest volcano known, and Valles Marineris, a canyon system that would stretch across the United States.",
+      },
+      {
+        name: "Jupiter",
+        text: "Banded clouds of ammonia ice, churned by winds blowing in opposite directions at up to 335 km/h. The Great Red Spot in the southern bands is a storm wider than the whole Earth that has been raging for at least 190 years — and probably much longer.",
+      },
+      {
+        name: "Saturn and its rings",
+        text: "Two photographs here: one for the globe, one just for the rings. The rings span some 280,000 km from edge to edge yet are mostly water ice only about ten metres thick in places — proportionally thinner than a sheet of paper — and they may be younger than the dinosaurs.",
+      },
+      {
+        name: "Uranus",
+        text: "The sideways planet: Uranus rolls around the Sun tipped 98 degrees, probably knocked over by an ancient collision, so its poles take turns facing the Sun. The pale blue-green calm in its photo is methane haze high in a very cold sky.",
+      },
+      {
+        name: "Neptune",
+        text: "The deepest blue world and the windiest place in the solar system: Neptune's storms drive winds past 2,000 km/h. It was found with mathematics before telescopes — its position was predicted from wobbles in Uranus's orbit, then seen almost exactly where the numbers said to look.",
+      },
+    ],
+  },
+  {
+    source: "OMNILUDE COSMOS",
+    intro:
+      "The Omnilude Cosmos texture set gathers real mission maps of the smaller worlds — the ones the big libraries often skip. Five of the game's photographs come from it.",
+    link: { label: "Omnilude Cosmos — source page", href: "https://omnilude.com/fr/compare?objects=titan,saturn" },
+    items: [
+      {
+        name: "Ceres",
+        text: "NASA's Dawn spacecraft orbited Ceres — the dwarf planet riding right through this game's asteroid belt — and mapped it whole. The bright spots shining in Occator crater are salts left behind when briny water welled up from below and boiled away into space.",
+      },
+      {
+        name: "Europa",
+        text: "The Galileo mission's global mosaic: cream-coloured ice crossed by rust-red cracks called lineae, some running for thousands of kilometres. Under that shell, kept liquid by Jupiter's tidal squeezing, hides a salty ocean with perhaps twice the water of all Earth's seas.",
+      },
+      {
+        name: "Enceladus",
+        text: "Cassini's map of Saturn's geyser moon: a cratered north, and in the south the four 'tiger stripes' — warm cracks in the ice that spray ocean water into space, building Saturn's E ring as they go. Cassini flew through the spray and tasted salt: there is an ocean under this ice too.",
+      },
+      {
+        name: "Titan",
+        text: "A Cassini-based map of Titan seen through its orange haze — the haze is real, a nitrogen sky thicker than Earth's with methane weather. Titan has rain, rivers and lakes, but the liquid is methane and ethane, and the 'bedrock' shores are water ice hard as granite.",
+      },
+      {
+        name: "Pluto",
+        text: "The New Horizons global mosaic, pieced together as the spacecraft swept past in 2015. The bright heart is Sputnik Planitia, a glacier of nitrogen ice bigger than Texas that slowly churns like a lava lamp — and may be the weight that tipped the whole dwarf planet off balance.",
+      },
+    ],
+  },
+  {
+    source: "BJÖRN JÓNSSON",
+    intro:
+      "Björn Jónsson rebuilds global maps from the original spacecraft images — around a hundred Voyager and Galileo pictures per moon. His mosaics start in black and white and are colourised with the spacecraft's own colour data; where small gaps remain near the poles, they are filled from neighbouring real terrain, as his pages explain. He offers the maps for use with an origin mention — this is it, with thanks.",
+    link: { label: "bjj.mmedia.is/data/planetary_maps.html", href: "https://bjj.mmedia.is/data/planetary_maps.html" },
+    items: [
+      {
+        name: "Io",
+        text: "The most volcanic world known: some 400 volcanoes repaint Io's sulphur face constantly, so its map is a snapshot of a surface that no longer quite exists. Look for the orange ring around the volcano Pele — fallout from its plume, settled back down around it.",
+      },
+      {
+        name: "Ganymede",
+        text: "The largest moon in the solar system — bigger than the planet Mercury — wearing dark, ancient terrain beside bright grooved ice, with ray craters splashed across both. Ganymede is also the only moon known to generate its own magnetic field.",
+      },
+      {
+        name: "Callisto",
+        text: "The most heavily cratered world known, its face essentially unchanged for four billion years. The bright concentric rings are Valhalla, the scar of one of the largest impacts in the solar system — in this game you can land and stand inside it.",
+      },
+    ],
+  },
+  {
+    source: "SPEEDYDELETE TEXTURE ARCHIVE",
+    intro: "One photograph reached the game through the SpeedyDelete texture archive, which keeps NASA texture files available for projects like this one.",
+    link: {
+      label: "speedydelete.com — the Charon texture file itself",
+      href: "https://speedydelete.com/space/data/textures/nasa/charon.jpg",
+    },
+    items: [
+      {
+        name: "Charon",
+        text: "Pluto's great moon, mapped by New Horizons in 2015: a canyon system at its equator longer and deeper than the Grand Canyon, and a dark red cap at the north pole that the mission team nicknamed Mordor — the colour is Pluto's own air, escaped, frozen onto Charon's winter pole and cooked by sunlight.",
+      },
+    ],
+  },
+  {
+    source: "USGS · NASA/JPL — MAP BY PAUL SCHENK",
+    intro:
+      "One map in the game doesn't load from the web at all: it ships packed inside the game, because its source file is a 287 MB TIFF no loader could fetch. It is public-domain USGS work — 'please cite authors' — so here is the citation, with the strangest story on this page.",
+    link: {
+      label: "USGS Astrogeology — Triton Voyager 2 Global Color Mosaic",
+      href: "https://astrogeology.usgs.gov/search/map/triton_voyager_2_global_color_mosaic_600m",
+    },
+    items: [
+      {
+        name: "Triton",
+        text: "Voyager 2 is the only spacecraft ever to visit Triton — a single flyby in 1989 that photographed just one side of Neptune's great moon while its far north lay in winter darkness, where it has never been seen by anyone. Paul Schenk assembled those photographs into the USGS global mosaic: the wrinkled 'cantaloupe terrain', the frosty equator and the pink south polar cap — stained by nitrogen frost and sunlight — are all real. The unseen north in the game's map is filled in from the nearest photographed terrain, the same treatment the USGS's own filled mosaic describes. Triton itself is a captured world from the Kuiper Belt, circling Neptune backwards, with geysers of nitrogen gas erupting through its ice.",
+      },
+    ],
+  },
+  {
+    source: "THE GROUND UNDER YOUR FEET",
+    intro:
+      "When you land, the ground itself is photographic too — six real photos, tiled under your boots.",
+    items: [
+      {
+        name: "Grass, foliage, rock, water and bark",
+        text: "Five of the ground tiles — grass, pine foliage, rock, liquid water and furrowed bark — come from the maker's own earlier planet game, Vocabulario Español, reused here: grass for Earth's fields, foliage and bark for its pine trees, rock for the rocky worlds and their boulders, water for Earth's seas and its blue-marble lake.",
+      },
+      {
+        name: "The ice tile",
+        text: "The cracked ice under your boots on Europa, Enceladus and Pluto is an aerial photograph of Lake Baikal in Siberia — the deepest lake on Earth — its frozen surface split into white fractures, photographed by Cavan Images. Each world tints it its own way: pale and warm on Europa, brightest white-blue on Enceladus, dimmer cream on Pluto.",
+      },
+    ],
+  },
+];
+
 export function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -138,6 +290,7 @@ export function App() {
   const [surfaceFound, setSurfaceFound] = useState(0);
   const [foundCard, setFoundCard] = useState<{ body: BodyDef; index: number } | null>(null);
   const [logOpen, setLogOpen] = useState(false);
+  const [creditsOpen, setCreditsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -1263,34 +1416,6 @@ export function App() {
               )}
             </div>
 
-            {/* The full briefing lives here in the menu, not on the
-                home screen: the start card keeps only a short about
-                and the Start button, so the first thing a player
-                sees is the system itself, not a wall of text. The
-                photo credits moved here with the briefing. */}
-            <div className="mt-3 border border-[#22314d] bg-[#0b1220] px-4 py-3">
-              <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">ABOUT THIS GAME</div>
-              <p className="mt-2 text-sm leading-relaxed text-[#c6d2e4]">
-                The planets are out there on their real orbits — they won't wait in a line
-                for you, and the system is huge: your shuttle is a speck next to even the
-                Moon, from one planet the next is a tiny disc, and crossing the system
-                takes real flying. Fly out, catch each world, and log what's unique about
-                it. Where landing is survivable you set down and explore the surface on
-                foot; the giants and Venus you scan from orbit. One drive, no drag in
-                space — and a gravity anchor to stop you.
-              </p>
-              <p className="mt-2 font-mono text-[10px] leading-relaxed text-[#5f7189]">
-                Every sphere wears its real photograph, from NASA mission imagery:
-                Sun, planets, Moon & Saturn's rings via Solar System Scope (CC BY 4.0);
-                Titan, Europa, Enceladus, Ceres & Pluto via Omnilude Cosmos;
-                Io, Ganymede & Callisto maps by Björn Jónsson (Voyager & Galileo images);
-                Charon (New Horizons) via the SpeedyDelete texture archive;
-                Triton wears the USGS Voyager 2 global mosaic (NASA/JPL, map by
-                Paul Schenk) — its unseen north filled in from nearby terrain, as
-                Triton's own ABOUT note explains.
-              </p>
-            </div>
-
             {/* Full screen, time warp, and volume live ONLY here, in
                 the menu's FLIGHT DECK — they were removed from the
                 flight screen's top-right stack so the view stays clean
@@ -1380,6 +1505,41 @@ export function App() {
               </div>
             </div>
 
+            {/* The full briefing lives here in the menu, not on the
+                home screen: the start card keeps only a short about
+                and the Start button, so the first thing a player
+                sees is the system itself, not a wall of text. The
+                photo credits get their own page (the PHOTO CREDITS
+                panel below), opened from the button here, so every
+                photograph has room for its story. */}
+            <div className="mt-3 border border-[#22314d] bg-[#0b1220] px-4 py-3">
+              <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">ABOUT THIS GAME</div>
+              <p className="mt-2 text-sm leading-relaxed text-[#c6d2e4]">
+                The planets are out there on their real orbits — they won't wait in a line
+                for you, and the system is huge: your shuttle is a speck next to even the
+                Moon, from one planet the next is a tiny disc, and crossing the system
+                takes real flying. Fly out, catch each world, and log what's unique about
+                it. Where landing is survivable you set down and explore the surface on
+                foot; the giants and Venus you scan from orbit. One drive, no drag in
+                space — and a gravity anchor to stop you.
+              </p>
+              <p className="mt-2 text-sm leading-relaxed text-[#c6d2e4]">
+                Every sphere wears its real photograph, from NASA mission imagery —
+                and every photograph is credited, one by one, on its own page.
+              </p>
+              <button
+                type="button"
+                aria-label="Open photo credits"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setCreditsOpen(true);
+                }}
+                className="mt-3 w-full border border-[#22314d] px-4 py-3 text-left font-mono text-[13px] tracking-widest text-[#eef2ff]"
+              >
+                🖼 PHOTO CREDITS — EVERY PHOTO, EXPLAINED
+              </button>
+            </div>
+
             <div className="mt-3 border border-[#22314d] bg-[#0b1220] px-4 py-3">
               <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">CONTROLS — HOW TO FLY</div>
               <ul className="mt-2 space-y-1.5 text-sm leading-relaxed text-[#c6d2e4]">
@@ -1406,6 +1566,60 @@ export function App() {
                 <li>· Each discovery is the real landform — the mountain, canyon, crater — with a light beam over it; the SURFACE MAP (upper right) shows where both sites and your shuttle are</li>
               </ul>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ---------- photo credits panel ---------- */}
+      {creditsOpen && (
+        <div className="absolute inset-0 z-10 overflow-y-auto bg-[#04060d]/97 px-4 pt-[calc(env(safe-area-inset-top,0px)+2rem)] pb-[calc(env(safe-area-inset-bottom,0px)+1.25rem)] pl-safe pr-safe">
+          <div className="mx-auto max-w-lg">
+            <div className="flex items-start justify-between">
+              <div>
+                <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">MISSION IMAGERY</div>
+                <h2 className="mt-0.5 font-mono text-xl font-bold">PHOTO CREDITS</h2>
+                <p className="mt-1.5 max-w-md text-[13px] leading-relaxed text-[#8fa3bf]">
+                  Every world in this game wears its real photograph — no paintings, no
+                  artist's impressions. Each one is credited below, with the story of the
+                  picture and a fact or two about the place it shows. Everything else you
+                  see — the painted stand-in each sphere wears while its photo loads, the
+                  shuttle's brushed metal — the game generates itself.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close photo credits"
+                onClick={() => setCreditsOpen(false)}
+                className="border border-[#22314d] px-3 py-2 font-mono text-[13px] text-[#c6d2e4]"
+              >
+                ✕ CLOSE
+              </button>
+            </div>
+
+            {CREDIT_GROUPS.map((group) => (
+              <div key={group.source} className="mt-3 border border-[#22314d] bg-[#0b1220] px-4 py-3">
+                <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">{group.source}</div>
+                <p className="mt-2 text-sm leading-relaxed text-[#c6d2e4]">{group.intro}</p>
+                {group.link && (
+                  <a
+                    href={group.link.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-1.5 inline-block font-mono text-[11px] tracking-wider text-[#6fd8e7] underline"
+                  >
+                    {group.link.label}
+                  </a>
+                )}
+                <div className="mt-3 space-y-3">
+                  {group.items.map((item) => (
+                    <div key={item.name}>
+                      <div className="text-[15px] font-semibold text-[#eef2ff]">{item.name}</div>
+                      <p className="mt-0.5 text-sm leading-relaxed text-[#c6d2e4]">{item.text}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       )}
