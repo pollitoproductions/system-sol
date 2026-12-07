@@ -157,7 +157,7 @@ const CREDIT_GROUPS: {
       },
       {
         name: "Jupiter",
-        text: "Banded clouds of ammonia ice, churned by winds blowing in opposite directions at up to 335 km/h. The Great Red Spot in the southern bands is a storm wider than the whole Earth that has been raging for at least 190 years — and probably much longer.",
+        text: "Banded clouds of ammonia ice, churned by winds blowing in opposite directions at up to about 540 km/h (335 mph). The Great Red Spot in the southern bands is a storm wider than the whole Earth that has been raging for at least 190 years — and probably much longer.",
       },
       {
         name: "Saturn and its rings",
