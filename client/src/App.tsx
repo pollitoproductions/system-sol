@@ -257,7 +257,7 @@ const CREDIT_GROUPS: {
   {
     source: "WIKIMEDIA COMMONS",
     intro:
-      "Four of the eight new worlds wear maps shared through Wikimedia Commons — public-domain mission imagery, hosted where anyone may use it. The Commons servers send the permission headers the game's loader needs, so three of these load straight from upload.wikimedia.org; the fourth, Iapetus, is so large that only a thumbnail of it travels, through the same image cache as the older worlds.",
+      "Four of the seven new worlds wear maps shared through Wikimedia Commons — public-domain mission imagery, hosted where anyone may use it. The Commons servers send the permission headers the game's loader needs, so three of these load straight from upload.wikimedia.org; the fourth, Iapetus, is so large that only a thumbnail of it travels, through the same image cache as the older worlds.",
     items: [
       {
         name: "Vesta",
@@ -269,7 +269,7 @@ const CREDIT_GROUPS: {
       },
       {
         name: "Iapetus",
-        text: "A colour map of the two-tone moon, built from Cassini and Voyager photographs: a leading face black as coal, a trailing face of bright ice, and the 1,300 km equatorial ridge running round the middle like the seam on a walnut. One caveat, on the record: of the eight new worlds this map is the least complete — Cassini essentially finished the other great icy moons, but a few areas of Iapetus were still unmapped when its tour ended.",
+        text: "A colour map of the two-tone moon, built from Cassini and Voyager photographs: a leading face black as coal, a trailing face of bright ice, and the 1,300 km equatorial ridge running round the middle like the seam on a walnut. One caveat, on the record: of the seven new worlds this map is the least complete — Cassini essentially finished the other great icy moons, but a few areas of Iapetus were still unmapped when its tour ended.",
       },
       {
         name: "Bennu",
@@ -301,21 +301,6 @@ const CREDIT_GROUPS: {
       {
         name: "Ryugu",
         text: "A spinning top of dark rubble, mapped end to end by Japan's Hayabusa2 — the game carries a copy of the published 3,600-pixel mosaic, shrunk and packed inside it like Triton's and Eros's maps. The bright boulder near the south pole is Otohime, the largest single rock on the asteroid. Hayabusa2 landed on Ryugu twice, fired an impactor into it to blast out a fresh crater, and carried samples home to Earth.",
-      },
-    ],
-  },
-  {
-    source: "EUROPEAN SPACE AGENCY — ROSETTA",
-    intro:
-      "And one new world with no photograph on its globe at all — included here so that every globe in the game is accounted for, exceptions and all.",
-    link: {
-      label: "the SHAP7 shape-model paper (Icarus, 2016)",
-      href: "https://ui.adsabs.harvard.edu/abs/2016Icar..277..257J/abstract",
-    },
-    items: [
-      {
-        name: "Comet 67P — the painted globe",
-        text: "Rosetta orbited this comet for two years and mapped every metre of it — but its maps live draped over the comet's own rubber-duck shape model, all 44 million facets of it, and no flat global photograph of 67P exists to wrap around a ball. So its sphere in the game is painted to match Rosetta's pictures: charcoal-dark rock, smooth dust settled over the northern plains, layered bedrock cliffs in the south. The comet itself is mostly empty space — 70 to 75 percent pores — at a density of just 532 kg per cubic metre.",
       },
     ],
   },
@@ -2044,6 +2029,45 @@ export function App() {
           }
           .hud-velocity .vel-sun-label { font-size: 12px; }
           .hud-velocity .vel-sun-num { font-size: 22px; }
+          /* Stagger: the player doesn't want the HUD boxes' edges
+             all lined up flush like a spreadsheet. On the big
+             screen the mini-map drops a step below the velocity
+             box's top line (so their top and bottom edges no
+             longer coincide), the prompt box steps in from the
+             left edge it used to share with the velocity box, and
+             the range header steps in from the right edge it used
+             to share with the MENU button above it. Each box
+             keeps its place in the layout — only the shared
+             edges break. */
+          .hud-minimap { transform: translateY(10px); }
+          .prompt-box { margin-left: 26px; }
+          .prompt-header-menu { margin-right: 20px; }
+        }
+
+        /* Desktop landscape — the classroom board in its wide
+           shape: the velocity box flexes very wide there, and its
+           three stacked lines (the REL. TO label, the number, the
+           DRIFTING / ANCHORED state) left most of that width
+           empty. In landscape the three ride on ONE line instead,
+           baseline-aligned so the big number sits naturally
+           between the label and the state word, filling the box
+           across rather than down. The row may still wrap on a
+           merely-wide window (a long state word beside the Sun
+           block), but on a board everything fits on the one line.
+           Portrait big screens keep the stacked group beside the
+           Sun block, and short landscape keeps its slim pass
+           below. */
+        @media (orientation: landscape) and (min-width: 900px) and (min-height: 600px) {
+          .hud-velocity .vel-main {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            justify-content: center;
+            column-gap: 18px;
+            row-gap: 2px;
+          }
+          .hud-velocity .vel-label { white-space: nowrap; }
+          .hud-velocity .vel-num { white-space: nowrap; }
         }
 
         /* Short landscape screens — a phone on its side is only

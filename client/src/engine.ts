@@ -151,11 +151,7 @@ import { ShipAudio } from "./sound";
  *  was downscaled once to 2048×1024 and packed. Vesta, Mimas and
  *  Bennu load straight from upload.wikimedia.org, which sends the
  *  CORS header itself (the weserv cache refuses or flakes on those
- *  files). Comet 67P has
- *  no entry at all: Rosetta's maps live draped over the comet's own
- *  lumpy shape model, so no flat global photograph exists to load —
- *  its sphere keeps the painted texture, which planetTexture paints
- *  to match Rosetta's pictures. See DATA-PLAN.md. */
+ *  files). See DATA-PLAN.md. */
 const SSS_TEXTURE =
   "https://images.weserv.nl/?url=www.solarsystemscope.com%2Ftextures%2Fdownload%2F";
 const OMNILUDE_TEXTURE =
@@ -803,16 +799,6 @@ function planetTexture(def: BodyDef): THREE.Texture {
       blob("#cfc4ae", 40, 2, 7, 0.35);
       blob("#e9e2d2", 26, 12, 40, 0.5);
       blob("#8a7c66", 30, 2, 7, 0.4);
-      break;
-    }
-    case "comet67p": {
-      // No photograph to load (see PHOTO_TEXTURES): painted to
-      // match Rosetta's pictures — charcoal-dark rock, smooth tan
-      // dust settled in the low ground, pitted cliffs elsewhere.
-      blob("#2c2825", 26, 14, 48, 0.55);
-      blob("#17150f", 20, 8, 30, 0.5);
-      blob("#8a7a5f", 10, 12, 30, 0.45); // dust plains
-      blob("#c9b891", 26, 1.5, 5, 0.4); // boulders and pits catching light
       break;
     }
     default: {

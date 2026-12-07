@@ -232,12 +232,6 @@ const PALETTES: Record<string, Palette> = {
     scatter: "rock", scatterColor: 0x514c44, scatterAccent: 0x3a352f,
     ground: "rock", boost: 2.6,
   },
-  comet67p: {
-    low: 0x2e2b28, mid: 0x4a453f, high: 0x6e675c, peak: 0x948a7a,
-    water: null, waterColor: 0, sky: 0x040404,
-    scatter: "rock", scatterColor: 0x423e38, scatterAccent: 0x2e2b28,
-    ground: "rock", boost: 2.6,
-  },
 };
 
 const R = 260; // surface-world sphere radius (world units)
@@ -254,10 +248,10 @@ const JUMP_V = 9; // units/s at takeoff
 const GRAVITY: Record<string, number> = {
   earth: 22, mars: 11, moon: 6, mercury: 10, titan: 7, pluto: 4.5,
   ceres: 5, io: 7, europa: 6, ganymede: 6, callisto: 6, enceladus: 4, charon: 4.5, triton: 5,
-  // The top-eight worlds: the little rubble piles (Bennu, Ryugu)
+  // The newest worlds: the little rubble piles (Bennu, Ryugu)
   // barely hold a walker down at all — the longest, floatiest
   // bounds in the game — and Phobos and Eros are nearly as weak.
-  vesta: 5, phobos: 3, mimas: 4, iapetus: 4.5, eros: 3, bennu: 2.5, ryugu: 2.5, comet67p: 3,
+  vesta: 5, phobos: 3, mimas: 4, iapetus: 4.5, eros: 3, bennu: 2.5, ryugu: 2.5,
 };
 const DEFAULT_GRAVITY = 14;
 
@@ -396,12 +390,6 @@ const FEATURES: Record<string, [FeatureSpec, FeatureSpec]> = {
     // artificial crater Hayabusa2 blasted out.
     { kind: "mountain", size: 0.13, height: 0.45 },
     { kind: "crater", size: 0.11, height: 0.26 },
-  ],
-  comet67p: [
-    // The small lobe's rise, then the smooth dust plains of the
-    // northern hemisphere.
-    { kind: "mountain", size: 0.12, height: 0.5 },
-    { kind: "mare", size: 0.12, height: 0, tint: 0x9a8a72, tintAmt: 0.4 },
   ],
 };
 

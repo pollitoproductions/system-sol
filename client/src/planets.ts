@@ -341,29 +341,6 @@ export const BODIES: BodyDef[] = [
     ],
   },
   {
-    id: "comet67p",
-    name: "Comet 67P",
-    kind: "comet",
-    au: 3.463,
-    periodYears: 6.44,
-    realOrbitKms: 16.0,
-    radiusEarth: 0.00031,
-    color: 0x5d564e,
-    landable: true,
-    startAngle: 1.1,
-    blurb: "Rosetta's rubber duck — two dark lobes of ice and rock stuck together, visited for two years by a European spacecraft and its little lander, Philae. One honest note about its globe: Rosetta mapped every metre of 67P, but draped over the comet's own lumpy shape — no flat global photograph of it exists to wrap around a ball, so this sphere is painted to match Rosetta's pictures: charcoal rock, smooth dust plains, layered cliffs.",
-    discoveries: [
-      {
-        title: "The rubber duck",
-        text: "67P is two comets stuck together: a big lobe and a small lobe joined at a narrow neck — 4.34 by 2.60 by 2.12 km in all, shaped like a rubber duck. The two halves are thought to have drifted together gently when the solar system was young.",
-      },
-      {
-        title: "Mostly empty space",
-        text: "The comet's density is only 532 kg per cubic metre — it would float in water, and 70 to 75 percent of it is empty pore space. Its northern plains are smooth with settled dust; the south is layered bedrock cliffs.",
-      },
-    ],
-  },
-  {
     id: "jupiter",
     name: "Jupiter",
     kind: "planet",
