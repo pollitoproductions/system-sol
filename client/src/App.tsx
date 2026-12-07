@@ -838,11 +838,8 @@ export function App() {
       {/* ---------- flight controls (Generation Ship layout) ---------- */}
       {inFlight && started && !card && (
         <>
-          {/* The STEER/LOOK toggle is third person only: in the
-              cockpit (1ST PERSON) drag always steers — the engine
-              forces STEER on entry — so the button isn't rendered
-              there at all. */}
-          {viewMode === "third" && (
+          {/* The STEER/LOOK toggle shows in both views: the cockpit
+              keeps the same drag choice as the chase view. */}
           <button
             type="button"
             aria-label={lookSteer === "steer" ? "Drag steering on — tap to switch drag to look mode" : "Look mode on — tap to switch drag to steering"}
@@ -865,7 +862,6 @@ export function App() {
           >
             {lookSteer === "steer" ? "STEER" : "LOOK"}
           </button>
-          )}
           <button
             type="button"
             aria-label="Anchor — hold to kill your speed"
@@ -1355,7 +1351,7 @@ export function App() {
               <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">CONTROLS — HOW TO FLY</div>
               <ul className="mt-2 space-y-1.5 text-sm leading-relaxed text-[#c6d2e4]">
                 <li>· LEFT STICK / W S — thrust forward and back</li>
-                <li>· DRAG or RIGHT STICK — steer (STEER mode) or look around (LOOK mode); tap the round button bottom right to switch. In the cockpit (1ST PERSON) drag always steers — no button, nothing to switch</li>
+                <li>· DRAG or RIGHT STICK — steer (STEER mode) or look around (LOOK mode); tap the round button bottom right to switch — the same choice works in the cockpit (1ST PERSON) too</li>
                 <li>· ANCHOR — it's a gravity anchor: hold it and it kills your speed; the VELOCITY readout (top centre) shows it falling to zero</li>
                 <li>· VELOCITY (top centre, between the map and the menu) — if it isn't 0.0 you're drifting: there's no drag in space, so hold ANCHOR until it reads ANCHORED</li>
                 <li>· No drag in space: you coast until you drop the anchor</li>

@@ -2288,12 +2288,9 @@ export class ExplorerEngine {
     // drag is a steering input, and steering is exactly what breaks
     // the capture — so looking around to admire the world you just
     // caught would throw you out of its orbit. In LOOK the same drag
-    // only moves the camera, and the capture holds. First person is
-    // the exception: the cockpit is STEER only and shows no toggle
-    // button, so dropping it into a LOOK it can't leave would strand
-    // the player — a capture caught from the pilot's seat stays in
-    // STEER, and a steering drag breaks it like any other input.
-    if (this.lookSteer !== "look" && this.viewMode !== "first") {
+    // only moves the camera, and the capture holds — in the cockpit
+    // too, where the toggle is always on hand to switch back.
+    if (this.lookSteer !== "look") {
       this.lookSteer = "look";
       this.events.onLookSteerChange("look");
     }
@@ -2437,24 +2434,14 @@ export class ExplorerEngine {
    *  cockpit (first person). Flight only in effect — the chase
    *  camera derives its seat from this every flight frame, so the
    *  change lands on the very next frame with no hand-off.
-   *  Entering the cockpit also forces STEER mode (see below). */
+   *  The STEER/LOOK mode carries across the switch untouched:
+   *  the cockpit keeps the same toggle as the chase view, so a
+   *  drag from the pilot's seat steers or looks exactly as the
+   *  mode says. */
   setViewMode(mode: ViewMode) {
     if (this.viewMode === mode) return;
     this.viewMode = mode;
     if (mode === "third") this.ship.visible = true;
-    if (mode === "first" && this.lookSteer !== "steer") {
-      // The cockpit is STEER only (the player's call): from the
-      // pilot's seat a drag flies the ship, full stop, and the
-      // STEER/LOOK toggle button isn't shown in first person —
-      // there's nothing to toggle. So entering first person lands
-      // in STEER with the LOOK camera offsets cleared, the same
-      // reset the toggle itself performs. Third person keeps the
-      // toggle and whatever mode it was left in.
-      this.lookSteer = "steer";
-      this.camYaw = 0;
-      this.camPitch = 0;
-      this.events.onLookSteerChange("steer");
-    }
     this.events.onViewModeChange(mode);
   }
 
