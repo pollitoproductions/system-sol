@@ -1091,8 +1091,22 @@ const WARP_FRAGMENT = /* glsl */ `
   }
 `;
 
+/** Lite mode's render-buffer ceiling: with lite mode on, the drawing
+ *  buffer's long edge is capped at this many device pixels, however
+ *  big the screen is. A 4K classroom board otherwise renders the
+ *  whole scene at 3840×2160 into a multisampled half-float target
+ *  before the warp pass — the fill cost that leaves a slow board
+ *  stepping frame by frame. At the cap the same frame costs roughly
+ *  a fifth of the pixels. Lite mode changes NOTHING else: same
+ *  scene, same geometry, same flight model, same frame timing —
+ *  only the resolution the frame is drawn at, and the scene
+ *  target's MSAA samples (4 → 0), which are pure GPU cost. */
+const LITE_MAX_EDGE = 1600;
+const LITE_KEY = "systemSolLiteMode_v1";
+
 export class ExplorerEngine {
   private renderer: THREE.WebGLRenderer;
+  private liteMode = false;
   // Panini display pass (see the note above the class): the scene
   // renders into this target, then the warp quad puts it on screen.
   private renderTarget!: THREE.WebGLRenderTarget;
@@ -1235,6 +1249,13 @@ export class ExplorerEngine {
     private canvas: HTMLCanvasElement,
     private events: EngineEvents,
   ) {
+    // Lite mode persists in its own localStorage key, like the
+    // volume setting — a board that needs it keeps it across visits.
+    try {
+      this.liteMode = localStorage.getItem(LITE_KEY) === "1";
+    } catch {
+      // storage unavailable: lite mode just starts off
+    }
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1247,7 +1268,7 @@ export class ExplorerEngine {
     // the MSAA the direct-to-canvas render had.
     this.renderTarget = new THREE.WebGLRenderTarget(1, 1, {
       type: THREE.HalfFloatType,
-      samples: 4,
+      samples: this.liteMode ? 0 : 4,
     });
     this.warpMat = new THREE.ShaderMaterial({
       uniforms: {
@@ -2373,6 +2394,37 @@ export class ExplorerEngine {
     this.audio.unlock();
   }
 
+  getLiteMode(): boolean {
+    return this.liteMode;
+  }
+
+  /** Lite mode: render the identical game at a capped resolution
+   *  with no MSAA on the scene target, so a slow classroom board's
+   *  GPU can keep up. Rendering only — flight, timing, worlds,
+   *  controls and layout are all exactly as they were. Applies on
+   *  the next frame: the pixel ratio drops (resize does the math)
+   *  and the scene target is rebuilt without samples, since a
+   *  target's sample count is fixed at allocation. */
+  setLiteMode(on: boolean) {
+    if (this.liteMode === on) return;
+    this.liteMode = on;
+    try {
+      localStorage.setItem(LITE_KEY, on ? "1" : "0");
+    } catch {
+      // storage unavailable: the setting just won't persist
+    }
+    const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    this.renderTarget.dispose();
+    this.renderTarget = new THREE.WebGLRenderTarget(size.x, size.y, {
+      type: THREE.HalfFloatType,
+      samples: on ? 0 : 4,
+    });
+    if (this.warpMat) {
+      this.warpMat.uniforms.tDiffuse!.value = this.renderTarget.texture;
+    }
+    this.resize();
+  }
+
   setVolume(v: number) {
     this.audio.setVolume(v);
   }
@@ -3121,6 +3173,15 @@ export class ExplorerEngine {
     const h = this.canvas.clientHeight || window.innerHeight;
     this.fittedW = this.canvas.clientWidth;
     this.fittedH = this.canvas.clientHeight;
+    // Lite mode's only lever on size: the pixel ratio shrinks so the
+    // drawing buffer's long edge stays at LITE_MAX_EDGE device
+    // pixels. The CSS box — and therefore the layout, the camera
+    // aspect, and every tap target — is untouched.
+    const baseRatio = Math.min(window.devicePixelRatio || 1, 2);
+    const ratio = this.liteMode
+      ? Math.min(baseRatio, LITE_MAX_EDGE / Math.max(w, h))
+      : baseRatio;
+    this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
     const buffer = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     this.renderTarget.setSize(buffer.x, buffer.y);

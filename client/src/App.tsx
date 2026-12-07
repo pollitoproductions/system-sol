@@ -147,6 +147,7 @@ export function App() {
   // and the view ahead stays clear).
   const [blurbFor, setBlurbFor] = useState<string | null>(null);
   const [volume, setVolumeState] = useState(1);
+  const [liteMode, setLiteModeState] = useState(false);
   // The STEER/LOOK toggle fires on pointerdown (so it answers while
   // the other thumb is still holding the thrust stick); this stamp
   // lets the trailing click event know it already fired.
@@ -279,6 +280,7 @@ export function App() {
     // course line) only appear once the player actually sets a
     // course, so the opening Earth-and-Moon shot stays clean.
     setVolumeState(engine.getVolume());
+    setLiteModeState(engine.getLiteMode());
     return () => {
       engine.dispose();
       engineRef.current = null;
@@ -1305,6 +1307,37 @@ export function App() {
               >
                 ⛶ {isFullscreen ? "EXIT FULL SCREEN" : "FULL SCREEN"}
               </button>
+              {/* Lite mode: for a slow classroom board that steps
+                  frame by frame. It changes nothing but the
+                  resolution the 3D view is drawn at (and the scene
+                  target's anti-aliasing samples) — same game, same
+                  flight, same controls — so the board's GPU has
+                  far fewer pixels to push each frame. */}
+              <button
+                type="button"
+                aria-label={
+                  liteMode
+                    ? "Lite mode on — tap to turn it off"
+                    : "Lite mode off — tap to turn it on for a slow board"
+                }
+                aria-pressed={liteMode}
+                onClick={() => {
+                  const next = !liteMode;
+                  setLiteModeState(next);
+                  eng()?.setLiteMode(next);
+                }}
+                className={`mt-2 w-full border px-4 py-3 text-left font-mono text-[13px] tracking-widest ${
+                  liteMode
+                    ? "border-[#6fd8e7] bg-[#6fd8e7] font-bold text-[#04060d]"
+                    : "border-[#22314d] text-[#eef2ff]"
+                }`}
+              >
+                {liteMode ? "▣ LITE MODE — ON" : "▢ LITE MODE — OFF"}
+              </button>
+              <p className="mt-1.5 text-[12px] leading-relaxed text-[#8fa3bf]">
+                For a slow classroom board: the same game drawn at a lower resolution
+                so it can keep up. Flight, worlds and controls don't change.
+              </p>
               <div className="mt-3 flex items-center gap-3">
                 <span className="font-mono text-[11px] tracking-widest text-[#8fa3bf]">TIME WARP</span>
                 <div className="flex overflow-hidden border border-[#22314d] font-mono text-[12px]" role="group" aria-label="Time warp">
