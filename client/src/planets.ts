@@ -12,7 +12,7 @@ export interface Discovery {
 export interface BodyDef {
   id: string;
   name: string;
-  kind: "planet" | "dwarf" | "moon";
+  kind: "planet" | "dwarf" | "moon" | "asteroid" | "comet";
   /** Semi-major axis in AU (for moons: distance from parent, display units). */
   au: number;
   /** Orbital period in Earth years (for moons: days). */
@@ -179,6 +179,75 @@ export const BODIES: BodyDef[] = [
     ],
   },
   {
+    id: "bennu",
+    name: "Bennu",
+    kind: "asteroid",
+    au: 1.126,
+    periodYears: 1.2,
+    realOrbitKms: 28.0,
+    radiusEarth: 0.0000385,
+    color: 0x6e6a64,
+    landable: true,
+    startAngle: 1.7,
+    blurb: "A spinning top of loose rubble barely held together by its own gravity — and one of the few asteroids ever sampled and brought home.",
+    discoveries: [
+      {
+        title: "A top made of rubble",
+        text: "Bennu is a spinning-top-shaped rubble pile covered in boulders — over 170,000 of them were counted in one survey of OSIRIS-REx's photographs. There is barely any bare ground anywhere on it.",
+      },
+      {
+        title: "Nightingale",
+        text: "OSIRIS-REx's global map of Bennu — the sharpest map ever made of any world, at 5 cm per pixel — was used to pick where to land: Nightingale crater, with Osprey as the backup site.",
+      },
+    ],
+  },
+  {
+    id: "ryugu",
+    name: "Ryugu",
+    kind: "asteroid",
+    au: 1.189,
+    periodYears: 1.3,
+    realOrbitKms: 27.3,
+    radiusEarth: 0.0000703,
+    color: 0x6b6259,
+    landable: true,
+    startAngle: 4.1,
+    blurb: "Another spinning top of rubble, darker than coal — Japan's Hayabusa2 landed on it twice and carried a piece of it home.",
+    discoveries: [
+      {
+        title: "The spinning top",
+        text: "Ryugu is shaped like a spinning top: a squat rubble pile with a prominent ridge running all the way round its equator, its whole surface strewn with boulders.",
+      },
+      {
+        title: "Shot and sampled",
+        text: "Hayabusa2 touched down on Ryugu twice to collect samples — and fired a copper impactor into it to blast out an artificial crater, so it could taste the fresh material hiding underneath.",
+      },
+    ],
+  },
+  {
+    id: "eros",
+    name: "Eros",
+    kind: "asteroid",
+    au: 1.458,
+    periodYears: 1.76,
+    realOrbitKms: 24.4,
+    radiusEarth: 0.00132,
+    color: 0xa08b6d,
+    landable: true,
+    startAngle: 2.2,
+    blurb: "The first asteroid ever orbited — a peanut of rock 34 km long, mapped end to end by NEAR Shoemaker.",
+    discoveries: [
+      {
+        title: "First orbit, first landing",
+        text: "NEAR Shoemaker reached Eros in February 2000 — the first spacecraft ever to orbit an asteroid — and a year later it touched down on the surface, the first asteroid landing ever made.",
+      },
+      {
+        title: "Himeros, the great saddle",
+        text: "Eros's largest feature is a vast depression about 10 km wide — a scoop taken out of the little world's side, on a body only 34 by 11 by 11 km in all.",
+      },
+    ],
+  },
+  {
     id: "mars",
     name: "Mars",
     kind: "planet",
@@ -202,6 +271,53 @@ export const BODIES: BodyDef[] = [
     ],
   },
   {
+    id: "phobos",
+    name: "Phobos",
+    kind: "moon",
+    parent: "mars",
+    au: 15000,
+    periodYears: 0.3187 / 365.25,
+    realOrbitKms: 2.14,
+    radiusEarth: 0.00177,
+    color: 0x8a7a68,
+    landable: true,
+    startAngle: 2.9,
+    blurb: "Mars's lumpy little moon — it races around Mars faster than Mars itself spins, so from the surface it rises in the west and crosses the sky twice a day.",
+    discoveries: [
+      {
+        title: "Stickney",
+        text: "One crater dominates Phobos: Stickney, a huge bite taken out of the Mars-facing side of a moon only about 22 km wide.",
+      },
+      {
+        title: "The grooves",
+        text: "A network of grooves runs right across Phobos, planet-wide — parallel cracks and channels that nobody has fully explained. Its sister moon Deimos has none of them: its face is smooth by comparison.",
+      },
+    ],
+  },
+  {
+    id: "vesta",
+    name: "Vesta",
+    kind: "dwarf",
+    au: 2.361,
+    periodYears: 3.63,
+    realOrbitKms: 19.3,
+    radiusEarth: 0.0412,
+    color: 0x9a9186,
+    landable: true,
+    startAngle: 0.4,
+    blurb: "A surviving protoplanet riding in the asteroid belt — NASA's Dawn spacecraft orbited it for a year and mapped it whole, pole to pole.",
+    discoveries: [
+      {
+        title: "Rheasilvia, the giant basin",
+        text: "Vesta's south pole is one enormous impact basin: Rheasilvia, about 500 km wide and 19 km deep — on a world only about 525 km across — with a central peak rising more than 20 km, among the tallest mountains known.",
+      },
+      {
+        title: "Veneneia, the older wound",
+        text: "Underneath Rheasilvia lies a second, older basin some 400 km wide: Veneneia. Vesta's south pole was struck twice by impacts big enough to nearly unmake it — and it is still there.",
+      },
+    ],
+  },
+  {
     id: "ceres",
     name: "Ceres",
     kind: "dwarf",
@@ -221,6 +337,29 @@ export const BODIES: BodyDef[] = [
       {
         title: "Ahuna Mons, the ice volcano",
         text: "A lone mountain about 4 km tall, standing by itself on the plains — a cryovolcano that once oozed cold, salty mud instead of lava, and may have been active only a few hundred million years ago.",
+      },
+    ],
+  },
+  {
+    id: "comet67p",
+    name: "Comet 67P",
+    kind: "comet",
+    au: 3.463,
+    periodYears: 6.44,
+    realOrbitKms: 16.0,
+    radiusEarth: 0.00031,
+    color: 0x5d564e,
+    landable: true,
+    startAngle: 1.1,
+    blurb: "Rosetta's rubber duck — two dark lobes of ice and rock stuck together, visited for two years by a European spacecraft and its little lander, Philae. One honest note about its globe: Rosetta mapped every metre of 67P, but draped over the comet's own lumpy shape — no flat global photograph of it exists to wrap around a ball, so this sphere is painted to match Rosetta's pictures: charcoal rock, smooth dust plains, layered cliffs.",
+    discoveries: [
+      {
+        title: "The rubber duck",
+        text: "67P is two comets stuck together: a big lobe and a small lobe joined at a narrow neck — 4.34 by 2.60 by 2.12 km in all, shaped like a rubber duck. The two halves are thought to have drifted together gently when the solar system was young.",
+      },
+      {
+        title: "Mostly empty space",
+        text: "The comet's density is only 532 kg per cubic metre — it would float in water, and 70 to 75 percent of it is empty pore space. Its northern plains are smooth with settled dust; the south is layered bedrock cliffs.",
       },
     ],
   },
@@ -373,6 +512,30 @@ export const BODIES: BodyDef[] = [
     ],
   },
   {
+    id: "mimas",
+    name: "Mimas",
+    kind: "moon",
+    parent: "saturn",
+    au: 168000,
+    periodYears: 0.942 / 365.25,
+    realOrbitKms: 14.3,
+    radiusEarth: 0.0311,
+    color: 0xb8b4ac,
+    landable: true,
+    startAngle: 1.4,
+    blurb: "Saturn's little Death Star — a cratered ice moon wearing one crater a third as wide as the moon itself.",
+    discoveries: [
+      {
+        title: "Herschel, the Death Star crater",
+        text: "Herschel crater is about 130 km wide — almost one-third of Mimas's whole diameter. It is the scar that makes this little moon the solar system's Death Star.",
+      },
+      {
+        title: "Two spacecraft, one map",
+        text: "The map Mimas wears was built by NASA's Cassini spacecraft during its flybys of the moon, with older Voyager photographs filling the gaps Cassini couldn't reach — two missions, a generation apart, in one picture.",
+      },
+    ],
+  },
+  {
     id: "enceladus",
     name: "Enceladus",
     kind: "moon",
@@ -417,6 +580,30 @@ export const BODIES: BodyDef[] = [
       {
         title: "Lakes of liquid methane",
         text: "Titan has rain, rivers, and lakes — but made of liquid methane and ethane. Its great northern sea, Kraken Mare, is bigger than the Caspian Sea.",
+      },
+    ],
+  },
+  {
+    id: "iapetus",
+    name: "Iapetus",
+    kind: "moon",
+    parent: "saturn",
+    au: 980000,
+    periodYears: 79.32 / 365.25,
+    realOrbitKms: 3.26,
+    radiusEarth: 0.1152,
+    color: 0x9c8d7c,
+    landable: true,
+    startAngle: 5.9,
+    blurb: "The two-tone moon: one face black as coal, the other white as snow — with a mountain ridge running round its equator like the seam on a walnut.",
+    discoveries: [
+      {
+        title: "The two faces",
+        text: "Iapetus is split in two: one hemisphere is bright white ice, the other dark as coal dust — and it is the dark face that leads as the moon makes its slow, wide circuit of Saturn.",
+      },
+      {
+        title: "The equatorial ridge",
+        text: "A ridge of mountains runs along Iapetus's equator for some 1,300 km — the whole way round — giving the moon the squeezed, walnut-like shape of a shell with a seam.",
       },
     ],
   },

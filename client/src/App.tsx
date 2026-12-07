@@ -223,15 +223,19 @@ const CREDIT_GROUPS: {
   },
   {
     source: "SPEEDYDELETE TEXTURE ARCHIVE",
-    intro: "One photograph reached the game through the SpeedyDelete texture archive, which keeps NASA texture files available for projects like this one.",
+    intro: "Two photographs reached the game through the SpeedyDelete texture archive, which keeps NASA texture files available for projects like this one.",
     link: {
-      label: "speedydelete.com — the Charon texture file itself",
+      label: "speedydelete.com — the archive's NASA texture files",
       href: "https://speedydelete.com/space/data/textures/nasa/charon.jpg",
     },
     items: [
       {
         name: "Charon",
         text: "Pluto's great moon, mapped by New Horizons in 2015: a canyon system at its equator longer and deeper than the Grand Canyon, and a dark red cap at the north pole that the mission team nicknamed Mordor — the colour is Pluto's own air, escaped, frozen onto Charon's winter pole and cooked by sunlight.",
+      },
+      {
+        name: "Phobos",
+        text: "Mars's lumpy little moon, wearing the Mars Express atlas map: ten sharp HRSC passes stitched into one global mosaic, with three older Viking photographs closing a gap on the trailing side. Stickney — the great crater bite on the Mars-facing side — and the grooves running across the whole moon are both in the photograph. Phobos circles Mars in 7.7 hours, faster than Mars itself turns, so it rises in the west and crosses the sky twice a Martian day.",
       },
     ],
   },
@@ -247,6 +251,71 @@ const CREDIT_GROUPS: {
       {
         name: "Triton",
         text: "Voyager 2 is the only spacecraft ever to visit Triton — a single flyby in 1989 that photographed just one side of Neptune's great moon while its far north lay in winter darkness, where it has never been seen by anyone. Paul Schenk assembled those photographs into the USGS global mosaic: the wrinkled 'cantaloupe terrain', the frosty equator and the pink south polar cap — stained by nitrogen frost and sunlight — are all real. The unseen north in the game's map is filled in from the nearest photographed terrain, the same treatment the USGS's own filled mosaic describes. Triton itself is a captured world from the Kuiper Belt, circling Neptune backwards, with geysers of nitrogen gas erupting through its ice.",
+      },
+    ],
+  },
+  {
+    source: "WIKIMEDIA COMMONS",
+    intro:
+      "Four of the eight new worlds wear maps shared through Wikimedia Commons — public-domain mission imagery, hosted where anyone may use it. The Commons servers send the permission headers the game's loader needs, so three of these load straight from upload.wikimedia.org; the fourth, Iapetus, is so large that only a thumbnail of it travels, through the same image cache as the older worlds.",
+    items: [
+      {
+        name: "Vesta",
+        text: "Dawn spent a year orbiting Vesta and photographed it some 2,500 times from its high mapping orbit; the USGS stitched those frames into the global mosaic this globe wears. The giant basin filling the south is Rheasilvia — about 500 km wide and 19 km deep on a world only about 525 km across, with one of the tallest central peaks known. The dark cap at the top is honest: the far north lay in polar shadow and was never fully photographed, so the map leaves it dark rather than inventing it.",
+      },
+      {
+        name: "Mimas",
+        text: "Cassini's map of the Death Star moon, published by NASA in 2017: the sharpest portrait of Mimas ever assembled, with older Voyager photographs filling the gaps. Herschel crater glares from one side of it — about 130 km wide, a full third of the moon it sits on.",
+      },
+      {
+        name: "Iapetus",
+        text: "A colour map of the two-tone moon, built from Cassini and Voyager photographs: a leading face black as coal, a trailing face of bright ice, and the 1,300 km equatorial ridge running round the middle like the seam on a walnut. One caveat, on the record: of the eight new worlds this map is the least complete — Cassini essentially finished the other great icy moons, but a few areas of Iapetus were still unmapped when its tour ended.",
+      },
+      {
+        name: "Bennu",
+        text: "The sharpest map ever made of any world: 2,155 OSIRIS-REx photographs stitched into one global mosaic at 5 cm per pixel. It is the very map the team used to choose Nightingale crater as the sampling site (Osprey was the backup) — and the images behind it counted more than 170,000 boulders on a rubble pile only about 500 metres wide.",
+      },
+    ],
+  },
+  {
+    source: "NASA PLANETARY DATA SYSTEM — MAP BY PHIL STOOKE",
+    intro:
+      "One more map ships packed inside the game, like Triton's: its source file is a 39 MB JPEG in the PDS Small Bodies archive, far too big to load from the web. The citation the archive asks for: “Stooke, P., Stooke Small Bodies Maps V3.0. MULTI-SA-MULTI-6-STOOKEMAPS-V3.0. NASA Planetary Data System, 2015.”",
+    link: {
+      label: "sbnarchive.psi.edu — the Stooke small bodies map guide",
+      href: "https://sbnarchive.psi.edu/pds3/multi_mission/MULTI_SA_MULTI_6_STOOKEMAPS_V3_0/document/00_map_guide.html",
+    },
+    items: [
+      {
+        name: "Eros",
+        text: "NEAR Shoemaker spent a year orbiting Eros and took more than 160,000 photographs of it; Phil Stooke assembled them into this global photomosaic. The original is 14,400 pixels wide — the game carries a copy shrunk to 2,048 and packed inside it. Eros was the first asteroid ever orbited, and the first ever landed on: NEAR touched down in February 2001. The wide pale saddle across the middle is Himeros, a depression some 10 km wide on a body just 34 km long.",
+      },
+    ],
+  },
+  {
+    source: "HARVARD DATAVERSE — MAP BY HIRATA AND TEAM",
+    intro:
+      "One more packed map: the controlled global mosaic of Ryugu from Hayabusa2's ONC camera, published as open research data by the team that built it — over 8,300 photographs, controlled into a single map of the whole asteroid.",
+    link: { label: "doi.org/10.7910/DVN/WW3IH0 — the Ryugu mosaic dataset", href: "https://doi.org/10.7910/DVN/WW3IH0" },
+    items: [
+      {
+        name: "Ryugu",
+        text: "A spinning top of dark rubble, mapped end to end by Japan's Hayabusa2 — the game carries a copy of the published 3,600-pixel mosaic, shrunk and packed inside it like Triton's and Eros's maps. The bright boulder near the south pole is Otohime, the largest single rock on the asteroid. Hayabusa2 landed on Ryugu twice, fired an impactor into it to blast out a fresh crater, and carried samples home to Earth.",
+      },
+    ],
+  },
+  {
+    source: "EUROPEAN SPACE AGENCY — ROSETTA",
+    intro:
+      "And one new world with no photograph on its globe at all — included here so that every globe in the game is accounted for, exceptions and all.",
+    link: {
+      label: "the SHAP7 shape-model paper (Icarus, 2016)",
+      href: "https://ui.adsabs.harvard.edu/abs/2016Icar..277..257J/abstract",
+    },
+    items: [
+      {
+        name: "Comet 67P — the painted globe",
+        text: "Rosetta orbited this comet for two years and mapped every metre of it — but its maps live draped over the comet's own rubber-duck shape model, all 44 million facets of it, and no flat global photograph of 67P exists to wrap around a ball. So its sphere in the game is painted to match Rosetta's pictures: charcoal-dark rock, smooth dust settled over the northern plains, layered bedrock cliffs in the south. The comet itself is mostly empty space — 70 to 75 percent pores — at a density of just 532 kg per cubic metre.",
       },
     ],
   },
@@ -281,7 +350,7 @@ export function App() {
     captured: null,
   });
   const [target, setTarget] = useState<{ body: BodyDef } | null>(null);
-  const [velocity, setVelocity] = useState<VelocityInfo>({ speedKms: 0, anchoring: false });
+  const [velocity, setVelocity] = useState<VelocityInfo>({ speedKms: 0, sunKms: 0, anchoring: false });
   const [warp, setWarp] = useState<number>(1);
   const [card, setCard] = useState<{ body: BodyDef; method: "orbit" } | null>(null);
   const [lookSteer, setLookSteer] = useState<"steer" | "look">("steer");
@@ -583,24 +652,32 @@ export function App() {
   // on top of it or hides behind it.
   const showApproach = inFlight && proximity && started && !card;
 
-  // Velocity readout, Generation Ship style: one plain number, always
-  // on while flying, plus the state word that answers the pilot's real
-  // question — am I moving, and do I need the anchor? The number is
-  // shown in real km/s: the engine expresses the shuttle's speed in
-  // the frame of the world it's moving with, so drifting along with
-  // Earth reads ≈ 29.8 km/s, Mercury ≈ 47.4, Neptune ≈ 5.4 — the
-  // flight itself is unchanged, only the reading is true-scale.
-  const velText =
-    velocity.speedKms >= 100
-      ? Math.round(velocity.speedKms).toLocaleString("en-US")
-      : velocity.speedKms.toFixed(1);
+  // Velocity readout, Generation Ship style: plain numbers, always
+  // on while flying, plus the state word that answers the pilot's
+  // real question — am I moving, and do I need the anchor? The
+  // numbers are real km/s (the flight itself is unchanged, only the
+  // reading is true-scale). The headline number is the speed
+  // relative to the Sun — drifting along with Earth reads ≈ 29.8
+  // km/s, Mercury ≈ 47.4, Neptune ≈ 5.4 — EXCEPT while an orbit is
+  // held: the Sun number swings wildly around a world as its own
+  // motion adds to and subtracts from the shuttle's, so in orbit
+  // the headline becomes the steady speed relative to the world
+  // being circled, and the Sun number rides on the same line beside
+  // it, labelled. The label above the headline always names the
+  // frame it is relative to. The AT REST / ANCHORED checks read the
+  // Sun number: stopped against the Sun is stopped, whichever frame
+  // the headline is showing.
+  const fmtKms = (v: number) =>
+    v >= 100 ? Math.round(v).toLocaleString("en-US") : v.toFixed(1);
+  const velText = fmtKms(velocity.speedKms);
+  const sunText = fmtKms(velocity.sunKms);
   const velState = orbitInfo.captured
     ? { text: `◎ MATCHED — ORBITING ${orbitInfo.captured.name.toUpperCase()}`, cls: "text-[#6fd8e7]" }
     : velocity.anchoring
-      ? velocity.speedKms < 0.05
+      ? velocity.sunKms < 0.05
         ? { text: "⚓ ANCHORED", cls: "text-[#7ee2a0]" }
         : { text: "⚓ ANCHORING — KILLING SPEED", cls: "text-[#f2b544]" }
-      : velocity.speedKms < 0.05
+      : velocity.sunKms < 0.05
         ? { text: "● AT REST", cls: "text-[#7ee2a0]" }
         : { text: "● DRIFTING — HOLD ANCHOR TO STOP", cls: "text-[#f2b544]" };
 
@@ -681,18 +758,38 @@ export function App() {
               <div
                 className="hud-velocity min-w-0 flex-1 border border-[#22314d] bg-[#04060d]/80 px-2 py-1 text-center"
                 role="status"
-                aria-label={`Velocity ${velText} kilometres per second — ${velState.text}`}
+                aria-label={
+                  orbitInfo.captured
+                    ? `Velocity ${velText} kilometres per second relative to ${orbitInfo.captured.name}; ${sunText} kilometres per second relative to the Sun — ${velState.text}`
+                    : `Velocity ${velText} kilometres per second relative to the Sun — ${velState.text}`
+                }
               >
-                <div className="vel-label font-mono text-[10px] leading-tight tracking-widest text-[#8fa3bf]">VELOCITY</div>
-                <div
-                  className="vel-num font-mono text-base font-bold leading-tight text-[#6fd8e7]"
-                  style={{ textShadow: "0 0 10px rgba(111,216,231,0.55)" }}
-                >
-                  {velText} <span className="text-[11px] font-normal">km/s</span>
+                <div className="vel-main">
+                  <div className="vel-label font-mono text-[10px] leading-tight tracking-widest text-[#8fa3bf]">
+                    VELOCITY — REL. TO {orbitInfo.captured ? orbitInfo.captured.name.toUpperCase() : "THE SUN"}
+                  </div>
+                  <div
+                    className="vel-num font-mono text-base font-bold leading-tight text-[#6fd8e7]"
+                    style={{ textShadow: "0 0 10px rgba(111,216,231,0.55)" }}
+                  >
+                    {velText} <span className="text-[11px] font-normal">km/s</span>
+                  </div>
+                  <div className={`vel-state font-mono text-[9px] leading-tight ${velState.cls}`}>
+                    {velState.text}
+                  </div>
                 </div>
-                <div className={`font-mono text-[9px] leading-tight ${velState.cls}`}>
-                  {velState.text}
-                </div>
+                {/* While an orbit is held, the Sun-relative speed
+                    rides on the same line beside the headline number
+                    (the player's ask) — the headline itself has
+                    become the steady speed around the world below. */}
+                {orbitInfo.captured && (
+                  <div className="vel-sun">
+                    <div className="vel-sun-label font-mono text-[10px] leading-tight tracking-widest text-[#8fa3bf]">REL. TO THE SUN</div>
+                    <div className="vel-sun-num font-mono text-sm font-bold leading-tight text-[#eef2ff]">
+                      {sunText} <span className="text-[10px] font-normal">km/s</span>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
             {/* Right stack: the ☰ MENU button, and in the dead
@@ -1671,7 +1768,15 @@ export function App() {
                         />
                         {b.name}
                         <span className="ml-2 font-mono text-[10px] tracking-widest text-[#8fa3bf]">
-                          {b.kind === "moon" ? `MOON OF ${b.parent?.toUpperCase()}` : b.kind === "dwarf" ? "DWARF PLANET" : "PLANET"}
+                          {b.kind === "moon"
+                            ? `MOON OF ${b.parent?.toUpperCase()}`
+                            : b.kind === "dwarf"
+                              ? "DWARF PLANET"
+                              : b.kind === "asteroid"
+                                ? "ASTEROID"
+                                : b.kind === "comet"
+                                  ? "COMET"
+                                  : "PLANET"}
                         </span>
                       </div>
                       <div className="shrink-0 font-mono text-[11px] tracking-widest">
@@ -1910,6 +2015,36 @@ export function App() {
         }
         .cockpit-strut-l { left: 4.5%; transform: rotate(16deg); transform-origin: bottom center; }
         .cockpit-strut-r { right: 4.5%; transform: rotate(-16deg); transform-origin: bottom center; }
+
+        /* Big screens — a desktop monitor or the classroom board,
+           where the display sits in one fixed shape all day: the
+           velocity box flexes wide there, and its three stacked
+           lines left most of the box empty (the player's note from
+           the board). On a big screen the readout lays out side by
+           side instead — the headline number's group on the left,
+           the Sun-relative speed beside it while an orbit is held —
+           with every line a step larger, so the box reads as
+           filled. Small and short screens keep the stacked slim
+           box; the short-landscape pass below comes later in this
+           sheet and still wins wherever it applies. */
+        @media (min-width: 900px) and (min-height: 600px) {
+          .hud-velocity {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 30px;
+            padding: 10px 20px;
+          }
+          .hud-velocity .vel-label { font-size: 12px; }
+          .hud-velocity .vel-num { font-size: 30px; }
+          .hud-velocity .vel-state { font-size: 12px; }
+          .hud-velocity .vel-sun {
+            border-left: 1px solid #22314d;
+            padding-left: 30px;
+          }
+          .hud-velocity .vel-sun-label { font-size: 12px; }
+          .hud-velocity .vel-sun-num { font-size: 22px; }
+        }
 
         /* Short landscape screens — a phone on its side is only
            ~360–430px tall. At full size the HUD spends that height

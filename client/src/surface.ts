@@ -188,6 +188,56 @@ const PALETTES: Record<string, Palette> = {
     scatter: "crystal", scatterColor: 0xcfe4f2, scatterAccent: 0xab8c60,
     ground: "ice", boost: 2.0,
   },
+  vesta: {
+    low: 0x5a5049, mid: 0x847a6e, high: 0xaaa091, peak: 0xd9d2c2,
+    water: null, waterColor: 0, sky: 0x070605,
+    scatter: "rock", scatterColor: 0x7d7466, scatterAccent: 0x554c42,
+    ground: "rock", boost: 2.6,
+  },
+  phobos: {
+    low: 0x4c423a, mid: 0x6f6154, high: 0x948678, peak: 0xc4b6a4,
+    water: null, waterColor: 0, sky: 0x060505,
+    scatter: "rock", scatterColor: 0x6a5a4c, scatterAccent: 0x453a31,
+    ground: "rock", boost: 2.6,
+  },
+  mimas: {
+    low: 0x9aa4ac, mid: 0xc3ccd2, high: 0xe6ecef, peak: 0xffffff,
+    water: null, waterColor: 0, sky: 0x04060a,
+    scatter: "crystal", scatterColor: 0xdfe7ec, scatterAccent: 0x9fb2c0,
+    ground: "ice", boost: 2.2,
+  },
+  iapetus: {
+    // Two-tone underfoot too: dark coal-brown lows rising to bright
+    // icy highs, the moon's split personality in the terrain itself.
+    low: 0x3e362e, mid: 0x7a6f60, high: 0xb5aa98, peak: 0xf2ead9,
+    water: null, waterColor: 0, sky: 0x050505,
+    scatter: "rock", scatterColor: 0x6e6152, scatterAccent: 0x3e362e,
+    ground: "rock", boost: 2.6,
+  },
+  eros: {
+    low: 0x66543c, mid: 0x8f764f, high: 0xb59a6d, peak: 0xddc491,
+    water: null, waterColor: 0, sky: 0x070503,
+    scatter: "rock", scatterColor: 0x84683f, scatterAccent: 0x5d4a2c,
+    ground: "rock", boost: 2.6,
+  },
+  bennu: {
+    low: 0x35322e, mid: 0x55524c, high: 0x7a766e, peak: 0xa8a49a,
+    water: null, waterColor: 0, sky: 0x050505,
+    scatter: "rock", scatterColor: 0x4c4a45, scatterAccent: 0x35322e,
+    ground: "rock", boost: 2.6,
+  },
+  ryugu: {
+    low: 0x3a352f, mid: 0x5d564d, high: 0x847e72, peak: 0xada696,
+    water: null, waterColor: 0, sky: 0x050505,
+    scatter: "rock", scatterColor: 0x514c44, scatterAccent: 0x3a352f,
+    ground: "rock", boost: 2.6,
+  },
+  comet67p: {
+    low: 0x2e2b28, mid: 0x4a453f, high: 0x6e675c, peak: 0x948a7a,
+    water: null, waterColor: 0, sky: 0x040404,
+    scatter: "rock", scatterColor: 0x423e38, scatterAccent: 0x2e2b28,
+    ground: "rock", boost: 2.6,
+  },
 };
 
 const R = 260; // surface-world sphere radius (world units)
@@ -204,6 +254,10 @@ const JUMP_V = 9; // units/s at takeoff
 const GRAVITY: Record<string, number> = {
   earth: 22, mars: 11, moon: 6, mercury: 10, titan: 7, pluto: 4.5,
   ceres: 5, io: 7, europa: 6, ganymede: 6, callisto: 6, enceladus: 4, charon: 4.5, triton: 5,
+  // The top-eight worlds: the little rubble piles (Bennu, Ryugu)
+  // barely hold a walker down at all — the longest, floatiest
+  // bounds in the game — and Phobos and Eros are nearly as weak.
+  vesta: 5, phobos: 3, mimas: 4, iapetus: 4.5, eros: 3, bennu: 2.5, ryugu: 2.5, comet67p: 3,
 };
 const DEFAULT_GRAVITY = 14;
 
@@ -301,6 +355,53 @@ const FEATURES: Record<string, [FeatureSpec, FeatureSpec]> = {
   triton: [
     { kind: "crater", size: 0.11, height: 0.26, tint: 0x8a9455, tintAmt: 0.5 },
     { kind: "geyser", size: 0.05, height: 0.05, tint: 0x3a3129, tintAmt: 0.65 },
+  ],
+  vesta: [
+    // Rheasilvia first, then the older Veneneia basin beneath it:
+    // two great craters, one nested in the other.
+    { kind: "crater", size: 0.16, height: 0.34 },
+    { kind: "crater", size: 0.12, height: 0.28 },
+  ],
+  phobos: [
+    // Stickney, then the grooves radiating away from it.
+    { kind: "crater", size: 0.15, height: 0.32 },
+    { kind: "crack", size: 0.026, height: 0.09, length: 0.26, angle: 0.4, tint: 0x3a3129, tintAmt: 0.5 },
+  ],
+  mimas: [
+    // Herschel, a third of the moon wide; a plainer crater field
+    // keeps the second beacon company.
+    { kind: "crater", size: 0.16, height: 0.36 },
+    { kind: "crater", size: 0.10, height: 0.26 },
+  ],
+  iapetus: [
+    // The dark hemisphere as a coal-brown cap, then the equatorial
+    // ridge as a climbable mountain wall.
+    { kind: "darkcap", size: 0.16, height: 0.02, tint: 0x2e2118, tintAmt: 0.8 },
+    { kind: "mountain", size: 0.13, height: 0.5 },
+  ],
+  eros: [
+    // Himeros, the great saddle; then a smooth dust "pond" of the
+    // kind NEAR photographed pooled in Eros's low ground.
+    { kind: "crater", size: 0.14, height: 0.30 },
+    { kind: "mare", size: 0.12, height: 0, tint: 0xc9ae7d, tintAmt: 0.35 },
+  ],
+  bennu: [
+    // Nightingale's crater, then the equatorial bulge of the
+    // spinning top itself.
+    { kind: "crater", size: 0.11, height: 0.26 },
+    { kind: "mountain", size: 0.12, height: 0.4 },
+  ],
+  ryugu: [
+    // The equatorial ridge first — the top's rim — then the
+    // artificial crater Hayabusa2 blasted out.
+    { kind: "mountain", size: 0.13, height: 0.45 },
+    { kind: "crater", size: 0.11, height: 0.26 },
+  ],
+  comet67p: [
+    // The small lobe's rise, then the smooth dust plains of the
+    // northern hemisphere.
+    { kind: "mountain", size: 0.12, height: 0.5 },
+    { kind: "mare", size: 0.12, height: 0, tint: 0x9a8a72, tintAmt: 0.4 },
   ],
 };
 

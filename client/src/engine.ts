@@ -124,7 +124,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { BODIES, heliocentricPoint, type BodyDef } from "./planets";
 import { SurfaceWorld, type SurfaceControl } from "./surface";
-import { TRITON_TEXTURE } from "./textures";
+import { EROS_TEXTURE, RYUGU_TEXTURE, TRITON_TEXTURE } from "./textures";
 import { buildShipModel, buildShipMapMark } from "./shipModel";
 import { ShipAudio } from "./sound";
 /** Real photo maps for every sphere, keyed by body id (plus "sun",
@@ -145,7 +145,17 @@ import { ShipAudio } from "./sound";
  *  global mosaic — exists for download only as a 287 MB TIFF, far
  *  past what the weserv cache will fetch, so the 2048×1024 map was
  *  rendered once from USGS's own map service and packed as text,
- *  the way the surface tiles are. See DATA-PLAN.md. */
+ *  the way the surface tiles are. Eros and Ryugu ride the same way
+ *  (EROS_TEXTURE, RYUGU_TEXTURE): their published global mosaics are
+ *  a 39 MB PDS JPEG and a Dataverse archive respectively, so each
+ *  was downscaled once to 2048×1024 and packed. Vesta, Mimas and
+ *  Bennu load straight from upload.wikimedia.org, which sends the
+ *  CORS header itself (the weserv cache refuses or flakes on those
+ *  files). Comet 67P has
+ *  no entry at all: Rosetta's maps live draped over the comet's own
+ *  lumpy shape model, so no flat global photograph exists to load —
+ *  its sphere keeps the painted texture, which planetTexture paints
+ *  to match Rosetta's pictures. See DATA-PLAN.md. */
 const SSS_TEXTURE =
   "https://images.weserv.nl/?url=www.solarsystemscope.com%2Ftextures%2Fdownload%2F";
 const OMNILUDE_TEXTURE =
@@ -158,7 +168,13 @@ const PHOTO_TEXTURES: Record<string, string> = {
   earth: `${SSS_TEXTURE}2k_earth_daymap.jpg`,
   earthClouds: `${SSS_TEXTURE}2k_earth_clouds.jpg`,
   moon: `${SSS_TEXTURE}2k_moon.jpg`,
+  bennu: "https://upload.wikimedia.org/wikipedia/commons/b/b8/Bennu_global_mosaic_reduced_size.png",
+  ryugu: RYUGU_TEXTURE,
+  eros: EROS_TEXTURE,
   mars: `${SSS_TEXTURE}2k_mars.jpg`,
+  phobos:
+    "https://images.weserv.nl/?url=speedydelete.com%2Fspace%2Fdata%2Ftextures%2Fnasa%2Fphobos.jpg",
+  vesta: "https://upload.wikimedia.org/wikipedia/commons/6/6c/Vesta_map_for_GeoHack.png",
   ceres: `${OMNILUDE_TEXTURE}ceres.jpg`,
   jupiter: `${SSS_TEXTURE}2k_jupiter.jpg`,
   io: `${BJJ_TEXTURE}io%2Fio.jpg`,
@@ -167,8 +183,11 @@ const PHOTO_TEXTURES: Record<string, string> = {
   callisto: `${BJJ_TEXTURE}callisto%2Fcallisto.jpg`,
   saturn: `${SSS_TEXTURE}2k_saturn.jpg`,
   saturnRing: `${SSS_TEXTURE}2k_saturn_ring_alpha.png&output=png`,
+  mimas: "https://upload.wikimedia.org/wikipedia/commons/5/5c/Mimas_%28NASA%29_map.jpg",
   enceladus: `${OMNILUDE_TEXTURE}enceladus.jpg`,
   titan: `${OMNILUDE_TEXTURE}titan.jpg`,
+  iapetus:
+    "https://images.weserv.nl/?url=thumb.wikimedia.org%2Fwikipedia%2Fcommons%2Fthumb%2F5%2F53%2FIapetus_Color_Map.jpg%2F3840px-Iapetus_Color_Map.jpg",
   uranus: `${SSS_TEXTURE}2k_uranus.jpg`,
   neptune: `${SSS_TEXTURE}2k_neptune.jpg`,
   triton: TRITON_TEXTURE,
@@ -208,12 +227,20 @@ export interface ProximityInfo {
 }
 
 export interface VelocityInfo {
-  /** Shuttle speed in km/s — the Generation Ship readout's scale and
-   *  style: one plain number, always on while flying. Display-only
-   *  REAL scale: expressed in the frame of the world the shuttle is
-   *  moving with, so riding with a planet reads that planet's true
-   *  orbital speed (see updateVelocityInfo). */
+  /** The readout's headline speed in km/s — the Generation Ship
+   *  readout's scale and style: one plain number, always on while
+   *  flying. Display-only REAL scale. While the shuttle holds an
+   *  orbit this is its speed RELATIVE TO the world it is circling,
+   *  so an orbit reads one steady number instead of swinging as the
+   *  world's own motion adds to and subtracts from the shuttle's;
+   *  the rest of the time it is the Sun-relative speed below (see
+   *  updateVelocityInfo). */
   speedKms: number;
+  /** The shuttle's speed relative to the SUN in km/s, always: the
+   *  same real-scale heliocentric speed the headline number used to
+   *  show on its own. Riding with Earth reads ≈ 29.8 km/s, and a
+   *  shuttle at rest against the Sun reads exactly 0. */
+  sunKms: number;
   /** True while the gravity anchor is held (button, Space, or B). */
   anchoring: boolean;
 }
@@ -766,8 +793,32 @@ function planetTexture(def: BodyDef): THREE.Texture {
       g.globalAlpha = 1;
       break;
     }
+    case "iapetus": {
+      // The two-tone moon: the leading hemisphere dark as coal dust,
+      // the trailing one bright ice — a hard divide down the middle,
+      // speckled with craters on both sides.
+      g.fillStyle = "#3a3128";
+      g.fillRect(0, 0, 256, 256);
+      blob("#241d16", 20, 10, 40, 0.5);
+      blob("#cfc4ae", 40, 2, 7, 0.35);
+      blob("#e9e2d2", 26, 12, 40, 0.5);
+      blob("#8a7c66", 30, 2, 7, 0.4);
+      break;
+    }
+    case "comet67p": {
+      // No photograph to load (see PHOTO_TEXTURES): painted to
+      // match Rosetta's pictures — charcoal-dark rock, smooth tan
+      // dust settled in the low ground, pitted cliffs elsewhere.
+      blob("#2c2825", 26, 14, 48, 0.55);
+      blob("#17150f", 20, 8, 30, 0.5);
+      blob("#8a7a5f", 10, 12, 30, 0.45); // dust plains
+      blob("#c9b891", 26, 1.5, 5, 0.4); // boulders and pits catching light
+      break;
+    }
     default: {
-      // Rocky cratered worlds: Mercury, the Moon, Ceres, Charon.
+      // Rocky cratered worlds: Mercury, the Moon, Ceres, Charon —
+      // and the new small worlds (Vesta, Phobos, Mimas, Eros, Bennu,
+      // Ryugu) until their photographs land.
       blob("#00000033", 60, 3, 12, 0.35);
       blob("#ffffff2e", 40, 3, 10, 0.3);
       blob("#00000026", 26, 8, 20, 0.3);
@@ -1362,16 +1413,22 @@ export class ExplorerEngine {
     // Sun light + a deliberate fill so night sides stay readable.
     // In reality the dark side gets almost no light, but for play
     // the player should still be able to make out the world they're
-    // approaching: a lifted ambient plus a soft hemisphere fill
+    // approaching. The fill used to be lifted so high (ambient 1.55,
+    // hemisphere 0.65, emissive 0.24) that it washed the terminator
+    // out entirely — every world looked lit on both sides, and the
+    // player asked for the shadow back: some real darkness on the
+    // night side, just not black. So the fill is rebalanced, not
+    // removed: a modest ambient plus a soft hemisphere fill
     // (starlight / earthshine, in effect) keeps the night side at
-    // roughly a fifth of the day side's brightness — clearly night,
-    // never a pure black void. The planets also carry a faint
-    // emissive copy of their own map (below), so surface detail
+    // roughly a fifth of the day side's brightness — a true
+    // terminator you can watch a world turn through, with the
+    // surface still legible in the gloom. The planets also carry a
+    // faint emissive copy of their own map (below), so detail
     // survives on the dark side instead of flattening to one tone.
     const sunLight = new THREE.PointLight(0xfff2d8, 2.6, 0, 0);
     scene.add(sunLight);
-    scene.add(new THREE.AmbientLight(0x8fa3c7, 1.55));
-    scene.add(new THREE.HemisphereLight(0x9db4d6, 0x1e2a3d, 0.65));
+    scene.add(new THREE.AmbientLight(0x8fa3c7, 0.5));
+    scene.add(new THREE.HemisphereLight(0x9db4d6, 0x1e2a3d, 0.3));
 
     // The Sun — a real photo of its boiling surface swaps in over the
     // warm base colour as soon as it loads.
@@ -1461,11 +1518,12 @@ export class ExplorerEngine {
         map: baseTex,
         // Faint self-glow from the world's own texture: this is
         // what keeps continents, bands and craters legible on the
-        // night side. Kept low (0.24) so the dark side still reads
-        // as night against the lit face.
+        // night side. Kept low (0.12, halved in the Dec 7 shadow
+        // rebalance) so the dark side still reads as night against
+        // the lit face.
         emissive: 0xffffff,
         emissiveMap: baseTex,
-        emissiveIntensity: 0.24,
+        emissiveIntensity: 0.12,
         roughness: 0.95,
         metalness: 0,
       });
@@ -2192,21 +2250,32 @@ export class ExplorerEngine {
    * Anchoring reads the same inputs the anchor itself does (button,
    * Space, B), so the HUD state can never disagree with the physics.
    *
-   * The number is DISPLAY-ONLY real scale (the player's ask, Dec 6):
-   * the sim compresses every world's speed into a 5,000–7,700
-   * units/s band the drive can match, which made the old readout
-   * (units/s ÷ 1000) call Earth ~7 km/s when the real Earth flies
-   * at 29.8. So the readout now re-expresses the shuttle's velocity
-   * in the frame of the world it is moving with — the body whose
-   * sim velocity sits closest to the shuttle's, which is the
-   * captured body whenever one is held: that world's real velocity
-   * (realVel, tracked in placeBodies) plus the shuttle's motion
-   * relative to it, rescaled by the same real/sim ratio as the
-   * world's own circling. Riding with Earth reads ≈ 29.8 km/s,
-   * with Mercury ≈ 47.4, with Neptune ≈ 5.4; a shuttle at rest
-   * against the Sun reads exactly 0 in any frame. Nothing about
-   * the flight itself changes — same drift, same speeds, only
-   * the number on the glass is honest about the real system.
+   * The numbers are DISPLAY-ONLY real scale (the player's ask,
+   * Dec 6): the sim compresses every world's speed into a
+   * 5,000–7,700 units/s band the drive can match, which made the
+   * old readout (units/s ÷ 1000) call Earth ~7 km/s when the real
+   * Earth flies at 29.8. So the readout re-expresses the shuttle's
+   * velocity through the frame of the world it is moving with —
+   * the body whose sim velocity sits closest to the shuttle's:
+   * that world's real velocity (realVel, tracked in placeBodies)
+   * plus the shuttle's motion relative to it, rescaled by the same
+   * real/sim ratio as the world's own circling. The result is the
+   * shuttle's true heliocentric velocity, and its length is the
+   * SUN number: riding with Earth reads ≈ 29.8 km/s, with Mercury
+   * ≈ 47.4, with Neptune ≈ 5.4; a shuttle at rest against the Sun
+   * reads exactly 0.
+   *
+   * The HEADLINE number is the Sun number — except while an orbit
+   * is held (the player's ask, Dec 7). Circling a world, the Sun
+   * number swings widely as the world's own motion takes turns
+   * adding to and subtracting from the shuttle's, which reads as
+   * the gauge misbehaving; what a pilot in orbit actually flies is
+   * their speed around the world beneath them, so while captured
+   * the headline shows the speed relative to the captured body —
+   * one steady number for the whole orbit — and the Sun number
+   * rides beside it on the same line, labelled. Nothing about the
+   * flight itself changes — same drift, same speeds, only the
+   * numbers on the glass are honest about the real system.
    */
   private updateVelocityInfo() {
     if (this.mode !== "flight") return;
@@ -2220,10 +2289,24 @@ export class ExplorerEngine {
         ref = node;
       }
     }
-    let speedKms: number;
+    // Real-scale speed of the shuttle relative to a given world:
+    // the sim velocity difference, rescaled by that world's own
+    // real/sim circling ratio.
+    const relKms = (node: BodyNode): number => {
+      const parentVel = node.parentNode ? node.parentNode.vel : ZERO_VEL;
+      const simOrbit = node.vel.distanceTo(parentVel) / 1000;
+      const ratio = simOrbit > 1e-9 ? node.def.realOrbitKms / simOrbit : 1;
+      return (
+        new THREE.Vector3().copy(this.vel).sub(node.vel).length() *
+        (ratio / 1000)
+      );
+    };
+    let sunKms: number;
     if (ref) {
-      // The reference world's own sim circling speed (around its
-      // parent, or the Sun) sets the local real/sim ratio.
+      // The reference world's real heliocentric velocity plus the
+      // shuttle's rescaled motion relative to it: the shuttle's own
+      // heliocentric velocity, whose length is its speed relative
+      // to the Sun.
       const parentVel = ref.parentNode ? ref.parentNode.vel : ZERO_VEL;
       const simOrbit = ref.vel.distanceTo(parentVel) / 1000;
       const ratio = simOrbit > 1e-9 ? ref.def.realOrbitKms / simOrbit : 1;
@@ -2232,17 +2315,19 @@ export class ExplorerEngine {
         .sub(ref.vel)
         .multiplyScalar(ratio / 1000)
         .add(ref.realVel);
-      speedKms = disp.length();
+      sunKms = disp.length();
     } else {
-      speedKms = this.vel.length() / 1000;
+      sunKms = this.vel.length() / 1000;
     }
-    const key = `${anchoring ? "A" : "-"}|${Math.round(speedKms * 20)}`;
+    const captured = this.capture?.node ?? null;
+    const speedKms = captured ? relKms(captured) : sunKms;
+    const key = `${anchoring ? "A" : "-"}|${captured ? captured.def.id : ""}|${Math.round(speedKms * 20)}|${Math.round(sunKms * 20)}`;
     if (key === this.lastVelKey) return;
     const now = performance.now();
     if (now - this.lastVelSentAt < 100) return;
     this.lastVelKey = key;
     this.lastVelSentAt = now;
-    this.events.onVelocity({ speedKms, anchoring });
+    this.events.onVelocity({ speedKms, sunKms, anchoring });
   }
 
   /**
