@@ -650,28 +650,11 @@ export function App() {
           {mode !== "map" && mode !== "surface" && (
             <>
               <MiniMap engineRef={engineRef} targetId={target?.body.id ?? null} onOpen={openMap} />
-              {/* First / third person toggle, right underneath the
-                  map (the player's ask): one tap sits you in the
-                  cockpit, the next puts you back behind the shuttle.
-                  It names the view you ARE in, like the STEER/LOOK
-                  button names its mode. */}
-              <button
-                type="button"
-                aria-label={
-                  viewMode === "first"
-                    ? "Cockpit view on — tap to switch to third person chase view"
-                    : "Chase view on — tap to switch to first person cockpit view"
-                }
-                aria-pressed={viewMode === "first"}
-                onClick={() => eng()?.toggleViewMode()}
-                className={`hud-view-toggle pointer-events-auto mt-1.5 block w-full border px-2 py-1.5 text-center font-mono text-[11px] font-bold tracking-widest shadow-[0_0_18px_rgba(0,0,0,0.6)] ${
-                  viewMode === "first"
-                    ? "border-[#6fd8e7] bg-[#6fd8e7] text-[#04060d]"
-                    : "border-[#22314d] bg-[#04060d]/80 text-[#eef2ff]"
-                }`}
-              >
-                {viewMode === "first" ? "1ST PERSON" : "3RD PERSON"}
-              </button>
+              {/* The first / third person toggle used to sit right
+                  underneath the map; the player asked for it off the
+                  flight screen entirely — it lives in the menu's
+                  FLIGHT DECK section now, with full screen, lite
+                  mode, time warp and volume. */}
             </>
           )}
         </div>
@@ -1416,11 +1399,12 @@ export function App() {
               )}
             </div>
 
-            {/* Full screen, time warp, and volume live ONLY here, in
-                the menu's FLIGHT DECK — they were removed from the
-                flight screen's top-right stack so the view stays clean
-                while flying. (The discovery log has its own section at
-                the top of the menu.) */}
+            {/* Full screen, lite mode, the first / third person
+                toggle, time warp, and volume live ONLY here, in the
+                menu's FLIGHT DECK — they were removed from the flight
+                screen so the view stays clean while flying. (The
+                discovery log has its own section at the top of the
+                menu.) */}
             <div className="mt-3 border border-[#22314d] bg-[#0b1220] px-4 py-3">
               <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">FLIGHT DECK</div>
               <button
@@ -1463,6 +1447,29 @@ export function App() {
                 For a slow classroom board: the same game drawn at a lower resolution
                 so it can keep up. Flight, worlds and controls don't change.
               </p>
+              {/* First / third person: one tap sits you in the
+                  cockpit, the next puts you back behind the shuttle.
+                  It names the view you ARE in, like the STEER/LOOK
+                  button names its mode. It used to sit under the
+                  corner map on the flight screen; the player asked
+                  for it here in the FLIGHT DECK instead. */}
+              <button
+                type="button"
+                aria-label={
+                  viewMode === "first"
+                    ? "Cockpit view on — tap to switch to third person chase view"
+                    : "Chase view on — tap to switch to first person cockpit view"
+                }
+                aria-pressed={viewMode === "first"}
+                onClick={() => eng()?.toggleViewMode()}
+                className={`mt-2 w-full border px-4 py-3 text-left font-mono text-[13px] tracking-widest ${
+                  viewMode === "first"
+                    ? "border-[#6fd8e7] bg-[#6fd8e7] font-bold text-[#04060d]"
+                    : "border-[#22314d] text-[#eef2ff]"
+                }`}
+              >
+                {viewMode === "first" ? "1ST PERSON — COCKPIT VIEW" : "3RD PERSON — CHASE VIEW"}
+              </button>
               <div className="mt-3 flex items-center gap-3">
                 <span className="font-mono text-[11px] tracking-widest text-[#8fa3bf]">TIME WARP</span>
                 <div className="flex overflow-hidden border border-[#22314d] font-mono text-[12px]" role="group" aria-label="Time warp">
@@ -1549,7 +1556,7 @@ export function App() {
                 <li>· VELOCITY (top centre, between the map and the menu) — if it isn't 0.0 you're drifting: there's no drag in space, so hold ANCHOR until it reads ANCHORED</li>
                 <li>· No drag in space: you coast until you drop the anchor</li>
                 <li>· TAP THE MAP (top left) — swing the whole system in 3D, pick a target, and zoom right in on any world, not just the Sun</li>
-                <li>· 1ST / 3RD PERSON (the little button right under the corner map) — tap it to sit in the cockpit and fly from the pilot's seat, tap again for the chase view behind the shuttle</li>
+                <li>· 1ST / 3RD PERSON (in the menu's FLIGHT DECK) — tap it to sit in the cockpit and fly from the pilot's seat, tap again for the chase view behind the shuttle</li>
                 <li>· Get close to any world — planet or moon — then ◎ ENTER ORBIT: the shuttle matches its speed and circles it; then LAND or SCAN</li>
                 <li>· SET COURSE (discovery log or map) marks a world with a pulsing ring and draws your course line on the corner map — or skip the flight: ⚡ WARP TO in the log jumps you straight there</li>
                 <li>· SOUND — the engine hum and thruster burn are made live; the volume slider is in the FLIGHT DECK above</li>
