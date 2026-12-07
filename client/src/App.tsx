@@ -2038,7 +2038,10 @@ export function App() {
              the range header steps in from the right edge it used
              to share with the MENU button above it. Each box
              keeps its place in the layout — only the shared
-             edges break. */
+             edges break. PORTRAIT only in effect: the landscape
+             pass below undoes all three offsets, because in the
+             wide shape the player wants the top boxes back on a
+             common line. */
           .hud-minimap { transform: translateY(10px); }
           .prompt-box { margin-left: 26px; }
           .prompt-header-menu { margin-right: 20px; }
@@ -2048,15 +2051,25 @@ export function App() {
            shape: the velocity box flexes very wide there, and its
            three stacked lines (the REL. TO label, the number, the
            DRIFTING / ANCHORED state) left most of that width
-           empty. In landscape the three ride on ONE line instead,
-           baseline-aligned so the big number sits naturally
-           between the label and the state word, filling the box
-           across rather than down. The row may still wrap on a
-           merely-wide window (a long state word beside the Sun
-           block), but on a board everything fits on the one line.
-           Portrait big screens keep the stacked group beside the
-           Sun block, and short landscape keeps its slim pass
-           below. */
+           empty. In landscape EVERYTHING in the box rides on ONE
+           line instead (the player's ask, Dec 7): the headline
+           group baseline-aligned so the big number sits naturally
+           between its label and the state word, and the Sun block
+           beside it flattened onto the same line too — its label
+           and number side by side behind the divider, not stacked
+           — so the whole readout fills the box across rather than
+           down. The row may still wrap on a merely-wide window (a
+           long state word beside the Sun block), but on a board
+           everything fits on the one line. Portrait big screens
+           keep the stacked group beside the Sun block, and short
+           landscape keeps its slim pass below.
+           The same landscape pass lines the top boxes up on a
+           common line (the player's ask, Dec 7): the stagger
+           above is a portrait-board treatment, so here the
+           mini-map's drop, the prompt box's step in from the left
+           and the range header's step in from the right are all
+           undone — in the wide shape the top boxes share one top
+           line and one pair of side lines, straight across. */
         @media (orientation: landscape) and (min-width: 900px) and (min-height: 600px) {
           .hud-velocity .vel-main {
             display: flex;
@@ -2068,6 +2081,16 @@ export function App() {
           }
           .hud-velocity .vel-label { white-space: nowrap; }
           .hud-velocity .vel-num { white-space: nowrap; }
+          .hud-velocity .vel-sun {
+            display: flex;
+            align-items: baseline;
+            gap: 12px;
+          }
+          .hud-velocity .vel-sun-label { white-space: nowrap; }
+          .hud-velocity .vel-sun-num { white-space: nowrap; }
+          .hud-minimap { transform: none; }
+          .prompt-box { margin-left: 0; }
+          .prompt-header-menu { margin-right: 0; }
         }
 
         /* Short landscape screens — a phone on its side is only

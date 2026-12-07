@@ -268,6 +268,9 @@ const ZERO_VEL = new THREE.Vector3(0, 0, 0);
 const orbitRadius = (au: number) => 800000 * Math.pow(au, 0.72);
 const displayRadius = (def: BodyDef) =>
   Math.max(2560, 8000 * Math.pow(def.radiusEarth, 0.62)) * (def.sizeScale ?? 1);
+/** Earth's mean radius in km — turns a body's radiusEarth into real
+ *  kilometres for the velocity readout's orbit math. */
+const EARTH_RADIUS_KM = 6371;
 const periodSeconds = (years: number) => 720 * Math.pow(years, 0.55);
 
 // The Sun at four times its original display diameter (player's call,
@@ -2262,51 +2265,86 @@ export class ExplorerEngine {
    * rides beside it on the same line, labelled. Nothing about the
    * flight itself changes — same drift, same speeds, only the
    * numbers on the glass are honest about the real system.
+   *
+   * The captured number is measured from the actual circle being
+   * flown (the player's fix, Dec 7). The first version rescaled
+   * the shuttle's circling motion by the captured world's OWN
+   * real/sim ratio — Io's speed around Jupiter — which yardstick
+   * belongs to a different orbit entirely and read ~11× too fast
+   * (15.0 km/s around Io, where a real orbit that close flies at
+   * ≈ 1.3). Now the circle itself sets the number: the capture
+   * radius, expressed in the world's real kilometres (the same
+   * share of its real radius as the sim circle is of its drawn
+   * radius), gives the real circular-orbit speed for that world,
+   * √(μ/r) from its real gravitational parameter — ≈ 1.3 km/s at
+   * Io's capture altitude, ≈ 5.7 skimming Earth. The shuttle's
+   * sim circling vector is rescaled onto that speed, so the
+   * headline is the true circling speed and holds steady for the
+   * whole orbit; the Sun number is then the world's real
+   * heliocentric velocity plus that same small circling vector,
+   * so it wobbles by only the circling speed instead of swinging
+   * wildly. For the tiniest asteroids the true circling speed is
+   * centimetres per second and honestly reads 0.0 at this scale.
    */
   private updateVelocityInfo() {
     if (this.mode !== "flight") return;
     const anchoring = this.brakeHeld || this.keys.has(" ") || this.keys.has("b");
-    let ref: BodyNode | null = null;
-    let refDiff = Infinity;
-    for (const node of this.nodes.values()) {
-      const d = this.vel.distanceToSquared(node.vel);
-      if (d < refDiff) {
-        refDiff = d;
-        ref = node;
-      }
-    }
-    // Real-scale speed of the shuttle relative to a given world:
-    // the sim velocity difference, rescaled by that world's own
-    // real/sim circling ratio.
-    const relKms = (node: BodyNode): number => {
-      const parentVel = node.parentNode ? node.parentNode.vel : ZERO_VEL;
-      const simOrbit = node.vel.distanceTo(parentVel) / 1000;
-      const ratio = simOrbit > 1e-9 ? node.def.realOrbitKms / simOrbit : 1;
-      return (
-        new THREE.Vector3().copy(this.vel).sub(node.vel).length() *
-        (ratio / 1000)
-      );
-    };
-    let sunKms: number;
-    if (ref) {
-      // The reference world's real heliocentric velocity plus the
-      // shuttle's rescaled motion relative to it: the shuttle's own
-      // heliocentric velocity, whose length is its speed relative
-      // to the Sun.
-      const parentVel = ref.parentNode ? ref.parentNode.vel : ZERO_VEL;
-      const simOrbit = ref.vel.distanceTo(parentVel) / 1000;
-      const ratio = simOrbit > 1e-9 ? ref.def.realOrbitKms / simOrbit : 1;
-      const disp = new THREE.Vector3()
-        .copy(this.vel)
-        .sub(ref.vel)
-        .multiplyScalar(ratio / 1000)
-        .add(ref.realVel);
-      sunKms = disp.length();
-    } else {
-      sunKms = this.vel.length() / 1000;
-    }
     const captured = this.capture?.node ?? null;
-    const speedKms = captured ? relKms(captured) : sunKms;
+    let sunKms: number;
+    let speedKms: number;
+    if (captured && this.capture) {
+      // The real radius of the circle being flown: the capture
+      // radius as a share of the world's drawn radius, applied to
+      // its real radius — then Kepler's circular speed at that
+      // radius under the world's real gravity.
+      const cap = this.capture;
+      const rRealKm =
+        (cap.orbitR / displayRadius(captured.def)) *
+        captured.def.radiusEarth *
+        EARTH_RADIUS_KM;
+      const realCircKms = Math.sqrt(captured.def.muKm3s2 / rRealKm);
+      // The sim circle's own speed (radius × angular rate), so the
+      // shuttle's sim circling vector can be rescaled onto the real
+      // circling speed while keeping its true direction.
+      const simCirc = cap.orbitR * ((Math.PI * 2) / ORBIT_PERIOD);
+      const relReal = new THREE.Vector3()
+        .copy(this.vel)
+        .sub(captured.vel)
+        .multiplyScalar(simCirc > 1e-9 ? realCircKms / simCirc : 0);
+      speedKms = relReal.length();
+      sunKms = new THREE.Vector3()
+        .copy(captured.realVel)
+        .add(relReal)
+        .length();
+    } else {
+      let ref: BodyNode | null = null;
+      let refDiff = Infinity;
+      for (const node of this.nodes.values()) {
+        const d = this.vel.distanceToSquared(node.vel);
+        if (d < refDiff) {
+          refDiff = d;
+          ref = node;
+        }
+      }
+      if (ref) {
+        // The reference world's real heliocentric velocity plus the
+        // shuttle's rescaled motion relative to it: the shuttle's own
+        // heliocentric velocity, whose length is its speed relative
+        // to the Sun.
+        const parentVel = ref.parentNode ? ref.parentNode.vel : ZERO_VEL;
+        const simOrbit = ref.vel.distanceTo(parentVel) / 1000;
+        const ratio = simOrbit > 1e-9 ? ref.def.realOrbitKms / simOrbit : 1;
+        const disp = new THREE.Vector3()
+          .copy(this.vel)
+          .sub(ref.vel)
+          .multiplyScalar(ratio / 1000)
+          .add(ref.realVel);
+        sunKms = disp.length();
+      } else {
+        sunKms = this.vel.length() / 1000;
+      }
+      speedKms = sunKms;
+    }
     const key = `${anchoring ? "A" : "-"}|${captured ? captured.def.id : ""}|${Math.round(speedKms * 20)}|${Math.round(sunKms * 20)}`;
     if (key === this.lastVelKey) return;
     const now = performance.now();
