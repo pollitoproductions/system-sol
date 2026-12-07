@@ -232,10 +232,14 @@ export interface VelocityInfo {
    *  the rest of the time it is the Sun-relative speed below (see
    *  updateVelocityInfo). */
   speedKms: number;
-  /** The shuttle's speed relative to the SUN in km/s, always: the
-   *  same real-scale heliocentric speed the headline number used to
-   *  show on its own. Riding with Earth reads ≈ 29.8 km/s, and a
-   *  shuttle at rest against the Sun reads exactly 0. */
+  /** The speed relative to the SUN in km/s. In free flight it is
+   *  the shuttle's own real-scale heliocentric speed: riding with
+   *  Earth reads ≈ 29.8 km/s, and a shuttle at rest against the
+   *  Sun reads exactly 0. While an orbit is captured it is instead
+   *  one steady number — the orbited body's orbital speed around
+   *  the Sun (for a moon, its parent planet's) — with no variation
+   *  from the shuttle's circling around the body (see
+   *  updateVelocityInfo). */
   sunKms: number;
   /** True while the gravity anchor is held (button, Space, or B). */
   anchoring: boolean;
@@ -2280,11 +2284,15 @@ export class ExplorerEngine {
    * Io's capture altitude, ≈ 5.7 skimming Earth. The shuttle's
    * sim circling vector is rescaled onto that speed, so the
    * headline is the true circling speed and holds steady for the
-   * whole orbit; the Sun number is then the world's real
-   * heliocentric velocity plus that same small circling vector,
-   * so it wobbles by only the circling speed instead of swinging
-   * wildly. For the tiniest asteroids the true circling speed is
-   * centimetres per second and honestly reads 0.0 at this scale.
+   * whole orbit. The Sun number beside it, while captured, is
+   * likewise one steady number (the player's ask, Dec 7): the
+   * orbited body's orbital speed around the Sun — its own
+   * realOrbitKms for a planet, its parent planet's for a moon —
+   * with none of the shuttle's circling added in, so it cannot
+   * vary as the shuttle circles or briefly flies against the
+   * orbit direction. For the tiniest asteroids the true circling
+   * speed is centimetres per second and honestly reads 0.0 at
+   * this scale.
    */
   private updateVelocityInfo() {
     if (this.mode !== "flight") return;
@@ -2312,10 +2320,21 @@ export class ExplorerEngine {
         .sub(captured.vel)
         .multiplyScalar(simCirc > 1e-9 ? realCircKms / simCirc : 0);
       speedKms = relReal.length();
-      sunKms = new THREE.Vector3()
-        .copy(captured.realVel)
-        .add(relReal)
-        .length();
+      // REL. TO THE SUN, while captured, is one steady number
+      // (the player's ask, Dec 7): the speed the orbited body's
+      // whole system travels around the Sun — for a planet, its
+      // own real orbital speed (Earth 29.8, Mercury 47.4, Neptune
+      // 5.4); for a moon, its parent planet's (Io rides Jupiter's
+      // 13.1). The shuttle's own circling around the body must
+      // NOT leak into it: adding the circling vector made the
+      // number breathe up and down every time the shuttle swung
+      // to the far side of its circle or flew briefly against
+      // the orbit direction, which is exactly the variation the
+      // player called out. `realOrbitKms` is a constant of the
+      // body's data, so this cannot move while the capture holds.
+      sunKms = captured.parentNode
+        ? captured.parentNode.def.realOrbitKms
+        : captured.def.realOrbitKms;
     } else {
       let ref: BodyNode | null = null;
       let refDiff = Infinity;
