@@ -800,7 +800,7 @@ export function App() {
           )}
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <div className="flex items-start gap-2">
+          <div className="hud-top-row flex items-start gap-2">
             {/* Velocity readout: the Generation Ship's always-on nav
                 number. Space has no drag, so without this the only
                 way to tell you're drifting is watching the stars
@@ -888,13 +888,13 @@ export function App() {
                 stack below). Landscape and desktop keep the
                 header and the prompt-box button row exactly as
                 they were. */}
-            <div className="ml-auto flex shrink-0 flex-col items-end gap-1">
+            <div className="hud-right-stack ml-auto flex shrink-0 flex-col items-end gap-1">
               {mode !== "surface" && mode !== "map" && (
                 <button
                   type="button"
                   aria-label="Open menu"
                   onClick={() => setMenuOpen(true)}
-                  className="pointer-events-auto border border-[#22314d] bg-[#04060d]/80 px-3 py-1.5 font-mono text-[12px] tracking-widest text-[#eef2ff]"
+                  className="hud-menu-btn pointer-events-auto border border-[#22314d] bg-[#04060d]/80 px-3 py-1.5 font-mono text-[12px] tracking-widest text-[#eef2ff]"
                 >
                   ☰ MENU
                 </button>
@@ -2156,6 +2156,38 @@ export function App() {
           .prompt-header-menu { margin-right: 0; }
         }
 
+        /* Every other horizontal layout — the desktop and the
+           Promethean board in their in-flow top band, and any
+           landscape window the passes either side of this one
+           don't cover — gets the same two treatments the player
+           asked for in horizontal mode. The ☰ MENU button fills
+           its corner to the velocity box's height: the right
+           stack stretches to the top row's height (the velocity
+           box keeps its own size) and the button grows to fill
+           what the stack leaves it above the range header; in
+           the states where the header is away — drifting, the
+           ◎ ENTER ORBIT prompt up — the button is alone in the
+           stack and takes the velocity box's whole height. And
+           the prompt box centres on its full-width line, in
+           every state: the lone ◎ ENTER ORBIT button and the
+           LAND / RELEASE / ABOUT line alike. This pass sits
+           after the desktop-landscape pass so its auto margins
+           win over that pass's margin-left: 0 (and over the
+           big-screen stagger further up); the short-landscape
+           pass below repositions the row outright and centres
+           the box itself. Portrait keeps its own pass at the
+           end of this sheet. */
+        @media (orientation: landscape) {
+          .hud-right-stack { align-self: stretch; }
+          .hud-menu-btn {
+            flex: 1 1 auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+          }
+          .prompt-box { margin-left: auto; margin-right: auto; }
+        }
+
         /* Short landscape screens — a phone on its side is only
            ~360–430px tall. At full size the HUD spends that height
            like a portrait screen (132px mini-map, a three-line
@@ -2192,20 +2224,45 @@ export function App() {
           .ctl-second { right: 80px; }
           .hud-stack { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
           /* Landscape: the prompt box leaves the flow and sits in
-             the band right of the shrunk mini-map, directly under
-             the velocity readout — its top edge at the bar's 12px
-             offset plus the shrunk velocity box's ~45px (47px from
-             the bar's own top edge, plus the top safe-area inset
-             the bar's content clears), its left edge just right of
-             the 92px map plus the 8px gap. One box there holds
-             everything, so the single line beside the map is all
-             the height the prompts spend. */
+             the band directly under the velocity readout — its
+             top edge at the bar's 12px offset plus the shrunk
+             velocity box's ~45px (47px from the bar's own top
+             edge, plus the top safe-area inset the bar's content
+             clears). The band used to start right of the shrunk
+             mini-map; it now spans the full width and centres the
+             box on the screen (see the rule). One box there holds
+             everything, so the single line is all the height the
+             prompts spend. */
           .hud-prompt-row {
             position: absolute;
             top: calc(47px + env(safe-area-inset-top, 0px));
-            left: calc(100px + env(safe-area-inset-left, 0px));
+            /* The band spans the full width now and the box
+               centres in the middle of the screen on its line
+               (the player's ask) — whichever state the box is in:
+               the lone ◎ ENTER ORBIT button or the LAND /
+               RELEASE / ABOUT line. It sits below the velocity
+               readout, clear of the shrunk map beside it on all
+               but the narrowest screens. */
+            left: 0;
             right: env(safe-area-inset-right, 0px);
             width: auto;
+            display: flex;
+            justify-content: center;
+          }
+          /* Horizontal: the ☰ MENU button fills its corner the
+             same way it does in portrait — the right stack
+             stretches to the top row's height (the slimmed
+             velocity box beside it, which keeps its own size) and
+             the button grows to fill the stack, its label
+             centred. In this pass the range header rides inside
+             the prompt box, so the button is alone in the stack
+             and takes the velocity box's whole height. */
+          .hud-right-stack { align-self: stretch; }
+          .hud-menu-btn {
+            flex: 1 1 auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
           }
           /* Landscape: the buttons ride on the SAME line as the
              header text instead of dropping to a second row — the
@@ -2272,6 +2329,30 @@ export function App() {
            their in-box button row exactly as they were. */
         @media (orientation: portrait) and (max-width: 899px) {
           .prompt-header-menu { display: none; }
+          /* The ☰ MENU button fills its corner here (the player's
+             ask): at its natural size it was a short strip at the
+             top of the right-hand column while the velocity box
+             beside it ran much taller, leaving the corner under
+             it empty. So in portrait the right stack stretches to
+             the top row's height — the height of the velocity box
+             beside it, which keeps its own size — and stretches
+             its children to the column's width, and the MENU
+             button grows to take whatever height the stack leaves
+             it above the approach buttons, a step larger, with
+             its label centred in the filled space. When the
+             approach buttons are away the button takes the whole
+             column height on its own. (Horizontal layouts fill
+             the button the same way — see the landscape passes
+             above.) */
+          .hud-right-stack { align-self: stretch; align-items: stretch; }
+          .hud-menu-btn {
+            flex: 1 1 auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            padding: 10px 18px;
+          }
           .prompt-btns-menu { display: flex; }
           .prompt-btns-menu > button {
             padding-top: 5px;
