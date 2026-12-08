@@ -350,13 +350,14 @@ export function buildShipModel(): ShipModel {
   retroR.position.set(0.3, 0.05, -1.45);
   retroL.visible = retroR.visible = false;
   group.add(retroL, retroR);
-  // RCS side pods at the folded wingtips: perched at the top edge of
-  // each upturned tip; the far-side pod fires on a turn.
+  // RCS side pods at the base of each folded wingtip: mounted at the
+  // hinge line where the tip folds up (y at the wing plane), not up at
+  // the tip's top edge; the far-side pod fires on a turn.
   const sideGeo = new THREE.SphereGeometry(0.13, 10, 8);
   const sideL = new THREE.Mesh(sideGeo, glowMat());
-  sideL.position.set(-1.7, 0.58, 0.94);
+  sideL.position.set(-1.7, -0.08, 0.94);
   const sideR = new THREE.Mesh(sideGeo, glowMat());
-  sideR.position.set(1.7, 0.58, 0.94);
+  sideR.position.set(1.7, -0.08, 0.94);
   sideL.visible = sideR.visible = false;
   group.add(sideL, sideR);
 

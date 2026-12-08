@@ -38,7 +38,9 @@
 // (or picking one from the list or the log) only marks it as the
 // course target — the camera never moves. Panning is ON (the pan
 // half of a pinch, two-finger drag, right-drag), one finger drags
-// to look around within a tilt band, and the minimum distance is
+// to look around — down at the system, or swung under the plane
+// to tilt up at the sky and the constellation labels above it —
+// and the minimum distance is
 // one small fixed floor, so you can zoom right in on any world
 // wherever it sits. The panel keeps + / − step buttons for mouse
 // users. Your shuttle (the real ship model, flattened), the
@@ -134,7 +136,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { BODIES, heliocentricPoint, type BodyDef } from "./planets";
 import { SurfaceWorld, type SurfaceControl } from "./surface";
-import { EROS_TEXTURE, RYUGU_TEXTURE, TRITON_TEXTURE } from "./textures";
+import { DEIMOS_TEXTURE, EROS_TEXTURE, RYUGU_TEXTURE, TRITON_TEXTURE } from "./textures";
 import { buildShipModel, buildShipMapMark } from "./shipModel";
 import { ShipAudio } from "./sound";
 /** Real photo maps for every sphere, keyed by body id (plus "sun",
@@ -155,10 +157,11 @@ import { ShipAudio } from "./sound";
  *  global mosaic — exists for download only as a 287 MB TIFF, far
  *  past what the weserv cache will fetch, so the 2048×1024 map was
  *  rendered once from USGS's own map service and packed as text,
- *  the way the surface tiles are. Eros and Ryugu ride the same way
- *  (EROS_TEXTURE, RYUGU_TEXTURE): their published global mosaics are
- *  a 39 MB PDS JPEG and a Dataverse archive respectively, so each
- *  was downscaled once to 2048×1024 and packed. Vesta, Mimas and
+ *  the way the surface tiles are. Eros, Ryugu and Deimos ride the
+ *  same way (EROS_TEXTURE, RYUGU_TEXTURE, DEIMOS_TEXTURE): their
+ *  published global mosaics are a 39 MB PDS JPEG, a Dataverse
+ *  archive and a USGS basemap file respectively, so each was
+ *  downscaled once to 2048×1024 and packed. Vesta, Mimas and
  *  Bennu load straight from upload.wikimedia.org, which sends the
  *  CORS header itself (the weserv cache refuses or flakes on those
  *  files). See DATA-PLAN.md. */
@@ -180,6 +183,7 @@ const PHOTO_TEXTURES: Record<string, string> = {
   mars: `${SSS_TEXTURE}2k_mars.jpg`,
   phobos:
     "https://images.weserv.nl/?url=speedydelete.com%2Fspace%2Fdata%2Ftextures%2Fnasa%2Fphobos.jpg",
+  deimos: DEIMOS_TEXTURE,
   vesta: "https://upload.wikimedia.org/wikipedia/commons/6/6c/Vesta_map_for_GeoHack.png",
   ceres: `${OMNILUDE_TEXTURE}ceres.jpg`,
   jupiter: `${SSS_TEXTURE}2k_jupiter.jpg`,
@@ -282,6 +286,81 @@ const ZERO_VEL = new THREE.Vector3(0, 0, 0);
 const orbitRadius = (au: number) => 800000 * Math.pow(au, 0.72);
 const displayRadius = (def: BodyDef) =>
   Math.max(2560, 8000 * Math.pow(def.radiusEarth, 0.62)) * (def.sizeScale ?? 1);
+
+/**
+ * The drawn geometry for a body: a plain sphere for the round
+ * worlds, and for a body carrying a `shape` (see BodyDef) the same
+ * sphere's vertices pushed into the body's real figure. The UVs
+ * never move, so the real photo map stays wrapped on the new
+ * shape. The figures, from the real dimensions:
+ *  - eros: stretched toward its 34×11×11 km peanut proportions.
+ *  - top (Bennu, Ryugu): poles drawn in, a raised ridge around
+ *    the equator — the spinning-top figure both rubble piles wear.
+ *  - phobos: the 27×22×18 km triaxial potato, lumpy.
+ *  - deimos: the 15×12×11 km triaxial potato, gentler — the
+ *    smooth sister.
+ *  - iapetus: a touch oblate, plus the equatorial ridge that runs
+ *    1,300 km around the walnut.
+ *  - vesta: oblate (446 km pole-to-pole against 572 across) with
+ *    the Rheasilvia basin dented into the south pole.
+ */
+function bodyGeometry(def: BodyDef, r: number): THREE.BufferGeometry {
+  if (!def.shape) return new THREE.SphereGeometry(r, 48, 34);
+  const geo = new THREE.SphereGeometry(r, 72, 52);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const v = new THREE.Vector3();
+  // Deterministic low-frequency lumps for the potato moons: a few
+  // fixed sinusoids of direction, so the lumpiness is the same on
+  // every load and every device — never random per visit.
+  const lumps = (dx: number, dy: number, dz: number, amp: number) =>
+    1 +
+    amp *
+      (0.55 * Math.sin(2.7 * dx + 1.3) * Math.sin(2.2 * dy + 0.4) +
+        0.45 * Math.sin(3.4 * dy + 2.1) * Math.sin(2.6 * dz + 0.9) +
+        0.5 * Math.sin(3.1 * dz + 0.2) * Math.sin(2.4 * dx + 2.8));
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const d = v.clone().divideScalar(r); // unit direction
+    const lat = Math.asin(THREE.MathUtils.clamp(d.y, -1, 1));
+    switch (def.shape) {
+      case "eros":
+        v.set(v.x * 1.5, v.y * 0.55, v.z * 0.55);
+        break;
+      case "top": {
+        const ridge = 1 + 0.13 * Math.exp(-((lat / 0.19) ** 2));
+        v.set(v.x * ridge, v.y * 0.86, v.z * ridge);
+        break;
+      }
+      case "phobos": {
+        const l = lumps(d.x, d.y, d.z, 0.055);
+        v.set(v.x * 1.21 * l, v.y * 0.98 * l, v.z * 0.81 * l);
+        break;
+      }
+      case "deimos": {
+        const l = lumps(d.x, d.y, d.z, 0.026);
+        v.set(v.x * 1.18 * l, v.y * 0.96 * l, v.z * 0.86 * l);
+        break;
+      }
+      case "iapetus": {
+        const ridge = 1 + 0.05 * Math.exp(-((lat / 0.06) ** 2));
+        v.set(v.x * ridge, v.y * 0.94, v.z * ridge);
+        break;
+      }
+      case "vesta": {
+        v.y *= 0.82;
+        if (d.y < -0.35) {
+          const t = THREE.MathUtils.clamp((-d.y - 0.35) / 0.65, 0, 1);
+          const dent = 1 - 0.15 * t * t * (3 - 2 * t);
+          v.multiplyScalar(dent);
+        }
+        break;
+      }
+    }
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
 /** Earth's mean radius in km — turns a body's radiusEarth into real
  *  kilometres for the velocity readout's orbit math. */
 const EARTH_RADIUS_KM = 6371;
@@ -409,6 +488,72 @@ const SKY_STARS: Record<string, SkyStar> = {
   ple3: [3.771, 24.42, 1.4], ple4: [3.789, 23.87, 1.3],
   ple5: [3.757, 24.02, 1.2], ple6: [3.806, 23.95, 1.2],
   ple7: [3.778, 24.55, 1.2],
+  // Ursa Minor (the Little Dipper; Polaris is above with the singles)
+  yildun: [17.536, 86.59, 1.5], epsumi: [16.766, 82.04, 1.5],
+  zetumi: [15.734, 77.79, 1.5], etaumi: [16.287, 75.76, 1.5],
+  kochab: [14.845, 74.16, 2.5], pherkad: [15.345, 71.83, 2],
+  // Perseus
+  mirfak: [3.405, 49.86, 2.5], gamper: [3.079, 53.51, 2],
+  delper: [3.715, 47.79, 2], epsper: [3.964, 40.0, 2],
+  algol: [3.136, 40.96, 2.5], rhoper: [3.089, 38.84, 1.5],
+  // Andromeda
+  alpheratz: [0.139, 29.09, 2.5], deland: [0.657, 30.86, 2],
+  mirach: [1.162, 35.62, 2.5], almach: [2.065, 42.33, 2.5],
+  // Pegasus (the Great Square; Alpheratz is its fourth corner)
+  markab: [23.079, 15.21, 2.5], scheat: [23.062, 28.08, 2.5],
+  algenib: [0.22, 15.18, 2], enif: [21.736, 9.88, 2.5],
+  biham: [22.179, 6.2, 1.5], matar: [22.717, 30.22, 2],
+  // Cepheus (the little house)
+  alderamin: [21.309, 62.59, 2.5], alfirk: [21.477, 70.56, 2],
+  zetcep: [22.181, 58.2, 2], delcep: [22.486, 58.42, 2],
+  errai: [23.655, 77.63, 2],
+  // Draco (the dragon's head)
+  eltanin: [17.943, 51.49, 2.5], rastaban: [17.507, 52.3, 2.5],
+  grumium: [17.892, 65.72, 2], kuma: [17.542, 55.18, 1.5],
+  // Auriga (the pentagon; Capella is above with the singles)
+  menkalinan: [5.992, 44.95, 2], thetaur: [5.995, 37.21, 2],
+  hassaleh: [4.95, 33.17, 2], epsaur: [5.002, 43.82, 1.5],
+  // Aquila (the eagle; Altair, Tarazed, Alshain are above)
+  zetaql: [19.09, 13.86, 2], delaql: [19.424, 3.11, 2],
+  thetaql: [20.193, -0.82, 2],
+  // Boötes (the kite; Arcturus is above with the singles)
+  muphrid: [13.911, 18.4, 2], nekkar: [15.032, 40.39, 2],
+  seginus: [14.534, 38.31, 2], rhoboo: [14.53, 30.24, 2],
+  delboo: [15.261, 33.31, 2],
+  // Hercules (the Keystone)
+  piher: [17.25, 36.81, 2], etaher: [16.72, 38.92, 2],
+  zether: [16.688, 31.6, 2.5], epsher: [17.005, 30.93, 2],
+  kornephoros: [16.503, 21.49, 2.5], sarin: [17.253, 24.84, 2],
+  // Virgo (Spica is above with the singles)
+  zavijava: [11.848, 1.76, 2], porrima: [12.694, -1.45, 2.5],
+  auva: [12.926, 3.4, 2], vindemiatrix: [13.036, 10.96, 2],
+  zaniah: [12.331, -0.67, 2],
+  // Libra (the scales)
+  zubenelgenubi: [14.847, -16.04, 2.5], zubeneschamali: [15.283, -9.38, 2.5],
+  brachium: [15.068, -25.28, 2],
+  // Aries
+  hamal: [2.119, 23.46, 2.5], sheratan: [1.911, 20.8, 2],
+  mesarthim: [1.892, 19.29, 1.5],
+  // Canis Minor (Procyon is above with the singles)
+  gomeisa: [7.452, 8.29, 2],
+  // Corona Borealis (the little crown)
+  alphecca: [15.578, 26.72, 2.5], nusakan: [15.462, 29.1, 2],
+  thecrb: [15.549, 31.36, 1.5], picrb: [15.727, 32.66, 1.5],
+  delcrb: [15.819, 26.07, 1.5], epscrb: [15.961, 26.87, 1.5],
+  // Sagittarius (the Teapot)
+  kausaustralis: [18.402, -34.38, 2.5], kausmedia: [18.349, -29.83, 2],
+  kausborealis: [18.467, -25.42, 2], alnasl: [18.096, -30.42, 2],
+  ascella: [19.039, -29.88, 2], phisgr: [18.76, -26.99, 2],
+  nunki: [18.921, -26.3, 2.5], tausgr: [19.115, -27.67, 2],
+  // Centaurus
+  alphacen: [14.66, -60.83, 3], hadar: [14.064, -60.37, 2.5],
+  menkent: [14.09, -36.37, 2.5], epscen: [13.663, -53.47, 2],
+  etacen: [14.591, -47.34, 2],
+  // Carina (the keel)
+  canopus: [6.399, -52.7, 3], miaplacidus: [9.22, -69.72, 2.5],
+  avior: [8.375, -59.51, 2], aspidiske: [9.287, -59.27, 2],
+  // Piscis Austrinus (the southern fish; Fomalhaut is above)
+  epspsa: [22.676, -27.04, 1.5], delpsa: [22.921, -32.53, 1.5],
 };
 
 const SKY_LINES: [string, string][] = [
@@ -448,6 +593,63 @@ const SKY_LINES: [string, string][] = [
   ["acrux", "gacrux"], ["mimosa", "imai"],
   // Gemini
   ["castor", "pollux"],
+  // Little Dipper
+  ["polaris", "yildun"], ["yildun", "epsumi"], ["epsumi", "zetumi"],
+  ["zetumi", "etaumi"], ["etaumi", "pherkad"], ["pherkad", "kochab"],
+  ["kochab", "zetumi"],
+  // Perseus
+  ["gamper", "mirfak"], ["mirfak", "delper"], ["delper", "epsper"],
+  ["mirfak", "rhoper"], ["rhoper", "algol"],
+  // Andromeda
+  ["alpheratz", "deland"], ["deland", "mirach"], ["mirach", "almach"],
+  // Pegasus
+  ["markab", "scheat"], ["scheat", "alpheratz"],
+  ["alpheratz", "algenib"], ["algenib", "markab"],
+  ["markab", "biham"], ["biham", "enif"], ["scheat", "matar"],
+  // Cepheus
+  ["alfirk", "alderamin"], ["alderamin", "zetcep"],
+  ["zetcep", "delcep"], ["delcep", "errai"], ["errai", "alfirk"],
+  // Draco's head
+  ["rastaban", "eltanin"], ["eltanin", "grumium"],
+  ["grumium", "kuma"], ["kuma", "rastaban"],
+  // Auriga
+  ["capella", "menkalinan"], ["menkalinan", "thetaur"],
+  ["thetaur", "hassaleh"], ["hassaleh", "epsaur"], ["epsaur", "capella"],
+  // Aquila
+  ["tarazed", "altair"], ["altair", "alshain"], ["zetaql", "altair"],
+  ["altair", "delaql"], ["delaql", "thetaql"],
+  // Boötes
+  ["arcturus", "muphrid"], ["muphrid", "seginus"],
+  ["seginus", "nekkar"], ["nekkar", "delboo"], ["delboo", "rhoboo"],
+  ["rhoboo", "arcturus"],
+  // Hercules
+  ["etaher", "piher"], ["piher", "epsher"], ["epsher", "zether"],
+  ["zether", "etaher"], ["zether", "kornephoros"], ["epsher", "sarin"],
+  // Virgo
+  ["zavijava", "zaniah"], ["zaniah", "porrima"], ["porrima", "spica"],
+  ["porrima", "auva"], ["auva", "vindemiatrix"],
+  // Libra
+  ["zubenelgenubi", "zubeneschamali"], ["zubenelgenubi", "brachium"],
+  // Aries
+  ["hamal", "sheratan"], ["sheratan", "mesarthim"],
+  // Canis Minor
+  ["procyon", "gomeisa"],
+  // Corona Borealis
+  ["picrb", "thecrb"], ["thecrb", "nusakan"], ["nusakan", "alphecca"],
+  ["alphecca", "delcrb"], ["delcrb", "epscrb"],
+  // Sagittarius (the Teapot)
+  ["alnasl", "kausmedia"], ["kausmedia", "kausaustralis"],
+  ["kausaustralis", "ascella"], ["ascella", "phisgr"],
+  ["phisgr", "kausmedia"], ["phisgr", "kausborealis"],
+  ["phisgr", "nunki"], ["nunki", "tausgr"], ["tausgr", "ascella"],
+  // Centaurus
+  ["epscen", "hadar"], ["hadar", "alphacen"], ["alphacen", "etacen"],
+  ["etacen", "menkent"],
+  // Carina
+  ["canopus", "avior"], ["avior", "aspidiske"],
+  ["aspidiske", "miaplacidus"], ["miaplacidus", "avior"],
+  // Piscis Austrinus
+  ["fomalhaut", "epspsa"], ["fomalhaut", "delpsa"],
 ];
 
 function skyTexture(): THREE.Texture {
@@ -646,6 +848,31 @@ const CONSTELLATION_LABELS: {
   { name: "LEO", stars: ["regulus", "etaleo", "algieba", "zosma", "chertan", "denebola"], dRaDeg: 0, dDecDeg: -7 },
   { name: "CRUX", stars: ["acrux", "mimosa", "gacrux", "imai"], dRaDeg: 0, dDecDeg: -6 },
   { name: "GEMINI", stars: ["castor", "pollux"], dRaDeg: 0, dDecDeg: 5 },
+  // The rest of the well-known figures, added at the player's ask
+  // (there are 88 official constellations; these are the other
+  // recognizable ones — the faint and sprawling rest stay
+  // unlabelled so the sky doesn't turn into a word chart). Several
+  // reuse a bright single painted above (Polaris, Capella, Altair,
+  // Arcturus, Spica, Procyon, Fomalhaut) as their anchor star.
+  { name: "URSA MINOR", stars: ["polaris", "yildun", "epsumi", "zetumi", "etaumi", "kochab", "pherkad"], dRaDeg: 0, dDecDeg: -9 },
+  { name: "PERSEUS", stars: ["mirfak", "gamper", "delper", "epsper", "algol", "rhoper"], dRaDeg: 0, dDecDeg: -8 },
+  { name: "ANDROMEDA", stars: ["alpheratz", "deland", "mirach", "almach"], dRaDeg: 0, dDecDeg: -8 },
+  { name: "PEGASUS", stars: ["markab", "scheat", "algenib", "enif", "biham", "matar"], dRaDeg: 0, dDecDeg: -8 },
+  { name: "CEPHEUS", stars: ["alderamin", "alfirk", "zetcep", "delcep", "errai"], dRaDeg: 0, dDecDeg: 6 },
+  { name: "DRACO", stars: ["eltanin", "rastaban", "grumium", "kuma"], dRaDeg: 0, dDecDeg: 7 },
+  { name: "AURIGA", stars: ["capella", "menkalinan", "thetaur", "hassaleh", "epsaur"], dRaDeg: 0, dDecDeg: -8 },
+  { name: "AQUILA", stars: ["altair", "tarazed", "alshain", "zetaql", "delaql", "thetaql"], dRaDeg: 0, dDecDeg: 7 },
+  { name: "BOÖTES", stars: ["arcturus", "muphrid", "nekkar", "seginus", "rhoboo", "delboo"], dRaDeg: 0, dDecDeg: -7 },
+  { name: "HERCULES", stars: ["piher", "etaher", "zether", "epsher", "kornephoros", "sarin"], dRaDeg: 0, dDecDeg: 7 },
+  { name: "VIRGO", stars: ["spica", "zavijava", "porrima", "auva", "vindemiatrix", "zaniah"], dRaDeg: 0, dDecDeg: -8 },
+  { name: "LIBRA", stars: ["zubenelgenubi", "zubeneschamali", "brachium"], dRaDeg: 0, dDecDeg: 7 },
+  { name: "ARIES", stars: ["hamal", "sheratan", "mesarthim"], dRaDeg: 0, dDecDeg: 6 },
+  { name: "CANIS MINOR", stars: ["procyon", "gomeisa"], dRaDeg: 0, dDecDeg: -7 },
+  { name: "CORONA BOREALIS", stars: ["alphecca", "nusakan", "thecrb", "picrb", "delcrb", "epscrb"], dRaDeg: 0, dDecDeg: 6 },
+  { name: "SAGITTARIUS", stars: ["kausaustralis", "kausmedia", "kausborealis", "alnasl", "ascella", "phisgr", "nunki", "tausgr"], dRaDeg: 0, dDecDeg: -8 },
+  { name: "CENTAURUS", stars: ["alphacen", "hadar", "menkent", "epscen", "etacen"], dRaDeg: 0, dDecDeg: -8 },
+  { name: "CARINA", stars: ["canopus", "miaplacidus", "avior", "aspidiske"], dRaDeg: 0, dDecDeg: 8 },
+  { name: "PISCIS AUSTRINUS", stars: ["fomalhaut", "epspsa", "delpsa"], dRaDeg: 0, dDecDeg: -7 },
 ];
 
 /** Unit direction for an RA/Dec, in the same frame skyTexture paints
@@ -1474,16 +1701,20 @@ export class ExplorerEngine {
     this.controls.maxDistance = 30000000;
     this.controls.enabled = false;
     // Free-map gestures (see the header note): panning ON, the tilt
-    // kept inside a band (never top-down-flat, never under the plane
-    // looking up), and zoomToCursor ON so WHEEL zoom goes to the
-    // cursor — handled inside OrbitControls' own event update, the
-    // only place it can actually engage. The PINCH dolly is the
-    // engine's own (pinchMapZoom): OrbitControls' two-finger mode
-    // is PAN only, so it supplies the pan half of a pinch and never
-    // dollies. The + / − panel buttons cover the long haul in steps.
+    // kept inside a band at the top (never top-down-flat) but FREE
+    // past the plane at the bottom — the camera can swing under
+    // the system and tilt UP at the sky, so the constellations and
+    // their labels above the plane can be looked at, not just down
+    // at the worlds (the player's ask). zoomToCursor ON so WHEEL
+    // zoom goes to the cursor — handled inside OrbitControls' own
+    // event update, the only place it can actually engage. The
+    // PINCH dolly is the engine's own (pinchMapZoom): OrbitControls'
+    // two-finger mode is PAN only, so it supplies the pan half of a
+    // pinch and never dollies. The + / − panel buttons cover the
+    // long haul in steps.
     this.controls.enablePan = true;
     this.controls.minPolarAngle = 0.3;
-    this.controls.maxPolarAngle = 1.35;
+    this.controls.maxPolarAngle = 2.75;
     this.controls.zoomSpeed = 0.8;
     this.controls.zoomToCursor = true;
     this.controls.touches.TWO = THREE.TOUCH.PAN;
@@ -1677,7 +1908,7 @@ export class ExplorerEngine {
         roughness: 0.95,
         metalness: 0,
       });
-      const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 48, 34), mat);
+      const mesh = new THREE.Mesh(bodyGeometry(def, r), mat);
       mesh.userData.bodyId = def.id;
       group.add(mesh);
       // The world's map halo: a soft holographic glow that rides
@@ -2116,6 +2347,11 @@ export class ExplorerEngine {
     if (this.mode === "flight") this.stepFlight(dt);
     else if (this.mode === "landing" || this.mode === "takeoff") this.stepLanding(dt);
     else if (this.mode === "surface") this.stepSurface(dt);
+    // In map mode a held orbit capture keeps flying the ship
+    // around its world (holdOnly: no input can break it from the
+    // map), so the orbit is exactly where it was left when the
+    // map closes — the map never releases it.
+    else if (this.mode === "map" && this.capture) this.stepCapture(dt, true);
 
     if (this.mode !== "map" && this.mode !== "surface") this.updateProximity();
     this.updateTargetInfo();
@@ -2675,8 +2911,10 @@ export class ExplorerEngine {
   /**
    * Fly one frame of orbit capture. Returns false when manual input
    * broke the capture this frame, so normal flight resumes at once.
+   * With holdOnly (the map is open) the frame still flies the ship
+   * around its world but no input can break the capture.
    */
-  private stepCapture(dt: number): boolean {
+  private stepCapture(dt: number, holdOnly = false): boolean {
     const cap = this.capture;
     if (!cap) return false;
     const k = this.keys;
@@ -2686,7 +2924,7 @@ export class ExplorerEngine {
       Math.abs(this.stickR.x) > 0.3 || Math.abs(this.stickR.y) > 0.3 ||
       (this.lookSteer === "steer" &&
         (Math.abs(this.steerDragYaw) > 4 || Math.abs(this.steerDragPitch) > 4));
-    if (manual) {
+    if (manual && !holdOnly) {
       this.releaseOrbit();
       return false;
     }
@@ -3025,7 +3263,12 @@ export class ExplorerEngine {
 
   enterMap() {
     if (this.mode !== "flight") return;
-    this.capture = null;
+    // The map is a VIEW, not a state change: an orbit capture is
+    // NOT released here (it used to be — opening the map quietly
+    // threw the shuttle out of its orbit). The capture keeps
+    // flying the ship while the map is open (see the map branch
+    // in step()), so closing the map finds the orbit exactly as
+    // it was left.
     this.ship.visible = true;
     this.mode = "map";
     for (const line of this.orbitLines) {

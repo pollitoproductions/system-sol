@@ -200,6 +200,15 @@ const PALETTES: Record<string, Palette> = {
     scatter: "rock", scatterColor: 0x6a5a4c, scatterAccent: 0x453a31,
     ground: "rock", boost: 2.6,
   },
+  deimos: {
+    // The smooth sister: one quiet grey-brown dust tone end to
+    // end, a touch paler than Phobos — the blanket that filled
+    // its craters in, as terrain.
+    low: 0x554a41, mid: 0x7d6f61, high: 0xa2937f, peak: 0xd8cbb4,
+    water: null, waterColor: 0, sky: 0x060505,
+    scatter: "rock", scatterColor: 0x776857, scatterAccent: 0x554a41,
+    ground: "rock", boost: 2.6,
+  },
   mimas: {
     low: 0x9aa4ac, mid: 0xc3ccd2, high: 0xe6ecef, peak: 0xffffff,
     water: null, waterColor: 0, sky: 0x04060a,
@@ -251,7 +260,7 @@ const GRAVITY: Record<string, number> = {
   // The newest worlds: the little rubble piles (Bennu, Ryugu)
   // barely hold a walker down at all — the longest, floatiest
   // bounds in the game — and Phobos and Eros are nearly as weak.
-  vesta: 5, phobos: 3, mimas: 4, iapetus: 4.5, eros: 3, bennu: 2.5, ryugu: 2.5,
+  vesta: 5, phobos: 3, deimos: 2.5, mimas: 4, iapetus: 4.5, eros: 3, bennu: 2.5, ryugu: 2.5,
 };
 const DEFAULT_GRAVITY = 14;
 
@@ -360,6 +369,15 @@ const FEATURES: Record<string, [FeatureSpec, FeatureSpec]> = {
     // Stickney, then the grooves radiating away from it.
     { kind: "crater", size: 0.15, height: 0.32 },
     { kind: "crack", size: 0.026, height: 0.09, length: 0.26, angle: 0.4, tint: 0x3a3129, tintAmt: 0.5 },
+  ],
+  deimos: [
+    // Swift, the biggest of the filled-in craters: a shallow,
+    // softened bowl — the dust blanket has done its work, so it
+    // stands far lower than Stickney or Herschel. Then the
+    // bright patches: pale dust showing through, tinted bright
+    // over a barely-there rise.
+    { kind: "crater", size: 0.11, height: 0.15 },
+    { kind: "spots", size: 0.12, height: 0.07, tint: 0xf5ecd9, tintAmt: 0.6 },
   ],
   mimas: [
     // Herschel, a third of the moon wide; a plainer crater field

@@ -38,6 +38,15 @@ export interface BodyDef {
    *  display radius (engine.ts). The real radiusEarth above stays
    *  untouched — this only makes the drawn sphere bigger. */
   sizeScale?: number;
+  /** Real shape for the bodies that aren't round: the engine
+   *  deforms the drawn sphere into the body's true figure (see
+   *  bodyGeometry in engine.ts) while the photo texture stays
+   *  wrapped on it. "eros" = the elongated peanut, "top" = the
+   *  spinning-top asteroids with an equatorial ridge (Bennu,
+   *  Ryugu), "phobos" / "deimos" = the lumpy potatoes, "iapetus" =
+   *  the walnut with its equatorial ridge, "vesta" = oblate with
+   *  the Rheasilvia dent at the south pole. */
+  shape?: "eros" | "top" | "phobos" | "deimos" | "iapetus" | "vesta";
   /** Hex color used for the sphere / fallback texture tint. */
   color: number;
   /** Can the shuttle set down here? Rocky/icy surface, survivable conditions. */
@@ -199,6 +208,7 @@ export const BODIES: BodyDef[] = [
     muKm3s2: 4.89e-9,
     radiusEarth: 0.0000385,
     color: 0x6e6a64,
+    shape: "top",
     landable: true,
     startAngle: 1.7,
     blurb: "A spinning top of loose rubble barely held together by its own gravity — and one of the few asteroids ever sampled and brought home.",
@@ -223,6 +233,7 @@ export const BODIES: BodyDef[] = [
     muKm3s2: 3.0e-8,
     radiusEarth: 0.0000703,
     color: 0x6b6259,
+    shape: "top",
     landable: true,
     startAngle: 4.1,
     blurb: "Another spinning top of rubble, darker than coal — Japan's Hayabusa2 landed on it twice and carried a piece of it home.",
@@ -247,6 +258,7 @@ export const BODIES: BodyDef[] = [
     muKm3s2: 4.463e-4,
     radiusEarth: 0.00132,
     color: 0xa08b6d,
+    shape: "eros",
     landable: true,
     startAngle: 2.2,
     blurb: "The first asteroid ever orbited — a peanut of rock 34 km long, mapped end to end by NEAR Shoemaker.",
@@ -290,12 +302,15 @@ export const BODIES: BodyDef[] = [
     name: "Phobos",
     kind: "moon",
     parent: "mars",
-    au: 15000,
+    // Orbit radius nudged out a slight bit (was 15000): Phobos sat
+    // a touch close to Mars's face for comfort.
+    au: 16500,
     periodYears: 0.3187 / 365.25,
     realOrbitKms: 2.14,
     muKm3s2: 7.087e-4,
     radiusEarth: 0.00177,
     color: 0x8a7a68,
+    shape: "phobos",
     landable: true,
     startAngle: 2.9,
     blurb: "Mars's lumpy little moon — it races around Mars faster than Mars itself spins, so from the surface it rises in the west and crosses the sky twice a day.",
@@ -311,6 +326,35 @@ export const BODIES: BodyDef[] = [
     ],
   },
   {
+    id: "deimos",
+    name: "Deimos",
+    kind: "moon",
+    parent: "mars",
+    // Mars's outer moon: 23,463 km from Mars's centre against
+    // Phobos's 9,376 km — the same ~2.5 ratio in display units
+    // off Phobos's 16,500.
+    au: 41300,
+    periodYears: 1.2624 / 365.25,
+    realOrbitKms: 1.35,
+    muKm3s2: 9.85e-5,
+    radiusEarth: 0.00097,
+    color: 0x97836c,
+    shape: "deimos",
+    landable: true,
+    startAngle: 0.8,
+    blurb: "Mars's outer moon — the smaller, farther sister of Phobos, its face smoothed over by a deep blanket of dust: craters filled in, no grooves, and patches of pale dust shining through the grey.",
+    discoveries: [
+      {
+        title: "The smooth moon",
+        text: "Deimos is buried in dust: a deep blanket of fine regolith has poured into its craters and filled them in, leaving one of the smoothest faces known — no grooves anywhere, unlike grooved Phobos. Even its largest craters, the two named ones — Swift and Voltaire — reach only about 3 km across.",
+      },
+      {
+        title: "Bright patches",
+        text: "Scattered across the grey-brown dust are patches that shine about 30% brighter than the ground around them — pale, brighter dust showing through, bright islands on a moon otherwise smoothed to one quiet tone.",
+      },
+    ],
+  },
+  {
     id: "vesta",
     name: "Vesta",
     kind: "dwarf",
@@ -320,6 +364,7 @@ export const BODIES: BodyDef[] = [
     muKm3s2: 17.8,
     radiusEarth: 0.0412,
     color: 0x9a9186,
+    shape: "vesta",
     landable: true,
     startAngle: 0.4,
     blurb: "A surviving protoplanet riding in the asteroid belt — NASA's Dawn spacecraft orbited it for a year and mapped it whole, pole to pole.",
@@ -598,6 +643,7 @@ export const BODIES: BodyDef[] = [
     muKm3s2: 120.5,
     radiusEarth: 0.1152,
     color: 0x9c8d7c,
+    shape: "iapetus",
     landable: true,
     startAngle: 5.9,
     blurb: "The two-tone moon: one face black as coal, the other white as snow — with a mountain ridge running round its equator like the seam on a walnut.",

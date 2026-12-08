@@ -280,7 +280,7 @@ const CREDIT_GROUPS: {
   {
     source: "NASA PLANETARY DATA SYSTEM — MAP BY PHIL STOOKE",
     intro:
-      "One more map ships packed inside the game, like Triton's: its source file is a 39 MB JPEG in the PDS Small Bodies archive, far too big to load from the web. The citation the archive asks for: “Stooke, P., Stooke Small Bodies Maps V3.0. MULTI-SA-MULTI-6-STOOKEMAPS-V3.0. NASA Planetary Data System, 2015.”",
+      "Two more maps ship packed inside the game, like Triton's. Eros's source file is a 39 MB JPEG in the PDS Small Bodies archive, far too big to load from the web; Deimos's mosaic travels as a USGS Astrogeology basemap file from the same Stooke collection. The citation the archive asks for: “Stooke, P., Stooke Small Bodies Maps V3.0. MULTI-SA-MULTI-6-STOOKEMAPS-V3.0. NASA Planetary Data System, 2015.”",
     link: {
       label: "sbnarchive.psi.edu — the Stooke small bodies map guide",
       href: "https://sbnarchive.psi.edu/pds3/multi_mission/MULTI_SA_MULTI_6_STOOKEMAPS_V3_0/document/00_map_guide.html",
@@ -289,6 +289,10 @@ const CREDIT_GROUPS: {
       {
         name: "Eros",
         text: "NEAR Shoemaker spent a year orbiting Eros and took more than 160,000 photographs of it; Phil Stooke assembled them into this global photomosaic. The original is 14,400 pixels wide — the game carries a copy shrunk to 2,048 and packed inside it. Eros was the first asteroid ever orbited, and the first ever landed on: NEAR touched down in February 2001. The wide pale saddle across the middle is Himeros, a depression some 10 km wide on a body just 34 km long.",
+      },
+      {
+        name: "Deimos",
+        text: "Mars's outer moon, wearing Phil Stooke's global photomosaic: Viking Orbiter photographs as the backbone, Mars Express's Super Resolution Channel alone covering about 70% of the surface, and sharp HiRISE images patched in where they help. The sources were taken decades apart at very different sharpness, so the map is mixed-resolution with visible seams where they meet — it is still a real photograph of the whole moon, which is more than most small moons get. Deimos itself is the smooth one: a deep blanket of dust has filled its craters in, the largest crater is only about 3 km wide, and bright patches of pale dust shine some 30% brighter than the ground around them.",
       },
     ],
   },
@@ -885,9 +889,13 @@ export function App() {
                 ORBITING and the LAND button being there — so the
                 box hides and the approach buttons stack under the
                 MENU button in its place (the .prompt-btns-menu
-                stack below). Landscape and desktop keep the
-                header and the prompt-box button row exactly as
-                they were. */}
+                stack below). HORIZONTAL layouts retire it too
+                now (the @media (orientation: landscape) pass in
+                the style block): same reasoning, and there the
+                box also shrank the MENU button whenever it
+                appeared — the button now stays full size alone
+                in the stack. Only a big portrait screen still
+                shows this copy. */}
             <div className="hud-right-stack ml-auto flex shrink-0 flex-col items-end gap-1">
               {mode !== "surface" && mode !== "map" && (
                 <button
@@ -2010,20 +2018,25 @@ export function App() {
 
         /* The range header exists twice in the DOM: one copy under
            the MENU button (.prompt-header-menu), one inside the
-           prompt box (.prompt-header-inline). Portrait shows the
-           under-MENU copy, so the in-box copy hides here; the
-           short-landscape media query below flips which one shows,
-           because there the box rides up beside the mini-map and
-           its one line carries the header with the buttons. */
+           prompt box (.prompt-header-inline). The base layout
+           shows the under-MENU copy, so the in-box copy hides
+           here; the short-landscape media query below flips which
+           one shows, because there the box rides up beside the
+           mini-map and its one line carries the header with the
+           buttons. Portrait phones hide the under-MENU copy (the
+           approach buttons stack there instead), every horizontal
+           layout hides it too (the state already reads in the
+           velocity and prompt boxes, and the box shrank the MENU
+           button), so in practice the under-MENU copy only ever
+           shows on a big portrait screen. */
         .prompt-header-inline { display: none; }
 
         /* The approach buttons also live in a stack under the
            MENU button (.prompt-btns-menu), but that stack stays
            hidden in the base layout: landscape and desktop keep
-           the buttons in the prompt box's row and the range
-           header under the MENU button. The portrait media query
-           at the end of this sheet flips all three for portrait
-           phones. */
+           the buttons in the prompt box's row. The portrait media
+           query at the end of this sheet flips all three for
+           portrait phones. */
         .prompt-btns-menu { display: none; }
 
         /* The surface status bar is flush with the top edge, so its
@@ -2173,11 +2186,14 @@ export function App() {
            its corner to the velocity box's height: the right
            stack stretches to the top row's height (the velocity
            box keeps its own size) and the button grows to fill
-           what the stack leaves it above the range header; in
-           the states where the header is away — drifting, the
-           ◎ ENTER ORBIT prompt up — the button is alone in the
-           stack and takes the velocity box's whole height. And
-           the prompt box centres on its full-width line, in
+           the stack. The range header under the button is
+           retired in horizontal too (the player's ask, matching
+           portrait): the orbit / landing-range state already
+           reads in the velocity box and the prompt box, and the
+           header box only shrank the MENU button when it
+           appeared — so the button is alone in the stack and
+           takes the velocity box's whole height in every state.
+           And the prompt box centres on its full-width line, in
            every state: the lone ◎ ENTER ORBIT button and the
            LAND / RELEASE / ABOUT line alike. This pass sits
            after the desktop-landscape pass so its auto margins
@@ -2194,6 +2210,7 @@ export function App() {
             align-items: center;
             justify-content: center;
           }
+          .prompt-header-menu { display: none; }
           .prompt-box { margin-left: auto; margin-right: auto; }
         }
 
