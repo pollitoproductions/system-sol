@@ -612,6 +612,95 @@ function skyTexture(): THREE.Texture {
   return t;
 }
 
+// ---------------------------------------------------------------------
+// Constellation name labels for the full system map. Each label names
+// one of the stick figures painted into the sky texture above, placed
+// at the figure's own RA/Dec (the member stars' centroid, nudged a
+// few degrees clear of the figure so the word sits beside the stars,
+// not on them). The labels are map dressing only, like the range
+// rings and the worlds' halos: updateMapMarkers switches them on in
+// map mode and off everywhere else, so flight keeps the clean sky.
+//
+// A label rides at a fixed distance from the MAP CAMERA along its
+// constellation's direction, not at a fixed point in the system: the
+// sky itself is a background texture (direction only, no parallax),
+// so a label pinned to a system point would drift off its painted
+// figure as the camera roams millions of units from the Sun. Riding
+// the camera keeps each name exactly on its stars from anywhere.
+
+const CONSTELLATION_LABELS: {
+  name: string;
+  stars: string[];
+  dRaDeg: number;
+  dDecDeg: number;
+}[] = [
+  { name: "ORION", stars: ["betelgeuse", "bellatrix", "alnitak", "alnilam", "mintaka", "saiph", "rigel"], dRaDeg: 0, dDecDeg: -9 },
+  { name: "URSA MAJOR", stars: ["dubhe", "merak", "phecda", "megrez", "alioth", "mizar", "alkaid"], dRaDeg: 0, dDecDeg: 7 },
+  { name: "CASSIOPEIA", stars: ["caph", "schedar", "gammacas", "ruchbah", "segin"], dRaDeg: 0, dDecDeg: 6 },
+  { name: "LYRA", stars: ["vega", "zetlyr", "dellyr", "sheliak", "sulafat"], dRaDeg: 0, dDecDeg: -7 },
+  { name: "CYGNUS", stars: ["deneb", "sadr", "albireo", "delcyg", "epscyg"], dRaDeg: 0, dDecDeg: -8 },
+  { name: "SCORPIUS", stars: ["acrab", "dschubba", "piscp", "sigscp", "antares", "tauscp", "weiscp", "muscp", "zetscp", "etascp", "sargas", "shaula", "lesath"], dRaDeg: 0, dDecDeg: 7 },
+  { name: "TAURUS", stars: ["aldebaran", "gamhy", "delhy", "epshy", "thehy"], dRaDeg: 0, dDecDeg: -7 },
+  { name: "PLEIADES", stars: ["ple1", "ple2", "ple3", "ple4", "ple5", "ple6", "ple7"], dRaDeg: 0, dDecDeg: 5 },
+  { name: "CANIS MAJOR", stars: ["sirius", "mirzam", "adara", "wezen", "aludra"], dRaDeg: 0, dDecDeg: -7 },
+  { name: "LEO", stars: ["regulus", "etaleo", "algieba", "zosma", "chertan", "denebola"], dRaDeg: 0, dDecDeg: -7 },
+  { name: "CRUX", stars: ["acrux", "mimosa", "gacrux", "imai"], dRaDeg: 0, dDecDeg: -6 },
+  { name: "GEMINI", stars: ["castor", "pollux"], dRaDeg: 0, dDecDeg: 5 },
+];
+
+/** Unit direction for an RA/Dec, in the same frame skyTexture paints
+ *  (and three.js equirect sampling uses). */
+function skyDirection(raDeg: number, decDeg: number): THREE.Vector3 {
+  const ra = (raDeg * Math.PI) / 180;
+  const dec = (decDeg * Math.PI) / 180;
+  return new THREE.Vector3(
+    Math.cos(dec) * Math.cos(ra),
+    Math.sin(dec),
+    -Math.cos(dec) * Math.sin(ra),
+  );
+}
+
+/** One constellation's label: a letter-spaced monospace word on a
+ *  transparent canvas, as a camera-facing sprite. The sprite's scale
+ *  is set by the caller from the canvas aspect so the word is never
+ *  stretched. */
+function constellationLabelSprite(name: string): { sprite: THREE.Sprite; aspect: number } {
+  const fontPx = 46;
+  const tracking = 16; // px of air between letters, HUD-style
+  const padX = 20;
+  const H = 84;
+  // Measure first on a scratch canvas, then size the real one to fit.
+  const scratch = makeCanvas(8, 8).g;
+  scratch.font = `600 ${fontPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+  let textW = 0;
+  for (const ch of name) textW += scratch.measureText(ch).width;
+  textW += tracking * (name.length - 1);
+  const W = Math.ceil(textW + padX * 2);
+  const { c, g } = makeCanvas(W, H);
+  g.font = `600 ${fontPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+  g.textBaseline = "middle";
+  g.shadowColor = "rgba(111,216,231,0.6)";
+  g.shadowBlur = 10;
+  g.fillStyle = "rgba(198,226,246,0.96)";
+  let x = padX;
+  for (const ch of name) {
+    g.fillText(ch, x, H / 2 + 2);
+    x += g.measureText(ch).width + tracking;
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const sprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: tex, transparent: true, opacity: 0.92,
+      depthWrite: false, depthTest: true,
+    }),
+  );
+  sprite.renderOrder = 2;
+  sprite.frustumCulled = false;
+  return { sprite, aspect: W / H };
+}
+
 /** Painted stand-in texture: what a sphere wears until its real
  *  photograph (PHOTO_TEXTURES) finishes loading — and keeps wearing
  *  if the photo can't load at all. */
@@ -1257,10 +1346,16 @@ export class ExplorerEngine {
   private mapShipMark = new THREE.Group();
   private mapCourseLine!: THREE.Line;
   private mapCoursePos!: THREE.BufferAttribute;
-  /** The map's holographic floor (map mode only): a polar survey
-   *  grid in the system's plane, built in buildScene and switched
-   *  by updateMapMarkers. */
-  private mapGrid!: THREE.PolarGridHelper;
+  /** The map's holographic floor (map mode only): concentric range
+   *  rings in the system's plane — no radial spokes — built in
+   *  buildScene and switched by updateMapMarkers. */
+  private mapGrid!: THREE.LineSegments;
+  /** Constellation name labels for the map's starfield (map mode
+   *  only): one sprite per named figure in the painted sky, each
+   *  with its direction from the Sun. updateMapMarkers rides them
+   *  at a fixed distance from the map camera along that direction,
+   *  so a name stays on its stars wherever the camera roams. */
+  private mapConstellationLabels: { sprite: THREE.Sprite; dir: THREE.Vector3 }[] = [];
   /** A soft glow halo riding each world, map mode only: at system
    *  range it makes every world a findable glowing node, up close
    *  it sits as a halo just wider than the world itself. Sized per
@@ -1532,6 +1627,37 @@ export class ExplorerEngine {
     // so small at this scale the sky read as plain black.
     scene.background = skyTexture();
 
+    // Constellation name labels for the map (see CONSTELLATION_LABELS
+    // above): one sprite per figure, aimed at the figure's centroid
+    // direction and nudged clear of its stars. Hidden until map
+    // mode; updateMapMarkers positions them each frame.
+    for (const label of CONSTELLATION_LABELS) {
+      const centroid = new THREE.Vector3();
+      for (const key of label.stars) {
+        const star = SKY_STARS[key];
+        if (star) centroid.add(skyDirection(star[0] * 15, star[1]));
+      }
+      if (centroid.lengthSq() < 0.01) continue;
+      centroid.normalize();
+      const dec = Math.asin(THREE.MathUtils.clamp(centroid.y, -1, 1));
+      let ra = Math.atan2(-centroid.z, centroid.x);
+      if (ra < 0) ra += Math.PI * 2;
+      const dir = skyDirection(
+        (ra * 180) / Math.PI + label.dRaDeg,
+        (dec * 180) / Math.PI + label.dDecDeg,
+      );
+      const { sprite, aspect } = constellationLabelSprite(label.name);
+      // Constant on-screen size: the labels ride 40M from the camera
+      // (see updateMapMarkers), so this scale is set once — the word
+      // stands ~3% of the view height tall, quiet but legible, in
+      // the same register as the stick figures themselves.
+      const labelH = 40000000 * 0.03;
+      sprite.scale.set(labelH * aspect, labelH, 1);
+      sprite.visible = false;
+      scene.add(sprite);
+      this.mapConstellationLabels.push({ sprite, dir });
+    }
+
     // Bodies.
     const haloTex = discTexture("rgba(205,240,255,0.95)", "rgba(111,216,231,0.30)");
     for (const def of BODIES) {
@@ -1668,12 +1794,41 @@ export class ExplorerEngine {
       scene.add(line);
     }
 
-    // The map's holographic floor: a polar survey grid lying in the
-    // system's plane, reaching just past Pluto's aphelion, map mode
-    // only (updateMapMarkers switches it). It gives the free map a
-    // floor to read distances against — the star-chart feel — while
-    // flight keeps the clean real sky with no floor under it.
-    const grid = new THREE.PolarGridHelper(15200000, 16, 8, 96, 0x2e6b8a, 0x17384f);
+    // The map's holographic floor: concentric range rings lying in
+    // the system's plane, reaching just past Pluto's aphelion, map
+    // mode only (updateMapMarkers switches it). It gives the free
+    // map a floor to read distances against — the star-chart feel —
+    // while flight keeps the clean real sky with no floor under it.
+    // The rings are built by hand rather than with PolarGridHelper:
+    // the helper also draws radial spokes out of the Sun, and the
+    // player asked for those gone — rings only. The geometry copies
+    // the helper's ring half exactly (same radii, same 96 divisions,
+    // same alternating colours), so the circles are unchanged.
+    const gridRadius = 15200000;
+    const gridRings = 8;
+    const gridDivisions = 96;
+    const gridColors = [new THREE.Color(0x2e6b8a), new THREE.Color(0x17384f)];
+    const gridVertices: number[] = [];
+    const gridColorValues: number[] = [];
+    for (let i = 0; i < gridRings; i++) {
+      const color = gridColors[i & 1 ? 0 : 1]!;
+      const r = gridRadius - (gridRadius / gridRings) * i;
+      for (let j = 0; j < gridDivisions; j++) {
+        const v1 = (j / gridDivisions) * Math.PI * 2;
+        const v2 = ((j + 1) / gridDivisions) * Math.PI * 2;
+        gridVertices.push(Math.sin(v1) * r, 0, Math.cos(v1) * r);
+        gridColorValues.push(color.r, color.g, color.b);
+        gridVertices.push(Math.sin(v2) * r, 0, Math.cos(v2) * r);
+        gridColorValues.push(color.r, color.g, color.b);
+      }
+    }
+    const gridGeo = new THREE.BufferGeometry();
+    gridGeo.setAttribute("position", new THREE.Float32BufferAttribute(gridVertices, 3));
+    gridGeo.setAttribute("color", new THREE.Float32BufferAttribute(gridColorValues, 3));
+    const grid = new THREE.LineSegments(
+      gridGeo,
+      new THREE.LineBasicMaterial({ vertexColors: true, toneMapped: false }),
+    );
     const gridMat = grid.material as THREE.LineBasicMaterial;
     gridMat.transparent = true;
     gridMat.opacity = 0.34;
@@ -2918,6 +3073,18 @@ export class ExplorerEngine {
     // on in map mode, off everywhere else, sized like the other
     // marks so a world reads as a glowing node at any zoom.
     this.mapGrid.visible = inMap;
+    // Constellation names: map only, ridden at a fixed 40M from the
+    // camera along each figure's direction so they stay registered
+    // on the painted sky (a background texture has no parallax to
+    // anchor a fixed system point to). 40M sits inside the map
+    // camera's 56M far plane yet beyond everything in the system,
+    // so the names read as sky, behind the worlds.
+    for (const { sprite, dir } of this.mapConstellationLabels) {
+      sprite.visible = inMap;
+      if (inMap) {
+        sprite.position.copy(this.mapCam.position).addScaledVector(dir, 40000000);
+      }
+    }
     for (const node of this.nodes.values()) {
       const halo = this.mapHalos.get(node.def.id);
       if (!halo) continue;
