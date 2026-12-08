@@ -36,6 +36,7 @@
   --dim: #8fa3bf;
   --border: #22314d;
   --accent: #6fd8e7;
+  --on-accent: #04060d;
   --radius: 6px;
   --space-surface: var(--surface);
   --space-surface-alt: var(--surface);
@@ -52,6 +53,7 @@
     --dim: #8fa3bf;
     --border: #22314d;
     --accent: #6fd8e7;
+    --on-accent: #04060d;
   }
 }
 

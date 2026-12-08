@@ -666,6 +666,85 @@ export function App() {
         ? { text: "● AT REST", cls: "text-[#7ee2a0]" }
         : { text: "● DRIFTING — HOLD ANCHOR TO STOP", cls: "text-[#f2b544]" };
 
+  // The approach buttons — LAND / SCAN, ORBIT, RELEASE, ABOUT — are
+  // rendered TWICE: once in the prompt box's button row (the layout
+  // landscape and desktop keep) and once in a stack under the ☰ MENU
+  // button (where the portrait phone layout puts them, in the space
+  // the range header used to hold). CSS alone decides which copy
+  // shows — see .prompt-btns-menu and the portrait media query in
+  // the style block — so both copies call the same handlers and
+  // either one drives the same flight.
+  const approachButtons = proximity ? (
+    <>
+      {proximity.body.landable ? (
+        <button
+          type="button"
+          aria-label={`Land on ${proximity.body.name}`}
+          onClick={doLand}
+          className="shrink-0 bg-[#f2b544] px-2.5 py-1.5 font-mono text-[12px] font-bold tracking-widest text-[#04060d]"
+        >
+          ▼ LAND
+        </button>
+      ) : (
+        <button
+          type="button"
+          aria-label={`Scan ${proximity.body.name} from orbit`}
+          onClick={doScan}
+          className="shrink-0 bg-[#6fd8e7] px-2.5 py-1.5 font-mono text-[12px] font-bold tracking-widest text-[var(--on-accent)]"
+        >
+          ◎ SCAN
+        </button>
+      )}
+      {orbitInfo.captured?.id !== proximity.body.id && (
+        <button
+          type="button"
+          aria-label={`Enter orbit around ${proximity.body.name}`}
+          onClick={doOrbit}
+          className="shrink-0 border border-[#6fd8e7]/60 px-2 py-1.5 font-mono text-[10px] tracking-wide text-[#6fd8e7]"
+        >
+          {/* Short label, on purpose: the header right
+              above names the body, and the long
+              "◎ ORBIT EARTH FIRST" wording wrapped to
+              a second row at portrait width and pushed
+              the box below the mini-map's bottom line.
+              The aria-label keeps the full sentence. */}
+          ◎ ORBIT
+        </button>
+      )}
+      {orbitInfo.captured?.id === proximity.body.id && (
+        <button
+          type="button"
+          aria-label={`Release orbit around ${proximity.body.name}`}
+          onClick={() => eng()?.releaseOrbit()}
+          className="shrink-0 border border-[#22314d] px-2 py-1.5 font-mono text-[10px] tracking-wide text-[#c6d2e4]"
+        >
+          RELEASE
+        </button>
+      )}
+      <button
+        type="button"
+        aria-label={`About ${proximity.body.name}`}
+        aria-expanded={blurbFor === proximity.body.id}
+        onClick={() =>
+          setBlurbFor(blurbFor === proximity.body.id ? null : proximity.body.id)
+        }
+        className="shrink-0 border border-[#22314d] px-2 py-1.5 font-mono text-[10px] tracking-wide text-[#c6d2e4]"
+      >
+        ABOUT {blurbFor === proximity.body.id ? "▴" : "▾"}
+      </button>
+    </>
+  ) : null;
+
+  // In the portrait phone layout the prompt box's own button row is
+  // hidden (the buttons live under the MENU button instead), so
+  // when the box would hold nothing else — no ABOUT dropdown open,
+  // no different-body orbit line — it is bare and hides too, rather
+  // than floating as an empty bordered box under the top bar.
+  const promptBoxBare =
+    !!showApproach &&
+    blurbFor !== proximity?.body.id &&
+    !(orbitInfo.captured && orbitInfo.captured.id !== proximity?.body.id);
+
   return (
     <div
       ref={rootRef}
@@ -783,10 +862,10 @@ export function App() {
                 wrote "in range of …" by hand into exactly that spot
                 on a screenshot: "IN LANDING RANGE OF Earth" (with
                 the ◎ IN ORBIT tag when the shuttle holds that
-                world) lives there now, right-aligned under the
+                world) lives there, right-aligned under the
                 button, and the prompt box below is left holding
                 only its buttons. The header wears its OWN overlay
-                box now — the same border and dark glass as the
+                box — the same border and dark glass as the
                 velocity box — because as bare text it sat straight
                 on the bright face of the world below and could not
                 be read; boxed, it reads anywhere. The box is
@@ -798,7 +877,17 @@ export function App() {
                 towered past the map. In short landscape the header
                 rides inside the prompt box on its single line
                 instead, and this copy hides (see .prompt-header-*
-                in the style block). */}
+                in the style block).
+                PORTRAIT PHONES (the portrait media query in the
+                style block): the player retired this header box
+                there — being in landing range is already
+                understood from the velocity box reading MATCHED —
+                ORBITING and the LAND button being there — so the
+                box hides and the approach buttons stack under the
+                MENU button in its place (the .prompt-btns-menu
+                stack below). Landscape and desktop keep the
+                header and the prompt-box button row exactly as
+                they were. */}
             <div className="ml-auto flex shrink-0 flex-col items-end gap-1">
               {mode !== "surface" && mode !== "map" && (
                 <button
@@ -829,6 +918,18 @@ export function App() {
                       </span>
                     )}
                   </div>
+                </div>
+              )}
+              {/* The approach buttons' second home: a stack under
+                  the MENU button, shown only in the portrait phone
+                  layout (CSS: .prompt-btns-menu), where it takes
+                  the retired range header's place. The column is
+                  only as wide as the widest button, so the buttons
+                  stack one per row, each stretched to the column's
+                  width, under the MENU button they belong with. */}
+              {showApproach && (
+                <div className="prompt-btns-menu pointer-events-auto flex-col items-stretch gap-1">
+                  {approachButtons}
                 </div>
               )}
             </div>
@@ -865,7 +966,15 @@ export function App() {
           header rides inside the box again, on the SAME line as
           the buttons — one wrapping row instead of two (see
           .prompt-header-* and the media query in the style
-          block). */}
+          block). PORTRAIT PHONES: the player retired the range
+          header and moved this box's button row up under the
+          ☰ MENU button (see the right stack above), so there the
+          row hides and the box itself only appears when it still
+          has something to say — the ABOUT dropdown, the
+          different-body orbit line, or the ENTER ORBIT prompt;
+          otherwise it is bare and hides too (the .prompt-box-bare
+          class, set in the render above). Landscape and desktop
+          keep the box exactly as it was. */}
       {inFlight && started && !card && (showApproach || orbitInfo.captured || orbitInfo.available) && (
         <div className="hud-prompt-row pointer-events-none w-full">
           <div
@@ -873,7 +982,7 @@ export function App() {
               showApproach && proximity.body.landable
                 ? "border-[#f2b544]/60"
                 : "border-[#6fd8e7]/60"
-            }`}
+            } ${promptBoxBare ? "prompt-box-bare" : ""}`}
           >
             {showApproach && (
               <>
@@ -895,62 +1004,7 @@ export function App() {
                   )}
                 </div>
                 <div className="prompt-btns flex flex-wrap items-center gap-1.5">
-                  {proximity.body.landable ? (
-                    <button
-                      type="button"
-                      aria-label={`Land on ${proximity.body.name}`}
-                      onClick={doLand}
-                      className="shrink-0 bg-[#f2b544] px-2.5 py-1.5 font-mono text-[12px] font-bold tracking-widest text-[#04060d]"
-                    >
-                      ▼ LAND
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      aria-label={`Scan ${proximity.body.name} from orbit`}
-                      onClick={doScan}
-                      className="shrink-0 bg-[#6fd8e7] px-2.5 py-1.5 font-mono text-[12px] font-bold tracking-widest text-[#04060d]"
-                    >
-                      ◎ SCAN
-                    </button>
-                  )}
-                  {orbitInfo.captured?.id !== proximity.body.id && (
-                    <button
-                      type="button"
-                      aria-label={`Enter orbit around ${proximity.body.name}`}
-                      onClick={doOrbit}
-                      className="shrink-0 border border-[#6fd8e7]/60 px-2 py-1.5 font-mono text-[10px] tracking-wide text-[#6fd8e7]"
-                    >
-                      {/* Short label, on purpose: the header right
-                          above names the body, and the long
-                          "◎ ORBIT EARTH FIRST" wording wrapped to
-                          a second row at portrait width and pushed
-                          the box below the mini-map's bottom line.
-                          The aria-label keeps the full sentence. */}
-                      ◎ ORBIT
-                    </button>
-                  )}
-                  {orbitInfo.captured?.id === proximity.body.id && (
-                    <button
-                      type="button"
-                      aria-label={`Release orbit around ${proximity.body.name}`}
-                      onClick={() => eng()?.releaseOrbit()}
-                      className="shrink-0 border border-[#22314d] px-2 py-1.5 font-mono text-[10px] tracking-wide text-[#c6d2e4]"
-                    >
-                      RELEASE
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    aria-label={`About ${proximity.body.name}`}
-                    aria-expanded={blurbFor === proximity.body.id}
-                    onClick={() =>
-                      setBlurbFor(blurbFor === proximity.body.id ? null : proximity.body.id)
-                    }
-                    className="shrink-0 border border-[#22314d] px-2 py-1.5 font-mono text-[10px] tracking-wide text-[#c6d2e4]"
-                  >
-                    ABOUT {blurbFor === proximity.body.id ? "▴" : "▾"}
-                  </button>
+                  {approachButtons}
                 </div>
                 {blurbFor === proximity.body.id && (
                   <div className="prompt-wide mt-2 border border-[#22314d] bg-[#0b1220] px-3 py-2">
@@ -1954,6 +2008,15 @@ export function App() {
            its one line carries the header with the buttons. */
         .prompt-header-inline { display: none; }
 
+        /* The approach buttons also live in a stack under the
+           MENU button (.prompt-btns-menu), but that stack stays
+           hidden in the base layout: landscape and desktop keep
+           the buttons in the prompt box's row and the range
+           header under the MENU button. The portrait media query
+           at the end of this sheet flips all three for portrait
+           phones. */
+        .prompt-btns-menu { display: none; }
+
         /* The surface status bar is flush with the top edge, so its
            text needs the notch clearance in its own top padding:
            the bar's background runs to the very top of the screen
@@ -2190,6 +2253,33 @@ export function App() {
              screen. The canvas scales down; its drawing is a plan
              view, so it stays legible. */
           .surface-map canvas { width: 92px; height: 92px; }
+        }
+
+        /* Portrait phones — the layout in the player's screenshot:
+           the range header box under the ☰ MENU button is retired
+           (being in landing range is already understood from the
+           velocity box reading MATCHED — ORBITING and the LAND
+           button being there), and the approach buttons move up
+           into its place as a stack under the MENU button. The
+           prompt box's own button row hides, and the box itself
+           hides whenever it would be left empty (the
+           .prompt-box-bare class) — it still appears for the
+           ABOUT dropdown, the different-body orbit line, and the
+           ENTER ORBIT prompt. Wide and landscape screens are
+           untouched: this pass needs BOTH portrait orientation
+           and a phone-narrow width, so the desktop top band and
+           the short-landscape band above keep their header and
+           their in-box button row exactly as they were. */
+        @media (orientation: portrait) and (max-width: 899px) {
+          .prompt-header-menu { display: none; }
+          .prompt-btns-menu { display: flex; }
+          .prompt-btns-menu > button {
+            padding-top: 5px;
+            padding-bottom: 5px;
+            text-align: center;
+          }
+          .prompt-box .prompt-btns { display: none; }
+          .prompt-box.prompt-box-bare { display: none; }
         }
       `}</style>
     </div>
