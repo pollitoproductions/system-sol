@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BODIES, BODY_BY_ID, type BodyDef } from "./planets";
 import { clearLog, loadLog, saveDiscovery } from "./logStore";
-import { ExplorerEngine, type ProximityInfo, type VelocityInfo, type ViewMode } from "./engine";
+import { ExplorerEngine, type OrbitTilt, type ProximityInfo, type VelocityInfo, type ViewMode } from "./engine";
 import { MiniMap } from "./MiniMap";
 
 type UiMode = "flight" | "map" | "landing" | "surface" | "takeoff";
@@ -338,6 +338,11 @@ export function App() {
     available: null,
     captured: null,
   });
+  // The body whose ORBIT TILT chooser is open (null = chooser shut).
+  // Tapping ORBIT no longer captures at once: it opens the chooser,
+  // and only picking FLAT / TILTED / POLAR engages the capture, in
+  // the plane the player picked.
+  const [orbitPick, setOrbitPick] = useState<BodyDef | null>(null);
   const [target, setTarget] = useState<{ body: BodyDef } | null>(null);
   const [velocity, setVelocity] = useState<VelocityInfo>({ speedKms: 0, sunKms: 0, anchoring: false });
   const [warp, setWarp] = useState<number>(1);
@@ -500,6 +505,21 @@ export function App() {
 
   const eng = useCallback(() => engineRef.current, []);
 
+  // The tilt chooser only lives while its body is still the capture
+  // on offer: a capture engaging, or the body dropping out of both
+  // the approach range and capture range, shuts it rather than
+  // leaving a stale picker floating on the flight view.
+  useEffect(() => {
+    if (!orbitPick) return;
+    if (orbitInfo.captured) {
+      setOrbitPick(null);
+      return;
+    }
+    if (proximity?.body.id !== orbitPick.id && orbitInfo.available?.id !== orbitPick.id) {
+      setOrbitPick(null);
+    }
+  }, [orbitPick, proximity, orbitInfo]);
+
   const openMap = () => {
     eng()?.enterMap();
     setMode("map");
@@ -540,6 +560,7 @@ export function App() {
     setSurfaceBody(null);
     setFoundCard(null);
     setCard(null);
+    setOrbitPick(null);
     setBlurbFor(null);
     setMode("flight");
   };
@@ -548,6 +569,7 @@ export function App() {
     if (!proximity) return;
     // Land on the body the card names, not whatever is nearest by the
     // time the tap lands (Earth and the Moon are often in range at once).
+    setOrbitPick(null);
     eng()?.beginLanding(proximity.body.id);
     setMode("landing");
   };
@@ -560,7 +582,14 @@ export function App() {
     if (!proximity) return;
     // Orbit the body the card names — the Moon included, even with
     // Earth nearby (the engine captures the named body, not a target).
-    eng()?.engageOrbit(proximity.body.id);
+    // But first the tilt chooser: the capture only engages once the
+    // player picks the plane.
+    setOrbitPick(proximity.body);
+  };
+  const chooseOrbitTilt = (tilt: OrbitTilt) => {
+    if (!orbitPick) return;
+    eng()?.engageOrbit(orbitPick.id, tilt);
+    setOrbitPick(null);
   };
   const doTakeoff = () => {
     eng()?.takeOff();
@@ -746,6 +775,7 @@ export function App() {
   // than floating as an empty bordered box under the top bar.
   const promptBoxBare =
     !!showApproach &&
+    !orbitPick &&
     blurbFor !== proximity?.body.id &&
     !(orbitInfo.captured && orbitInfo.captured.id !== proximity?.body.id);
 
@@ -983,7 +1013,7 @@ export function App() {
           otherwise it is bare and hides too (the .prompt-box-bare
           class, set in the render above). Landscape and desktop
           keep the box exactly as it was. */}
-      {inFlight && started && !card && (showApproach || orbitInfo.captured || orbitInfo.available) && (
+      {inFlight && started && !card && (showApproach || orbitInfo.captured || orbitInfo.available || orbitPick) && (
         <div className="hud-prompt-row pointer-events-none w-full">
           <div
             className={`prompt-box pointer-events-auto w-full max-w-xl border bg-[#04060d]/90 px-3 py-1.5 shadow-[0_0_24px_rgba(0,0,0,0.6)] ${
@@ -992,6 +1022,53 @@ export function App() {
                 : "border-[#6fd8e7]/60"
             } ${promptBoxBare ? "prompt-box-bare" : ""}`}
           >
+            {/* The ORBIT TILT chooser: tapping ORBIT opens this
+                instead of capturing at once — the player picks the
+                plane (flat / tilted / polar) and only then does the
+                capture engage, in that plane. It rides at the top
+                of this box, above whichever section summoned it,
+                and CANCEL just shuts it. */}
+            {orbitPick && (
+              <div className="prompt-wide">
+                <div className="font-mono text-[10px] tracking-widest text-[#6fd8e7]">
+                  ◎ CHOOSE ORBIT TILT — {orbitPick.name.toUpperCase()}
+                </div>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    aria-label={`Enter a flat, equatorial orbit around ${orbitPick.name}`}
+                    onClick={() => chooseOrbitTilt("flat")}
+                    className="border border-[#6fd8e7]/60 px-2.5 py-1.5 font-mono text-[11px] font-bold tracking-wide text-[#6fd8e7]"
+                  >
+                    FLAT — EQUATORIAL
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Enter a tilted orbit around ${orbitPick.name}`}
+                    onClick={() => chooseOrbitTilt("tilted")}
+                    className="border border-[#6fd8e7]/60 px-2.5 py-1.5 font-mono text-[11px] font-bold tracking-wide text-[#6fd8e7]"
+                  >
+                    TILTED 45°
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Enter a polar orbit around ${orbitPick.name}`}
+                    onClick={() => chooseOrbitTilt("polar")}
+                    className="border border-[#6fd8e7]/60 px-2.5 py-1.5 font-mono text-[11px] font-bold tracking-wide text-[#6fd8e7]"
+                  >
+                    POLAR
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Cancel entering orbit"
+                    onClick={() => setOrbitPick(null)}
+                    className="border border-[#22314d] px-2.5 py-1.5 font-mono text-[11px] tracking-wide text-[#c6d2e4]"
+                  >
+                    CANCEL
+                  </button>
+                </div>
+              </div>
+            )}
             {showApproach && (
               <>
                 <div className="prompt-header-inline flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
@@ -1076,7 +1153,7 @@ export function App() {
             {/* In capture range of a world but not yet close enough
                 for the approach section: the enter-orbit prompt,
                 carried by the same box. */}
-            {!orbitInfo.captured && orbitInfo.available && !showApproach && (
+            {!orbitInfo.captured && orbitInfo.available && !showApproach && !orbitPick && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 {/* One button carries the whole prompt — "◎ ENTER
                     ORBIT — EARTH" — with no separate label line
@@ -1088,7 +1165,7 @@ export function App() {
                 <button
                   type="button"
                   aria-label={`Enter orbit around ${orbitInfo.available.name}`}
-                  onClick={() => eng()?.engageOrbit()}
+                  onClick={() => setOrbitPick(orbitInfo.available)}
                   className="border border-[#6fd8e7]/60 px-3 py-1.5 font-mono text-[11px] font-bold tracking-widest text-[#6fd8e7]"
                 >
                   ◎ ENTER ORBIT — {orbitInfo.available.name.toUpperCase()}
@@ -1719,7 +1796,7 @@ export function App() {
                 <li>· TAP THE MAP (top left) — swing the whole system in 3D, pick a target, and zoom right in on any world, not just the Sun</li>
                 <li>· 1ST / 3RD PERSON (in the menu's FLIGHT DECK) — tap it to sit in the cockpit and fly from the pilot's seat, tap again for the chase view behind the shuttle</li>
                 <li>· Get close to any world — planet or moon — then ◎ ENTER ORBIT: the shuttle matches its speed and circles it; then LAND or SCAN</li>
-                <li>· The orbit you get follows the angle you come in at — come in over a pole and you get a polar orbit, come in flat and you get an equatorial one. Real satellites do fly near-polar paths, but this capture isn't copying any one real satellite's orbit</li>
+                <li>· Entering orbit, you pick the tilt — FLAT (equatorial), TILTED, or POLAR — and the capture flies that plane: a polar lap runs straight over the poles, down one side and up the opposite one. Real satellites do fly near-polar paths, but this capture isn't copying any one real satellite's orbit</li>
                 <li>· SET COURSE (discovery log or map) marks a world with a pulsing ring and draws your course line on the corner map — or skip the flight: ⚡ WARP TO in the log jumps you straight there</li>
                 <li>· SOUND — the engine hum and thruster burn are made live; the volume slider is in the FLIGHT DECK above</li>
                 <li>· Time warp (in the menu's FLIGHT DECK) speeds up or pauses the planets' orbits</li>

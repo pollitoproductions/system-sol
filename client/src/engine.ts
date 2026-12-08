@@ -280,6 +280,15 @@ export interface OrbitInfo {
   captured: BodyDef | null;
 }
 
+/** The tilt of a capture orbit, picked by the player when they enter
+ *  orbit: "flat" circles in the body's equatorial plane, "tilted"
+ *  leans the plane 45° off it, and "polar" flies the circle over the
+ *  body's poles. Before the picker existed the plane came only from
+ *  the angle of approach — and since approaches are flown in the
+ *  plane, that almost always landed flat/equatorial, leaving the
+ *  angled orbits effectively unreachable. */
+export type OrbitTilt = "flat" | "tilted" | "polar";
+
 export type ViewMode = "third" | "first";
 
 export interface EngineEvents {
@@ -2850,8 +2859,15 @@ export class ExplorerEngine {
    * ORBIT button) it captures exactly that body, provided it's in
    * capture range — so the world named on the card is the world you
    * orbit, even with its parent planet nearby.
+   *
+   * `tilt` is the orbit plane the player picked in the tilt chooser:
+   * the circle is built around an axis derived from it (see below),
+   * so flat / tilted / polar are reachable on purpose instead of
+   * depending on the angle of approach. With no tilt given (the
+   * keyboard shortcut) the plane still comes from the approach, as
+   * it always did.
    */
-  engageOrbit(bodyId?: string) {
+  engageOrbit(bodyId?: string, tilt?: OrbitTilt) {
     if (this.mode !== "flight") return;
     if (this.capture) {
       if (bodyId && this.capture.node.def.id === bodyId) return;
@@ -2875,11 +2891,63 @@ export class ExplorerEngine {
     const radial = this.shipPos.clone().sub(center);
     if (radial.lengthSq() < 0.01) radial.set(0, 0, 1);
     radial.normalize();
-    // Prograde: circle the same way the body itself travels (around +Y).
-    const tangent = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), radial);
-    if (tangent.lengthSq() < 0.01) tangent.set(1, 0, 0);
-    tangent.normalize();
-    const axis = new THREE.Vector3().crossVectors(radial, tangent).normalize();
+    // The orbit plane. The circle starts at `radial` and travels
+    // along `tangent`; the plane is the one containing both, and
+    // `axis` (radial × tangent) is its normal — choosing the plane
+    // is choosing between the two directions perpendicular to
+    // radial: MERIDIAN (the spin axis +Y projected perpendicular to
+    // radial — "north" along the surface from where the ship sits)
+    // and PROGRADE (+Y × radial, the flat circling direction).
+    //   flat:   travel along prograde — the flattest circle through
+    //           the ship's position (a true equatorial circle when
+    //           the ship is over the equator).
+    //   polar:  travel along meridian — the plane contains radial
+    //           AND the spin axis itself, so the circle runs
+    //           straight over both poles: down one meridian and up
+    //           the opposite one, a true great circle.
+    //   tilted: the normal leans 45° from flat's toward polar's —
+    //           from an equatorial approach, a true 45° inclination.
+    // Every plane still passes through where the ship actually is,
+    // so the burn-in below only has to close the radius, never
+    // swing the ship around to a different side of the world. With
+    // no tilt picked, the plane is the approach's own — the flat
+    // construction, which is what an in-plane approach always
+    // produced anyway.
+    const UP = new THREE.Vector3(0, 1, 0);
+    const meridian = UP.clone().addScaledVector(radial, -radial.y);
+    const prograde = new THREE.Vector3().crossVectors(UP, radial);
+    let axis: THREE.Vector3;
+    let tangent: THREE.Vector3;
+    if (meridian.lengthSq() < 0.01) {
+      // The ship sits on the spin axis itself: meridian and
+      // prograde both collapse, and every great circle through here
+      // is a meridian circle anyway. Take a fixed travel direction;
+      // the tilt choice has nothing left to lean on.
+      tangent = new THREE.Vector3(1, 0, 0);
+      axis = new THREE.Vector3().crossVectors(radial, tangent).normalize();
+    } else {
+      meridian.normalize();
+      prograde.normalize();
+      if (!tilt || tilt === "flat") {
+        axis = meridian.clone();
+        tangent = prograde.clone();
+      } else if (tilt === "polar") {
+        tangent = meridian.clone();
+        axis = new THREE.Vector3().crossVectors(radial, tangent).normalize();
+      } else {
+        // The polar plane's normal is radial × meridian; lean
+        // flat's normal (meridian) 45° toward it.
+        const polarNormal = new THREE.Vector3()
+          .crossVectors(radial, meridian)
+          .normalize();
+        axis = meridian
+          .clone()
+          .multiplyScalar(Math.SQRT1_2)
+          .addScaledVector(polarNormal, Math.SQRT1_2)
+          .normalize();
+        tangent = new THREE.Vector3().crossVectors(axis, radial).normalize();
+      }
+    }
     const r = displayRadius(cand.def);
     // Inside landing / scan range, clear of the surface — and, for
     // Saturn, clear of the rings, which reach out to 2.4 radii.
@@ -2967,8 +3035,40 @@ export class ExplorerEngine {
     // Nose on the world: you circle facing what you're about to land on.
     const to = center.clone().sub(this.shipPos);
     if (to.lengthSq() > 0.001) {
-      this.shipYaw = Math.atan2(to.x, to.z);
-      this.shipPitch = Math.asin(THREE.MathUtils.clamp(-to.y / to.length(), -1, 1));
+      const yawRaw = Math.atan2(to.x, to.z);
+      const pitchRaw = Math.asin(
+        THREE.MathUtils.clamp(-to.y / to.length(), -1, 1),
+      );
+      // Two yaw/pitch pairs aim the nose the same way: (yaw, pitch)
+      // and (yaw + π, π − pitch) — but their UPS point opposite ways.
+      // Taking the plain pair every frame flips the ship (and the
+      // chase camera rigidly riding it) 180° each time the orbit
+      // crosses a pole: the circle itself is a true great circle,
+      // but the view rolled over at the pole and the lap read as
+      // doubling back up the side it came down. So take whichever
+      // pair CONTINUES the current attitude — the one whose
+      // quaternion sits closest to the live one — and the ship
+      // pitches straight over the pole instead of flipping: no
+      // inversion of ship or camera, just one fixed attitude
+      // carried around the circle, down one side of a polar orbit
+      // and up the opposite one.
+      const wrapPi = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+      const yawA = this.shipYaw + wrapPi(yawRaw - this.shipYaw);
+      const yawB = this.shipYaw + wrapPi(yawRaw + Math.PI - this.shipYaw);
+      const pitchB = Math.PI - pitchRaw;
+      const qA = new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(pitchRaw, yawA, 0, "YXZ"),
+      );
+      const qB = new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(pitchB, yawB, 0, "YXZ"),
+      );
+      if (Math.abs(qB.dot(this.shipQuat)) > Math.abs(qA.dot(this.shipQuat))) {
+        this.shipYaw = yawB;
+        this.shipPitch = pitchB;
+      } else {
+        this.shipYaw = yawA;
+        this.shipPitch = pitchRaw;
+      }
       this.rotateShuttle(0, 0);
     }
     // The intercept flame shows while the ship settles onto its
