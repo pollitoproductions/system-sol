@@ -2321,16 +2321,28 @@ export class ExplorerEngine {
         if (node.parentNode) node.realVel.add(node.parentNode.realVel);
       }
       node.group.position.copy(local);
-      node.mesh.rotation.y += dt * 0.15;
+      // Spin: 0.05 rad/s (a ~126 s day). This was 0.15 — a ~42 s day,
+      // near enough to the 40 s capture lap (ORBIT_PERIOD) that the
+      // two nearly cancelled: the ground under a captured ship crept
+      // at only ~0.4°/s, so an equatorial lap hovered over one region
+      // for minutes (Africa to the Indian Ocean in ~2 minutes of
+      // drift, a full circuit of the ground in ~15) and read as
+      // floating in place. At 0.05 the lap outruns the spin by
+      // ~6°/s: the ground sweeps a full circuit in about a minute
+      // and every lap crosses new country, while the world still
+      // turns visibly under free flight.
+      node.mesh.rotation.y += dt * 0.05;
     }
     if (this.clouds) {
       // Clouds spin WITH the land: copy Earth's mesh rotation exactly,
-      // then add the wind drift on top (0.03 rad/s against the land's
-      // 0.15 — 20% faster than the surface, so a cloud bank visibly
-      // crosses a continent in a couple of minutes; a full drift
-      // revolution takes ~3.5 minutes of watching). The old code turned
-      // the shell at a flat third of the land's speed, so the
-      // continents slid underneath nearly-still clouds.
+      // then add the wind drift on top: 0.03 rad/s of drift relative
+      // to the land (the rate picked Dec 6, kept unchanged when the
+      // land's spin slowed to 0.05 — the drift IS the relative speed,
+      // so a cloud bank still visibly crosses a continent in a couple
+      // of minutes and a full drift revolution takes ~3.5 minutes of
+      // watching). The old code turned the shell at a flat third of
+      // the land's speed, so the continents slid underneath
+      // nearly-still clouds.
       this.cloudDrift += dt * 0.03;
       const earthMesh = this.nodes.get("earth")?.mesh;
       this.clouds.rotation.y =
