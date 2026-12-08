@@ -3,10 +3,13 @@
 // Flight is modelled on the Generation Ship's shuttle, the controls
 // Brant already knows:
 //  - Roll-free attitude: shipYaw/shipPitch are the single source of
-//    truth, rebuilt each frame as Euler(pitch, yaw, 0, 'YXZ'), so
+//    truth, rebuilt each frame as Euler(pitch, yaw, roll, 'YXZ'), so
 //    combined steering can never accumulate roll. Pitch is unclamped;
 //    past vertical the yaw sign flips so a turn always reads the same
-//    way to the pilot.
+//    way to the pilot. The roll term is zero in free flight (and
+//    eases back to zero there); only orbit capture sets it, to hold
+//    the ship's up on the orbit's own axis for the whole lap — see
+//    stepCapture.
 //  - One main drive along the nose. Velocity PERSISTS — there is no
 //    ambient drag in space — and the ANCHOR (button, Space, or B) is
 //    what kills your speed.
@@ -1279,6 +1282,14 @@ interface Capture {
    *  several seconds, a close one settles quickly — never a snap, and
    *  never anywhere near a full 65 s orbit. */
   settleRate: number;
+  /** The ship's attitude at the moment of capture. The capture frame
+   *  (nose on the centre, up on the orbit axis) is slerped in from
+   *  here over the burn-in, so the view rolls onto the orbit's frame
+   *  instead of snapping to it. */
+  attFrom: THREE.Quaternion;
+  /** 0 → 1 over the intercept burn: how far the attitude slerp from
+   *  `attFrom` to the capture frame has got. */
+  attBlend: number;
 }
 
 export type FlightMode = "flight" | "map" | "landing" | "surface" | "takeoff";
@@ -1533,12 +1544,15 @@ export class ExplorerEngine {
   private cloudDrift = 0;
   private belt!: THREE.InstancedMesh;
 
-  // Shuttle state — Generation Ship model: yaw/pitch are the truth.
+  // Shuttle state — Generation Ship model: yaw/pitch are the truth,
+  // plus a roll that only orbit capture uses (see stepCapture); free
+  // flight eases it back to zero, so steering stays roll-free.
   private ship = new THREE.Group();
   private shipPos = new THREE.Vector3(0, 4, 80);
   private vel = new THREE.Vector3();
   private shipYaw = 0;
   private shipPitch = 0;
+  private shipRoll = 0;
   private shipQuat = new THREE.Quaternion();
   private keys = new Set<string>();
   private camPos = new THREE.Vector3(0, 8, 100);
@@ -2347,14 +2361,17 @@ export class ExplorerEngine {
     return this.shipPos.distanceTo(this.target.group.position);
   }
 
-  /** Generation Ship attitude: accumulate yaw/pitch, rebuild roll-free. */
+  /** Generation Ship attitude: accumulate yaw/pitch, rebuild the
+   *  quaternion. The roll term is orbit capture's alone (stepCapture
+   *  sets it; free flight eases it back to zero), so steering itself
+   *  stays roll-free exactly as before. */
   private rotateShuttle(yawDelta: number, pitchDelta: number) {
     // Pitch is NOT clamped: past vertical the shuttle's up inverts, so
     // the yaw sign flips (cos(pitch) < 0) and a turn always reads the
     // same way to the pilot, at full strength.
     this.shipYaw += yawDelta * (Math.cos(this.shipPitch) >= 0 ? 1 : -1);
     this.shipPitch += pitchDelta;
-    this.shipQuat.setFromEuler(new THREE.Euler(this.shipPitch, this.shipYaw, 0, "YXZ"));
+    this.shipQuat.setFromEuler(new THREE.Euler(this.shipPitch, this.shipYaw, this.shipRoll, "YXZ"));
     // The model's nose is -Z; the flight frame's forward is +Z.
     const flip = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
     this.ship.quaternion.copy(this.shipQuat).multiply(flip);
@@ -2420,6 +2437,15 @@ export class ExplorerEngine {
     yawIn = THREE.MathUtils.clamp(yawIn, -1, 1);
     pitchIn = THREE.MathUtils.clamp(pitchIn, -1, 1);
     thrust = THREE.MathUtils.clamp(thrust, -1, 1);
+
+    // Orbit capture's roll belongs to the capture: back in free
+    // flight it eases away over about half a second, so leaving an
+    // inclined orbit levels the view gently instead of snapping it
+    // flat the frame control returns.
+    if (this.shipRoll !== 0) {
+      this.shipRoll *= Math.exp(-2.2 * dt);
+      if (Math.abs(this.shipRoll) < 0.002) this.shipRoll = 0;
+    }
 
     this.rotateShuttle(yawIn * SHUTTLE_YAW_RATE * dt, pitchIn * SHUTTLE_PITCH_RATE * dt);
     const fwd = this.forward();
@@ -2971,6 +2997,8 @@ export class ExplorerEngine {
       orbitR,
       residual,
       settleRate: Math.log(50) / burnSecs,
+      attFrom: this.shipQuat.clone(),
+      attBlend: 0,
     };
     // Captured: drop into LOOK mode automatically. In STEER mode a
     // drag is a steering input, and steering is exactly what breaks
@@ -3035,40 +3063,55 @@ export class ExplorerEngine {
     // Nose on the world: you circle facing what you're about to land on.
     const to = center.clone().sub(this.shipPos);
     if (to.lengthSq() > 0.001) {
-      const yawRaw = Math.atan2(to.x, to.z);
-      const pitchRaw = Math.asin(
-        THREE.MathUtils.clamp(-to.y / to.length(), -1, 1),
-      );
-      // Two yaw/pitch pairs aim the nose the same way: (yaw, pitch)
-      // and (yaw + π, π − pitch) — but their UPS point opposite ways.
-      // Taking the plain pair every frame flips the ship (and the
-      // chase camera rigidly riding it) 180° each time the orbit
-      // crosses a pole: the circle itself is a true great circle,
-      // but the view rolled over at the pole and the lap read as
-      // doubling back up the side it came down. So take whichever
-      // pair CONTINUES the current attitude — the one whose
-      // quaternion sits closest to the live one — and the ship
-      // pitches straight over the pole instead of flipping: no
-      // inversion of ship or camera, just one fixed attitude
-      // carried around the circle, down one side of a polar orbit
-      // and up the opposite one.
+      const nose = to.normalize();
       const wrapPi = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-      const yawA = this.shipYaw + wrapPi(yawRaw - this.shipYaw);
-      const yawB = this.shipYaw + wrapPi(yawRaw + Math.PI - this.shipYaw);
-      const pitchB = Math.PI - pitchRaw;
-      const qA = new THREE.Quaternion().setFromEuler(
-        new THREE.Euler(pitchRaw, yawA, 0, "YXZ"),
+      // The frame the lap is flown in: nose on the centre, UP ALONG
+      // THE ORBIT AXIS. The position path was always a true great
+      // circle, but the attitude used to be rebuilt roll-free —
+      // yaw/pitch only — which keeps the ship's up leaning toward
+      // world +Y all the way around. With the nose glued to the
+      // centre and up pinned like that, the pole hangs near the top
+      // of the frame for the whole lap and the planet reads as
+      // nodding up and down beneath a viewpoint that barely travels:
+      // an inclined lap looked like wandering between the poles on
+      // the same side instead of going up and over and down the
+      // other side. The orbit axis is ONE fixed direction for the
+      // entire lap, so an up locked to it never rolls or flips —
+      // the ship just stays at the angle it's going, and the world
+      // sweeps through the view exactly as the circle carries it:
+      // a pole crosses the frame and goes behind you, the far side
+      // swings in, and the lap reads as the journey it is. For a
+      // flat orbit the axis is ~world +Y, so nothing changes there.
+      // The frame is slerped in from the attitude at capture over
+      // the intercept burn, the same span the position settles over,
+      // so entering orbit rolls the view onto the frame gently.
+      const xAxis = new THREE.Vector3().crossVectors(cap.axis, nose);
+      const qTarget = new THREE.Quaternion().setFromRotationMatrix(
+        new THREE.Matrix4().makeBasis(xAxis, cap.axis, nose),
       );
-      const qB = new THREE.Quaternion().setFromEuler(
-        new THREE.Euler(pitchB, yawB, 0, "YXZ"),
+      const burnSecs = Math.log(50) / cap.settleRate;
+      cap.attBlend = Math.min(1, cap.attBlend + dt / burnSecs);
+      const q = cap.attFrom.clone().slerp(qTarget, cap.attBlend);
+      // Decompose the result back into yaw/pitch/roll — from the
+      // blended quaternion's OWN nose, so the rebuild is faithful
+      // mid-blend too (the nose eases onto the centre along with
+      // the up) — so rotateShuttle stays the single attitude
+      // writer and breaking the capture hands free flight exactly
+      // this attitude (its roll then eases back to zero there —
+      // see stepFlight).
+      const noseQ = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
+      const pitchQ = Math.asin(THREE.MathUtils.clamp(-noseQ.y, -1, 1));
+      const yawQ =
+        this.shipYaw + wrapPi(Math.atan2(noseQ.x, noseQ.z) - this.shipYaw);
+      const qFree = new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(pitchQ, yawQ, 0, "YXZ"),
       );
-      if (Math.abs(qB.dot(this.shipQuat)) > Math.abs(qA.dot(this.shipQuat))) {
-        this.shipYaw = yawB;
-        this.shipPitch = pitchB;
-      } else {
-        this.shipYaw = yawA;
-        this.shipPitch = pitchRaw;
-      }
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
+      const rightFree = new THREE.Vector3(1, 0, 0).applyQuaternion(qFree);
+      const upFree = new THREE.Vector3(0, 1, 0).applyQuaternion(qFree);
+      this.shipYaw = yawQ;
+      this.shipPitch = pitchQ;
+      this.shipRoll = Math.atan2(-up.dot(rightFree), up.dot(upFree));
       this.rotateShuttle(0, 0);
     }
     // The intercept flame shows while the ship settles onto its
@@ -3222,6 +3265,7 @@ export class ExplorerEngine {
     if (to.lengthSq() < 0.001) return;
     this.shipYaw = Math.atan2(to.x, to.z);
     this.shipPitch = Math.asin(THREE.MathUtils.clamp(-to.y / to.length(), -1, 1));
+    this.shipRoll = 0;
     this.rotateShuttle(0, 0);
   }
 
@@ -3241,6 +3285,7 @@ export class ExplorerEngine {
     const to = p.clone().sub(this.shipPos);
     this.shipYaw = Math.atan2(to.x, to.z);
     this.shipPitch = Math.asin(THREE.MathUtils.clamp(-to.y / to.length(), -1, 1));
+    this.shipRoll = 0;
     this.rotateShuttle(0, 0);
     this.mode = "flight";
     // Teleported: the rigid chase camera re-anchors behind the nose
@@ -3297,6 +3342,7 @@ export class ExplorerEngine {
     const to = p.clone().sub(this.shipPos);
     this.shipYaw = Math.atan2(to.x, to.z);
     this.shipPitch = Math.asin(THREE.MathUtils.clamp(-to.y / to.length(), -1, 1));
+    this.shipRoll = 0;
     this.rotateShuttle(0, 0);
     this.mode = "flight";
     // Teleported: the rigid chase camera re-anchors behind the nose
@@ -3371,6 +3417,7 @@ export class ExplorerEngine {
     // Face away from the planet once airborne.
     this.shipYaw = Math.atan2(this.landOut.x, this.landOut.z);
     this.shipPitch = Math.asin(THREE.MathUtils.clamp(-this.landOut.y, -1, 1));
+    this.shipRoll = 0;
     this.rotateShuttle(0, 0);
     this.landAnim = 0;
     this.mode = "takeoff";
