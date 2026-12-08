@@ -1371,6 +1371,14 @@ export function App() {
                 >
                   −
                 </button>
+                <button
+                  type="button"
+                  aria-label="Recenter map"
+                  onClick={() => eng()?.resetMapView()}
+                  className="min-h-8 border border-[#22314d] px-2.5 py-1 font-mono text-[12px] font-bold tracking-widest text-[#c6d2e4]"
+                >
+                  ⌖ RECENTER
+                </button>
               </div>
             </div>
             <div className="flex flex-col items-end">

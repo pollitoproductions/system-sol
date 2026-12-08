@@ -387,7 +387,7 @@ const SUN_R = 217600;
 const LANDABLE_APPROACH = 3.2; // multiples of body radius
 const SCAN_APPROACH = 4.2;
 const WORLD_LIMIT = 17200000; // soft wall, past even Pluto's aphelion (~14092000 on its ellipse)
-const ORBIT_PERIOD = 65; // seconds per revolution once orbit-captured (was 26; slowed 2.5× Dec 8 at the player's ask — the velocity readout still shows the real circular-orbit speed, since it rescales by this period)
+const ORBIT_PERIOD = 40; // seconds per revolution once orbit-captured (was 26, then 65 Dec 8 — 65 felt tidally locked, 26 too fast, so 40 is the middle ground; the velocity readout still shows the real circular-orbit speed, since it rescales by this period)
 const captureRange = (r: number) => r * 9 + 16000; // centre distance that offers capture
 
 // Generation Ship shuttle numbers. The DRIVE stays at 5000 and the
