@@ -387,7 +387,7 @@ const SUN_R = 217600;
 const LANDABLE_APPROACH = 3.2; // multiples of body radius
 const SCAN_APPROACH = 4.2;
 const WORLD_LIMIT = 17200000; // soft wall, past even Pluto's aphelion (~14092000 on its ellipse)
-const ORBIT_PERIOD = 26; // seconds per revolution once orbit-captured
+const ORBIT_PERIOD = 65; // seconds per revolution once orbit-captured (was 26; slowed 2.5× Dec 8 at the player's ask — the velocity readout still shows the real circular-orbit speed, since it rescales by this period)
 const captureRange = (r: number) => r * 9 + 16000; // centre distance that offers capture
 
 // Generation Ship shuttle numbers. The DRIVE stays at 5000 and the
@@ -1268,7 +1268,7 @@ interface Capture {
   /** Per-second decay rate of the intercept burn, set at capture time
    *  from the distance there was to close: a far capture burns in over
    *  several seconds, a close one settles quickly — never a snap, and
-   *  never anywhere near a full 26 s orbit. */
+   *  never anywhere near a full 65 s orbit. */
   settleRate: number;
 }
 
@@ -2891,7 +2891,7 @@ export class ExplorerEngine {
     // were when you engaged — roughly a second per 8,000 units to
     // close, floored at 1.5 s so even a close capture is a burn you
     // can feel, and capped at 8 s so it never drags toward the full
-    // 26 s orbit it once did. The rate below shrinks the offset to
+    // 65 s orbit. The rate below shrinks the offset to
     // ~2% over that span (ln 50 ≈ 3.91 of exponential decay).
     const burnSecs = THREE.MathUtils.clamp(residual.length() / 8000, 1.5, 8);
     this.capture = {
