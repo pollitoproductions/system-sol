@@ -29,31 +29,41 @@
 //    mode a drag steers the ship and the camera offsets never move.
 //
 // Map mode: a FREE map (the player's call, Dec 5, after two rounds
-// of centre-locked zoom kept diving at the Sun). OrbitControls with
-// zoomToCursor ON: a pinch zooms toward the spot between your
-// fingers, a scroll toward the cursor, a double tap one step toward
-// the spot tapped — the zoom goes where you point it, nowhere else.
-// There is no centre lock at all: nothing follows a world, the
-// shuttle, or the Sun, and tapping a world (or picking one from the
-// list or the log) only marks it as the course target — the camera
-// never moves. Panning is ON (the pan half of a pinch, two-finger
-// drag, right-drag), one finger drags to look around within a tilt
-// band, and the minimum distance is one small fixed floor, so you
-// can zoom right in on any world wherever it sits. The panel keeps
-// + / − step buttons for mouse users. Your shuttle (the real ship
-// model, flattened), the target's blinking ring, and the course
-// line are drawn on the map
+// of centre-locked zoom kept diving at the Sun). The zoom goes
+// where you point it, nowhere else: a scroll zooms toward the
+// cursor (OrbitControls zoomToCursor), a double tap steps one step
+// toward the spot tapped, and a pinch dollies toward the spot
+// between your fingers. There is no centre lock at all: nothing
+// follows a world, the shuttle, or the Sun, and tapping a world
+// (or picking one from the list or the log) only marks it as the
+// course target — the camera never moves. Panning is ON (the pan
+// half of a pinch, two-finger drag, right-drag), one finger drags
+// to look around within a tilt band, and the minimum distance is
+// one small fixed floor, so you can zoom right in on any world
+// wherever it sits. The panel keeps + / − step buttons for mouse
+// users. Your shuttle (the real ship model, flattened), the
+// target's blinking ring, and the course line are drawn on the map
 // so you can find yourself and your destination at any zoom.
 //
-// Why zoomToCursor and not another hand-rolled glide: OrbitControls
-// applies a pinch or wheel zoom INSIDE its own event handlers (it
-// calls update() there), so by the time the render loop measures
-// the camera distance, the zoom has already happened — the previous
-// build's loop-time glide (steerMapZoom) compared distances across
-// its own update(), saw no change, and never fired, which is why
-// the zoom stayed locked on the Sun at the controls target.
-// zoomToCursor does the steering in the same update() that applies
-// the dolly, so it cannot miss.
+// The PINCH dolly is the engine's own (pinchMapZoom, applied inside
+// the pointermove handler — the same direct-apply pattern as
+// double-tap zoom, NOT a loop-time glide: the old steerMapZoom
+// measured distances across the render loop's own update(), saw no
+// change, and never fired). Stock zoomToCursor pinch had two
+// faults the player hit as "some things are impossible to zoom in
+// to": it aims in raw render space, so the Panini warp biases the
+// aim toward the screen centre and edge worlds keep slipping the
+// pinch; and it clamps travel by the distance to the controls
+// TARGET, so once that distance reaches the floor the camera stops
+// dead even when the world under your fingers is still far away.
+// pinchMapZoom instead aims through mapPlaneAim (Panini-correct,
+// the same helper tap picking uses), softens the finger ratio so
+// the zoom eases rather than lurches, glides the view toward the
+// pinched spot when the floor leaves the dolly nowhere to shrink,
+// and stops just above the surface of the world being approached.
+// OrbitControls keeps everything else: rotate, the pan half of a
+// two-finger gesture (its touches.TWO is PAN, so it never dollies
+// a pinch itself), and wheel zoom (zoomToCursor stays for that).
 //
 // Landing drops into the planet-game surface mode (surface.ts): a
 // walkable spherical world per body, first-person on foot, with the
@@ -1226,6 +1236,11 @@ export class ExplorerEngine {
   // within ~350 ms and ~48 px of this one zooms a step toward the
   // spot instead of picking (see endPointer / doubleTapMapZoom).
   private mapLastTap: { x: number; y: number; t: number } | null = null;
+  // Live canvas pointers in map mode (both pinch fingers), and the
+  // previous pinch's finger spread: pinchMapDrag turns the change
+  // in spread into a dolly toward the fingers' midpoint.
+  private mapPointers = new Map<number, { x: number; y: number }>();
+  private mapPinchDist: number | null = null;
 
   private target: BodyNode | null = null;
   // Full-map markers (map mode only — the flight view stays clean,
@@ -1242,6 +1257,15 @@ export class ExplorerEngine {
   private mapShipMark = new THREE.Group();
   private mapCourseLine!: THREE.Line;
   private mapCoursePos!: THREE.BufferAttribute;
+  /** The map's holographic floor (map mode only): a polar survey
+   *  grid in the system's plane, built in buildScene and switched
+   *  by updateMapMarkers. */
+  private mapGrid!: THREE.PolarGridHelper;
+  /** A soft glow halo riding each world, map mode only: at system
+   *  range it makes every world a findable glowing node, up close
+   *  it sits as a halo just wider than the world itself. Sized per
+   *  frame in updateMapMarkers, like the other map marks. */
+  private mapHalos = new Map<string, THREE.Sprite>();
   private mapCaretYaw = 0; // held while nearly stopped, like the mini-map's
   // The map deliberately has NO focus/centre state: nothing owns the
   // controls target, so no zoom can be pulled back to a world, the
@@ -1348,20 +1372,26 @@ export class ExplorerEngine {
     // One small fixed floor for every zoom, everywhere on the map:
     // close enough to skim any world, moons included. (A per-world
     // floor died with the centre-lock system — see the header note.)
-    this.controls.minDistance = 1200;
+    // 300, down from 1200: the floor is measured from the controls
+    // target, and at 1200 the cursor-zoom dead-stop (see the header
+    // note) bit long before the player felt "zoomed in".
+    this.controls.minDistance = 300;
     this.controls.maxDistance = 30000000;
     this.controls.enabled = false;
     // Free-map gestures (see the header note): panning ON, the tilt
     // kept inside a band (never top-down-flat, never under the plane
-    // looking up), and zoomToCursor ON so pinch/scroll zoom goes to
-    // the spot pointed at — handled inside OrbitControls' own event
-    // update, the only place it can actually engage. The + / −
-    // panel buttons cover the long haul in steps.
+    // looking up), and zoomToCursor ON so WHEEL zoom goes to the
+    // cursor — handled inside OrbitControls' own event update, the
+    // only place it can actually engage. The PINCH dolly is the
+    // engine's own (pinchMapZoom): OrbitControls' two-finger mode
+    // is PAN only, so it supplies the pan half of a pinch and never
+    // dollies. The + / − panel buttons cover the long haul in steps.
     this.controls.enablePan = true;
     this.controls.minPolarAngle = 0.3;
     this.controls.maxPolarAngle = 1.35;
-    this.controls.zoomSpeed = 0.6;
+    this.controls.zoomSpeed = 0.8;
     this.controls.zoomToCursor = true;
+    this.controls.touches.TWO = THREE.TOUCH.PAN;
 
     this.buildScene();
     this.buildSticks();
@@ -1503,6 +1533,7 @@ export class ExplorerEngine {
     scene.background = skyTexture();
 
     // Bodies.
+    const haloTex = discTexture("rgba(205,240,255,0.95)", "rgba(111,216,231,0.30)");
     for (const def of BODIES) {
       const group = new THREE.Group();
       const r = displayRadius(def);
@@ -1523,6 +1554,24 @@ export class ExplorerEngine {
       const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 48, 34), mat);
       mesh.userData.bodyId = def.id;
       group.add(mesh);
+      // The world's map halo: a soft holographic glow that rides
+      // with the world but is only switched on in map mode, where
+      // updateMapMarkers sizes it (a findable glowing node at
+      // system range, a halo just wider than the world up close).
+      // The flight view never sees it — same rule as the other
+      // full-map marks above.
+      const halo = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: haloTex, transparent: true, opacity: 0.22,
+          depthWrite: false, depthTest: false,
+          blending: THREE.AdditiveBlending,
+        }),
+      );
+      halo.renderOrder = 17;
+      halo.visible = false;
+      halo.frustumCulled = false;
+      group.add(halo);
+      this.mapHalos.set(def.id, halo);
       scene.add(group);
       this.pickMeshes.push(mesh);
       // The real photograph of this world, swapped in on load.
@@ -1618,6 +1667,22 @@ export class ExplorerEngine {
       this.orbitLines.push(line);
       scene.add(line);
     }
+
+    // The map's holographic floor: a polar survey grid lying in the
+    // system's plane, reaching just past Pluto's aphelion, map mode
+    // only (updateMapMarkers switches it). It gives the free map a
+    // floor to read distances against — the star-chart feel — while
+    // flight keeps the clean real sky with no floor under it.
+    const grid = new THREE.PolarGridHelper(15200000, 16, 8, 96, 0x2e6b8a, 0x17384f);
+    const gridMat = grid.material as THREE.LineBasicMaterial;
+    gridMat.transparent = true;
+    gridMat.opacity = 0.34;
+    gridMat.depthWrite = false;
+    grid.visible = false;
+    grid.frustumCulled = false;
+    grid.renderOrder = 1;
+    scene.add(grid);
+    this.mapGrid = grid;
 
     // Asteroid belt between Mars and Jupiter: thousands of tumbling rocks.
     {
@@ -2809,7 +2874,7 @@ export class ExplorerEngine {
     this.ship.visible = true;
     this.mode = "map";
     for (const line of this.orbitLines) {
-      (line.material as THREE.LineBasicMaterial).opacity = 0.55;
+      (line.material as THREE.LineBasicMaterial).opacity = 0.65;
     }
     // Frame the whole system.
     this.resetMapView();
@@ -2819,6 +2884,8 @@ export class ExplorerEngine {
 
   exitMap() {
     if (this.mode !== "map") return;
+    this.mapPointers.clear();
+    this.mapPinchDist = null;
     this.controls.enabled = false;
     this.mode = "flight";
     // Back to the faint in-flight strength — visible, but only just.
@@ -2847,6 +2914,19 @@ export class ExplorerEngine {
    */
   private updateMapMarkers() {
     const inMap = this.mode === "map";
+    // The holographic floor and the worlds' halos are map dressing:
+    // on in map mode, off everywhere else, sized like the other
+    // marks so a world reads as a glowing node at any zoom.
+    this.mapGrid.visible = inMap;
+    for (const node of this.nodes.values()) {
+      const halo = this.mapHalos.get(node.def.id);
+      if (!halo) continue;
+      halo.visible = inMap;
+      if (inMap) {
+        const camDist = this.mapCam.position.distanceTo(node.group.position);
+        halo.scale.setScalar(Math.max(displayRadius(node.def) * 3.0, camDist * 0.042));
+      }
+    }
     if (inMap && this.target) {
       const tp = this.target.group.position;
       this.mapTargetRing.position.copy(tp);
@@ -2933,14 +3013,139 @@ export class ExplorerEngine {
   }
 
   /**
+   * One aimed dolly step, shared by the pinch and the double tap:
+   * shrink (or grow) the camera's distance to the controls target
+   * toward `wantDist`, gliding the target toward the aimed spot by
+   * the same fraction the distance shrinks, so the view lands
+   * centred on where the player pointed. Zooming OUT never steers
+   * (it pulls straight back from wherever you are). Applied
+   * directly here, inside the gesture's own event — not measured
+   * across a render-loop update, so it always engages (see the
+   * header note on the old loop-time glide).
+   */
+  private applyMapDolly(aim: THREE.Vector3 | null, wantDist: number) {
+    const target0 = this.controls.target.clone();
+    const cam0 = this.mapCam.position.clone();
+    const offset = cam0.clone().sub(target0);
+    const dist = offset.length();
+    if (dist < 1) return;
+    const newDist = THREE.MathUtils.clamp(
+      wantDist,
+      this.controls.minDistance,
+      this.controls.maxDistance,
+    );
+    const target1 = target0.clone();
+    if (aim && newDist < dist) {
+      target1.add(aim.clone().sub(target0).multiplyScalar(1 - newDist / dist));
+    }
+    let cam1 = target1.clone().addScaledVector(offset.normalize(), newDist);
+    let targetF = target1;
+    // Never carry the camera inside the world being approached:
+    // if this step would cross just above its surface, apply only
+    // the fraction of the step that stops there.
+    const t = this.guardMapApproach(cam0, cam1, aim);
+    if (t !== null) {
+      cam1 = cam0.clone().lerp(cam1, t);
+      targetF = target0.clone().lerp(target1, t);
+    }
+    this.controls.target.copy(targetF);
+    this.mapCam.position.copy(cam1);
+    this.controls.update();
+  }
+
+  /**
+   * The body a map zoom gesture is aimed at, if any: the world
+   * whose centre sits within three radii of the aim point (the Sun
+   * counts, at the origin). Returns the fraction of a dolly step
+   * that may be applied before the camera would come within 1.3
+   * radii of that centre — skimming distance — or null when the
+   * step needs no guard.
+   */
+  private guardMapApproach(
+    cam0: THREE.Vector3,
+    cam1: THREE.Vector3,
+    aim: THREE.Vector3 | null,
+  ): number | null {
+    if (!aim) return null;
+    let centre: THREE.Vector3 | null = null;
+    let radius = 0;
+    let best = Infinity;
+    for (const node of this.nodes.values()) {
+      const r = displayRadius(node.def);
+      const d = node.group.position.distanceTo(aim);
+      if (d < r * 3 && d < best) {
+        best = d;
+        centre = node.group.position;
+        radius = r;
+      }
+    }
+    const sunD = aim.length();
+    if (sunD < SUN_R * 3 && sunD < best) {
+      centre = new THREE.Vector3(0, 0, 0);
+      radius = SUN_R;
+    }
+    if (!centre) return null;
+    const floor = radius * 1.3;
+    const dNow = cam0.distanceTo(centre);
+    const dCand = cam1.distanceTo(centre);
+    if (dCand >= floor || dNow <= floor) return null;
+    return THREE.MathUtils.clamp((dNow - floor) / Math.max(1, dNow - dCand), 0, 1);
+  }
+
+  /**
+   * A pinch move on the map (called from the pointermove handler
+   * whenever both tracked fingers have moved): turn the change in
+   * finger spread into a dolly toward the fingers' midpoint. The
+   * raw ratio is softened and each event's step is capped, so the
+   * zoom eases continuously instead of answering every tremor —
+   * and because the step is applied here, in the event, it cannot
+   * miss the way the old loop-time glide did.
+   */
+  private pinchMapDrag() {
+    const pts = [...this.mapPointers.values()];
+    const [p0, p1] = pts;
+    if (!p0 || !p1) return;
+    const distNow = Math.hypot(p0.x - p1.x, p0.y - p1.y);
+    const prev = this.mapPinchDist;
+    this.mapPinchDist = distNow;
+    if (prev === null) return;
+    // Fingers nearly together: the spread ratio is all noise.
+    if (prev < 24 || distNow < 24) return;
+    const ratio = distNow / prev;
+    if (Math.abs(ratio - 1) < 0.002) return;
+    const step = THREE.MathUtils.clamp(Math.pow(ratio, 0.9), 0.93, 1.08);
+    const aim = this.mapPlaneAim((p0.x + p1.x) / 2, (p0.y + p1.y) / 2);
+    const distBefore = this.mapCam.position.distanceTo(this.controls.target);
+    this.applyMapDolly(aim, distBefore / step);
+    if (step > 1 && aim) {
+      const distAfter = this.mapCam.position.distanceTo(this.controls.target);
+      if (
+        distAfter >= distBefore - 0.01 &&
+        distBefore <= this.controls.minDistance + 1
+      ) {
+        // At the closest floor and still pinching in: the dolly has
+        // nowhere left to shrink, so glide the whole view toward
+        // the pinched spot at a fixed distance — a world far from
+        // the current target stays reachable instead of the zoom
+        // dead-stopping the way stock zoomToCursor did here.
+        const gap = aim.clone().sub(this.controls.target);
+        const gapLen = gap.length();
+        if (gapLen > distBefore) {
+          const shift = gap.multiplyScalar(
+            Math.min(gapLen * 0.16, distBefore * 0.4) / gapLen,
+          );
+          this.controls.target.add(shift);
+          this.mapCam.position.add(shift);
+          this.controls.update();
+        }
+      }
+    }
+  }
+
+  /**
    * Double-tap on the map: one zoom step IN toward the spot tapped —
-   * the tap-sized sibling of pinch/scroll zoom-to-cursor and of the
-   * panel's + button (same ×0.55 step). The step glides the target
-   * toward the tapped spot by the same fraction the distance
-   * shrinks, so the view lands centred on where you tapped. (This
-   * one is applied directly here, not measured across a render-loop
-   * update, so it engages — unlike the old loop-time glide; see the
-   * header note.)
+   * the tap-sized sibling of the pinch and of the panel's + button
+   * (same ×0.55 step, through the same aimed dolly).
    */
   doubleTapMapZoom(clientX: number, clientY: number) {
     if (this.mode !== "map") return;
@@ -2949,21 +3154,8 @@ export class ExplorerEngine {
       this.zoomMapStep("in");
       return;
     }
-    const offset = this.mapCam.position.clone().sub(this.controls.target);
-    const dist = offset.length();
-    if (dist < 1) return;
-    const next = THREE.MathUtils.clamp(
-      dist * 0.55,
-      this.controls.minDistance,
-      this.controls.maxDistance,
-    );
-    if (next >= dist) return; // already at the floor: a step is a no-op
-    const shift = aim.sub(this.controls.target).multiplyScalar(1 - next / dist);
-    this.controls.target.add(shift);
-    this.mapCam.position
-      .copy(this.controls.target)
-      .addScaledVector(offset.normalize(), next);
-    this.controls.update();
+    const dist = this.mapCam.position.distanceTo(this.controls.target);
+    this.applyMapDolly(aim, dist * 0.55);
   }
 
   /**
@@ -3074,13 +3266,23 @@ export class ExplorerEngine {
 
     el.addEventListener("pointerdown", (ev) => {
       if (this.mode === "map") {
-        // Only the first finger can start a tap-pick. A second finger
-        // is the other half of a pinch zoom — if it overwrote the tap
-        // start, lifting either finger could "pick" a world the
-        // player was only pinching past. (The pinch itself is
-        // OrbitControls' business: zoomToCursor reads the fingers'
-        // midpoint on its own.)
-        if (ev.isPrimary) {
+        // Track every finger on the canvas: two of them are a
+        // pinch, and pinchMapDrag dollies from their spread on the
+        // move events. Only the first finger can start a tap-pick,
+        // and the second finger landing cancels that tap outright —
+        // if it didn't, lifting a finger after a pinch could "pick"
+        // a world the player was only pinching past. OrbitControls
+        // still receives the same events for what it owns: one
+        // finger rotates, and two fingers PAN (its touches.TWO is
+        // PAN, so it never dollies a pinch itself).
+        this.mapPointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+        if (this.mapPointers.size === 2) {
+          const [p0, p1] = [...this.mapPointers.values()];
+          if (p0 && p1) {
+            this.mapPinchDist = Math.hypot(p0.x - p1.x, p0.y - p1.y);
+          }
+          this.mapTapStart = null;
+        } else if (ev.isPrimary) {
           this.mapTapStart = { x: ev.clientX, y: ev.clientY, pointerId: ev.pointerId };
         }
         return;
@@ -3115,6 +3317,10 @@ export class ExplorerEngine {
     });
 
     window.addEventListener("pointermove", (ev) => {
+      if (this.mode === "map" && this.mapPointers.has(ev.pointerId)) {
+        this.mapPointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+        if (this.mapPointers.size === 2) this.pinchMapDrag();
+      }
       if (ev.pointerId === this.stickL.pointerId) {
         this.stickMove(this.stickL, ev.clientX, ev.clientY);
         return;
@@ -3142,6 +3348,8 @@ export class ExplorerEngine {
     });
 
     const endPointer = (ev: PointerEvent) => {
+      this.mapPointers.delete(ev.pointerId);
+      if (this.mapPointers.size < 2) this.mapPinchDist = null;
       if (ev.pointerId === this.stickL.pointerId) this.stickHide(this.stickL);
       if (ev.pointerId === this.stickR.pointerId) this.stickHide(this.stickR);
       if (ev.pointerId === this.dragPointerId) this.dragPointerId = null;

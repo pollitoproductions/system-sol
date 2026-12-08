@@ -1326,10 +1326,19 @@ export function App() {
       {/* ---------- full-screen map ---------- */}
       {mode === "map" && (
         <div className="pointer-events-none absolute inset-0 flex flex-col justify-between">
+          {/* Chart-room dressing: a hairline frame and a soft
+              vignette over the 3D chart, so the map reads as an
+              instrument you're looking into. Purely decorative —
+              pointer-events-none, and the canvas below takes every
+              gesture. */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 shadow-[inset_0_0_0_1px_rgba(111,216,231,0.14),inset_0_0_140px_rgba(2,8,20,0.6)]"
+          />
           <div className="flex items-stretch justify-between px-4 pt-[calc(env(safe-area-inset-top,0px)+1.75rem)] pl-safe pr-safe">
-            <div className="pointer-events-auto border border-[#22314d] bg-[#04060d]/85 px-3 py-2">
+            <div className="pointer-events-auto border border-[#31527a] bg-[#04060d]/85 px-3 py-2 shadow-[0_0_28px_rgba(111,216,231,0.12)] backdrop-blur-[2px]">
               <div className="flex items-baseline gap-2 whitespace-nowrap">
-                <span className="font-mono text-[13px] leading-none font-bold tracking-[0.22em] text-[#6fd8e7]">SYSTEM MAP</span>
+                <span className="font-mono text-[13px] leading-none font-bold tracking-[0.22em] text-[#6fd8e7]">◈ SYSTEM MAP</span>
               </div>
               <div className="map-desc mt-1.5 text-[12px] leading-snug text-[#c6d2e4]">
                 Drag to look · pinch or scroll to zoom where you point · tap a world to mark it.
@@ -1387,7 +1396,7 @@ export function App() {
                 }
                 aria-pressed={target?.body.id === b.id}
                 onClick={() => toggleTarget(b.id)}
-                className={`shrink-0 border px-3 py-2.5 font-mono text-[12px] tracking-wider ${
+                className={`shrink-0 border px-3 py-2.5 font-mono text-[12px] tracking-wider backdrop-blur-[2px] ${
                   target?.body.id === b.id
                     ? "border-[#6fd8e7] bg-[#6fd8e7] text-[#04060d]"
                     : "border-[#22314d] bg-[#04060d]/85 text-[#c6d2e4]"
