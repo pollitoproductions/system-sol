@@ -31,9 +31,9 @@
 // Map mode: a FREE map (the player's call, Dec 5, after two rounds
 // of centre-locked zoom kept diving at the Sun). The zoom goes
 // where you point it, nowhere else: a scroll zooms toward the
-// cursor (OrbitControls zoomToCursor), a double tap steps one step
-// toward the spot tapped, and a pinch dollies toward the spot
-// between your fingers. There is no centre lock at all: nothing
+// cursor, a double tap steps one step toward the spot tapped, and
+// a pinch dollies toward the spot between your fingers — all three
+// through the engine's own aimed dolly, never OrbitControls'. There is no centre lock at all: nothing
 // follows a world, the shuttle, or the Sun, and tapping a world
 // (or picking one from the list or the log) only marks it as the
 // course target — the camera never moves. Panning is ON (the pan
@@ -63,9 +63,23 @@
 // the zoom eases rather than lurches, glides the view toward the
 // pinched spot when the floor leaves the dolly nowhere to shrink,
 // and stops just above the surface of the world being approached.
-// OrbitControls keeps everything else: rotate, the pan half of a
-// two-finger gesture (its touches.TWO is PAN, so it never dollies
-// a pinch itself), and wheel zoom (zoomToCursor stays for that).
+// OrbitControls keeps rotate and the pan half of a two-finger
+// gesture (its touches.TWO is PAN, so it never dollies a pinch
+// itself). Wheel zoom has the same centre-bias fault as stock
+// pinch did, so it is the engine's own too now (wheelMapZoom,
+// through the same aimed dolly; controls.enableZoom is off so
+// OrbitControls never dollies at all).
+//
+// mapPlaneAim itself had one edge fault left: it aimed where the
+// pointer's ray crosses the system's PLANE, and clamped that
+// crossing to 15M units. A world riding out of the plane — Pluto,
+// up to ~4.1M units off it on its tilted orbit — sits millions of
+// units from its own plane crossing, and the clamp dragged edge
+// crossings inward besides, so the dolly converged on empty plane
+// and Pluto could never be zoomed deep into. The aim now snaps to
+// a nearby world's own position (the plane crossing is only the
+// empty-space fallback, and its clamp is loosened to 25M), so the
+// full zoom range reaches every world, edge included.
 //
 // Landing drops into the planet-game surface mode (surface.ts): a
 // walkable spherical world per body, first-person on foot, with the
@@ -1705,18 +1719,19 @@ export class ExplorerEngine {
     // past the plane at the bottom — the camera can swing under
     // the system and tilt UP at the sky, so the constellations and
     // their labels above the plane can be looked at, not just down
-    // at the worlds (the player's ask). zoomToCursor ON so WHEEL
-    // zoom goes to the cursor — handled inside OrbitControls' own
-    // event update, the only place it can actually engage. The
-    // PINCH dolly is the engine's own (pinchMapZoom): OrbitControls'
+    // at the worlds (the player's ask). Zoom is the engine's own
+    // everywhere: enableZoom OFF, so OrbitControls never dollies —
+    // the PINCH dolly is pinchMapZoom, and the WHEEL runs through
+    // wheelMapZoom, both aimed by mapPlaneAim through applyMapDolly
+    // (stock zoomToCursor aimed in raw render space and let edge
+    // worlds slip the zoom; see the header note). OrbitControls'
     // two-finger mode is PAN only, so it supplies the pan half of a
-    // pinch and never dollies. The + / − panel buttons cover the
-    // long haul in steps.
+    // pinch. The + / − panel buttons cover the long haul in steps.
     this.controls.enablePan = true;
     this.controls.minPolarAngle = 0.3;
     this.controls.maxPolarAngle = 2.75;
     this.controls.zoomSpeed = 0.8;
-    this.controls.zoomToCursor = true;
+    this.controls.enableZoom = false;
     this.controls.touches.TWO = THREE.TOUCH.PAN;
 
     this.buildScene();
@@ -3382,13 +3397,28 @@ export class ExplorerEngine {
   }
 
   /**
-   * Where a screen point's ray crosses the system's plane (y = 0):
-   * the spot in the system the player is pointing at. Computed in
+   * The spot in the system a screen point is pointing at, for the
+   * aimed zoom gestures (pinch midpoint, double tap). Computed in
    * display space and converted through the Panini helpers exactly
    * like tap picking, so the aim is where the fingers really are on
    * the warped picture — not where the raw render camera would put
-   * them. Null when the ray runs too edge-on to the plane to meet
-   * it usefully, or meets it behind the camera.
+   * them.
+   *
+   * A world near the point wins over the plane crossing: when a
+   * body's centre projects within a finger's breadth of the point,
+   * the aim is that body's own position, out-of-plane height and
+   * all. The plane crossing alone could never centre Pluto — its
+   * tilted orbit carries it up to ~4.1M units off the plane, so a
+   * ray through Pluto meets y = 0 millions of units past it, and
+   * the dolly converged on that empty plane point while Pluto
+   * stayed out of reach (the player's "can't get far in on things
+   * near the edge"). Aiming at the body itself lets the dolly —
+   * and guardMapApproach's skim stop — work on Pluto exactly as
+   * they do on a world sitting in the plane near the centre.
+   *
+   * Otherwise the aim is where the point's ray crosses the system's
+   * plane (y = 0). Null when the ray runs too edge-on to the plane
+   * to meet it usefully, or meets it behind the camera.
    */
   private mapPlaneAim(clientX: number, clientY: number): THREE.Vector3 | null {
     const rect = this.canvas.getBoundingClientRect();
@@ -3403,6 +3433,37 @@ export class ExplorerEngine {
     this.mapCam.fov = fovDegFromTan(p.tanVr);
     this.mapCam.updateProjectionMatrix();
     try {
+      // A world near the point is the aim — its real position, not
+      // the plane crossing below or beyond it. Same projection
+      // search as tap picking's near-miss fallback, a touch more
+      // generous: a pinch midpoint brackets its world rather than
+      // landing dead on it.
+      let bestPos: THREE.Vector3 | null = null;
+      let bestDist = 0.15; // NDC units, ~7.5% of the screen from the point
+      const v = new THREE.Vector3();
+      for (const node of this.nodes.values()) {
+        v.copy(node.group.position).project(this.mapCam);
+        if (v.z > 1) continue; // behind the camera
+        this.pickRenderNdc.set(v.x, v.y);
+        renderToDisplayNdc(
+          this.pickRenderNdc,
+          baseFov,
+          this.mapCam.aspect,
+          this.pickDisplayNdc,
+        );
+        const d = Math.hypot(
+          this.pickDisplayNdc.x - this.pointerNdc.x,
+          this.pickDisplayNdc.y - this.pointerNdc.y,
+        );
+        if (d < bestDist) {
+          bestDist = d;
+          bestPos = node.group.position;
+        }
+      }
+      if (bestPos) return bestPos.clone();
+      // The search above borrowed pickRenderNdc for the projections;
+      // rebuild the point's own render NDC before casting its ray.
+      displayToRenderNdc(this.pointerNdc, baseFov, this.mapCam.aspect, this.pickRenderNdc);
       this.raycaster.setFromCamera(this.pickRenderNdc, this.mapCam);
       const o = this.raycaster.ray.origin;
       const d = this.raycaster.ray.direction;
@@ -3411,10 +3472,13 @@ export class ExplorerEngine {
       if (t <= 0) return null;
       const aim = o.clone().addScaledVector(d, t);
       aim.y = 0;
-      // Never aim out past the worlds: Pluto's aphelion is the far
-      // edge of the system at ~14.1M units.
+      // A loose sanity bound only, well past the far edge of the
+      // system (Pluto's aphelion is ~14.1M units): it keeps a
+      // near-parallel ray's crossing from flinging the view into
+      // empty space without ever pulling a real edge aim inward
+      // the way the old 15M clamp did.
       const flat = Math.hypot(aim.x, aim.z);
-      if (flat > 15000000) aim.multiplyScalar(15000000 / flat);
+      if (flat > 25000000) aim.multiplyScalar(25000000 / flat);
       return aim;
     } finally {
       this.mapCam.fov = baseFov;
@@ -3423,8 +3487,9 @@ export class ExplorerEngine {
   }
 
   /**
-   * One aimed dolly step, shared by the pinch and the double tap:
-   * shrink (or grow) the camera's distance to the controls target
+   * One aimed dolly step, shared by the pinch, the double tap, and
+   * the wheel: shrink (or grow) the camera's distance to the
+   * controls target
    * toward `wantDist`, gliding the target toward the aimed spot by
    * the same fraction the distance shrinks, so the view lands
    * centred on where the player pointed. Zooming OUT never steers
@@ -3569,6 +3634,27 @@ export class ExplorerEngine {
   }
 
   /**
+   * A mouse wheel (or trackpad scroll) on the map: an aimed dolly
+   * through the same helper as the pinch and the double tap, so the
+   * wheel zooms where the cursor points — edge worlds included —
+   * instead of stock zoomToCursor's centre-biased raw-render aim
+   * (the fault the header note records for pinch). The scroll
+   * amount becomes an exponential distance factor (line-mode
+   * wheels report lines, not pixels), capped per event so a fast
+   * flick eases rather than lurches; applyMapDolly clamps the
+   * result to the controls' own distance limits.
+   */
+  private wheelMapZoom(ev: WheelEvent) {
+    if (this.mode !== "map") return;
+    const dy = ev.deltaMode === 1 ? ev.deltaY * 33 : ev.deltaY;
+    if (dy === 0) return;
+    const factor = THREE.MathUtils.clamp(Math.exp(dy * 0.0018), 0.5, 2);
+    const aim = this.mapPlaneAim(ev.clientX, ev.clientY);
+    const dist = this.mapCam.position.distanceTo(this.controls.target);
+    this.applyMapDolly(aim, dist * factor);
+  }
+
+  /**
    * Step the map zoom by a fixed factor toward (in) or away from
    * (out) wherever the free view currently sits — the button
    * alternative to pinching, kept for mouse users. Clamped to the
@@ -3673,6 +3759,19 @@ export class ExplorerEngine {
   private bindInput() {
     const el = this.canvas;
     el.style.touchAction = "none";
+
+    // The wheel is the engine's own map zoom (wheelMapZoom);
+    // OrbitControls' zoom is disabled, so nothing else answers it.
+    // Not passive: the page must not scroll under the map.
+    el.addEventListener(
+      "wheel",
+      (ev) => {
+        if (this.mode !== "map") return;
+        ev.preventDefault();
+        this.wheelMapZoom(ev);
+      },
+      { passive: false },
+    );
 
     el.addEventListener("pointerdown", (ev) => {
       if (this.mode === "map") {
