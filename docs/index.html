@@ -14,8 +14,10 @@
          crawler can fetch without running JavaScript: the game's own
          Earth day-map photograph (the same NASA-based map the flight
          view wraps around Earth), served through the images.weserv.nl
-         cache — the exact URL the game itself loads for Earth's
-         texture. No preview image file ships with the page. -->
+         cache. The game itself no longer loads that URL — it loads
+         the same photograph from its local folder by the stable
+         relative path textures/earth-day.jpg — but a crawler needs
+         an absolute public URL, so the preview tags keep this one. -->
     <meta
       name="description"
       content="System: Sol — fly a shuttle through the real solar system. Catch 18 worlds on their real orbits, land where it's survivable, explore the surface on foot, and log what's unique about each one."
@@ -48,7 +50,7 @@
       content="https://images.weserv.nl/?url=www.solarsystemscope.com%2Ftextures%2Fdownload%2F2k_earth_daymap.jpg"
     />
     
-  <link rel="stylesheet" crossorigin href="./assets/index-w38h07m1.css"><script type="module" crossorigin src="./assets/index-xshf6cjc.js"></script></head>
+  <link rel="stylesheet" crossorigin href="./assets/index-w38h07m1.css"><script type="module" crossorigin src="./assets/index-aan2cr0p.js"></script></head>
   <body>
     <div
       data-generated-space-root=""
