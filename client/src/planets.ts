@@ -215,7 +215,7 @@ export const BODIES: BodyDef[] = [
     discoveries: [
       {
         title: "A top made of rubble",
-        text: "Bennu is a spinning-top-shaped rubble pile covered in boulders — over 170,000 of them were counted in one survey of OSIRIS-REx's photographs. There is barely any bare ground anywhere on it.",
+        text: "Bennu is a spinning-top-shaped rubble pile covered in boulders — more than 200 of them larger than 10 m across were counted in OSIRIS-REx's photographs, the largest 58 m wide. There is barely any bare ground anywhere on it.",
       },
       {
         title: "Nightingale",
@@ -543,7 +543,7 @@ export const BODIES: BodyDef[] = [
     color: 0xe3cf9e,
     landable: false,
     hazard:
-      "Saturn is a gas giant with no solid surface to stand on. The shuttle scans it from orbit — and can hop down to its moons Enceladus and Titan.",
+      "Saturn is a gas giant with no solid surface to stand on. The shuttle scans it from orbit — and can hop down to its four moons: Mimas, Enceladus, Titan, and Iapetus.",
     startAngle: 4.6,
     blurb: "The ringed jewel of the outer system.",
     discoveries: [

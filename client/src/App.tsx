@@ -242,7 +242,7 @@ const CREDIT_GROUPS: {
   {
     source: "USGS · NASA/JPL — MAP BY PAUL SCHENK",
     intro:
-      "One map in the game doesn't load from the web at all: it ships packed inside the game, because its source file is a 287 MB TIFF no loader could fetch. It is public-domain USGS work — 'please cite authors' — so here is the citation, with the strangest story on this page.",
+      "One map's source file is a 287 MB TIFF — far too big for any game to carry as-is — so the copy the game carries was made from it at a working size. It is public-domain USGS work — 'please cite authors' — so here is the citation, with the strangest story on this page.",
     link: {
       label: "USGS Astrogeology — Triton Voyager 2 Global Color Mosaic",
       href: "https://astrogeology.usgs.gov/search/map/triton_voyager_2_global_color_mosaic_600m",
@@ -257,7 +257,7 @@ const CREDIT_GROUPS: {
   {
     source: "WIKIMEDIA COMMONS",
     intro:
-      "Four of the seven new worlds wear maps shared through Wikimedia Commons — public-domain mission imagery, hosted where anyone may use it. The Commons servers send the permission headers the game's loader needs, so three of these load straight from upload.wikimedia.org; the fourth, Iapetus, is so large that only a thumbnail of it travels, through the same image cache as the older worlds. A fifth Commons picture hangs in the sky itself — the Andromeda Galaxy, below.",
+      "Four of the seven new worlds wear maps shared through Wikimedia Commons — public-domain mission imagery, hosted where anyone may use it. The game carries its own copy of each one; Iapetus's original is so large that its copy was made from the Commons 3,840-pixel-wide version rather than the full-size file. A fifth Commons picture hangs in the sky itself — the Andromeda Galaxy, below.",
     items: [
       {
         name: "Vesta",
@@ -273,7 +273,7 @@ const CREDIT_GROUPS: {
       },
       {
         name: "Bennu",
-        text: "The sharpest map ever made of any world: 2,155 OSIRIS-REx photographs stitched into one global mosaic at 5 cm per pixel. It is the very map the team used to choose Nightingale crater as the sampling site (Osprey was the backup) — and the images behind it counted more than 170,000 boulders on a rubble pile only about 500 metres wide.",
+        text: "The sharpest map ever made of any world: 2,155 OSIRIS-REx photographs stitched into one global mosaic at 5 cm per pixel. It is the very map the team used to choose Nightingale crater as the sampling site (Osprey was the backup) — and the images behind it counted more than 200 boulders larger than 10 m on a rubble pile only about 500 metres wide — the largest of them 58 m across.",
       },
       {
         name: "The Andromeda Galaxy",
@@ -284,7 +284,7 @@ const CREDIT_GROUPS: {
   {
     source: "NASA PLANETARY DATA SYSTEM — MAP BY PHIL STOOKE",
     intro:
-      "Two more maps ship packed inside the game, like Triton's. Eros's source file is a 39 MB JPEG in the PDS Small Bodies archive, far too big to load from the web; Deimos's mosaic travels as a USGS Astrogeology basemap file from the same Stooke collection. The citation the archive asks for: “Stooke, P., Stooke Small Bodies Maps V3.0. MULTI-SA-MULTI-6-STOOKEMAPS-V3.0. NASA Planetary Data System, 2015.”",
+      "Two more maps come out of the same Stooke collection. Eros's source file is a 39 MB JPEG in the PDS Small Bodies archive, so the game carries a copy shrunk down from it; Deimos's mosaic comes as a USGS Astrogeology basemap file. The citation the archive asks for: “Stooke, P., Stooke Small Bodies Maps V3.0. MULTI-SA-MULTI-6-STOOKEMAPS-V3.0. NASA Planetary Data System, 2015.”",
     link: {
       label: "sbnarchive.psi.edu — the Stooke small bodies map guide",
       href: "https://sbnarchive.psi.edu/pds3/multi_mission/MULTI_SA_MULTI_6_STOOKEMAPS_V3_0/document/00_map_guide.html",
@@ -292,7 +292,7 @@ const CREDIT_GROUPS: {
     items: [
       {
         name: "Eros",
-        text: "NEAR Shoemaker spent a year orbiting Eros and took more than 160,000 photographs of it; Phil Stooke assembled them into this global photomosaic. The original is 14,400 pixels wide — the game carries a copy shrunk to 2,048 and packed inside it. Eros was the first asteroid ever orbited, and the first ever landed on: NEAR touched down in February 2001. The wide pale saddle across the middle is Himeros, a depression some 10 km wide on a body just 34 km long.",
+        text: "NEAR Shoemaker spent a year orbiting Eros and took more than 160,000 photographs of it; Phil Stooke assembled them into this global photomosaic. The original is 14,400 pixels wide — the game carries a copy shrunk down from it. Eros was the first asteroid ever orbited, and the first ever landed on: NEAR touched down in February 2001. The wide pale saddle across the middle is Himeros, a depression some 10 km wide on a body just 34 km long.",
       },
       {
         name: "Deimos",
@@ -303,12 +303,12 @@ const CREDIT_GROUPS: {
   {
     source: "HARVARD DATAVERSE — MAP BY HIRATA AND TEAM",
     intro:
-      "One more packed map: the controlled global mosaic of Ryugu from Hayabusa2's ONC camera, published as open research data by the team that built it — over 8,300 photographs, controlled into a single map of the whole asteroid.",
+      "One more archive map: the controlled global mosaic of Ryugu from Hayabusa2's ONC camera, published as open research data by the team that built it — over 8,300 photographs, controlled into a single map of the whole asteroid.",
     link: { label: "doi.org/10.7910/DVN/WW3IH0 — the Ryugu mosaic dataset", href: "https://doi.org/10.7910/DVN/WW3IH0" },
     items: [
       {
         name: "Ryugu",
-        text: "A spinning top of dark rubble, mapped end to end by Japan's Hayabusa2 — the game carries a copy of the published 3,600-pixel mosaic, shrunk and packed inside it like Triton's and Eros's maps. The bright boulder near the south pole is Otohime, the largest single rock on the asteroid. Hayabusa2 landed on Ryugu twice, fired an impactor into it to blast out a fresh crater, and carried samples home to Earth.",
+        text: "A spinning top of dark rubble, mapped end to end by Japan's Hayabusa2 — the game carries a shrunk copy of the published 3,600-pixel mosaic. The bright boulder near the south pole is Otohime, the largest single rock on the asteroid. Hayabusa2 landed on Ryugu twice, fired an impactor into it to blast out a fresh crater, and carried samples home to Earth.",
       },
     ],
   },
