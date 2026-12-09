@@ -348,7 +348,10 @@ export function App() {
   const [warp, setWarp] = useState<number>(1);
   const [card, setCard] = useState<{ body: BodyDef; method: "orbit" } | null>(null);
   const [lookSteer, setLookSteer] = useState<"steer" | "look">("steer");
-  const [viewMode, setViewMode] = useState<ViewMode>("third");
+  // The engine now opens in the cockpit (first person, captured
+  // in an equatorial orbit around Earth — see engine.ts), and its
+  // onViewModeChange keeps this state honest from there.
+  const [viewMode, setViewMode] = useState<ViewMode>("first");
   const [surfaceBody, setSurfaceBody] = useState<BodyDef | null>(null);
   const [surfaceFound, setSurfaceFound] = useState(0);
   const [foundCard, setFoundCard] = useState<{ body: BodyDef; index: number } | null>(null);

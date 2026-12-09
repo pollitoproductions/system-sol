@@ -104,37 +104,40 @@
 // The world is built around the SAME shuttle — the ship never grew,
 // everything else did. The orbits are spread WIDE apart on purpose:
 // at an earlier spacing the Moon's orbit around Earth all but grazed
-// Venus's orbit. The orbit radii have since been quadrupled AGAIN
-// (bodies keep the size they had), so every gap between neighbouring
-// orbits — the Moon's orbit around Earth and Titan's around Saturn
-// included — is four times the empty space it was: the Moon's closest
-// approach to Venus's orbit now clears it by some 54,000 units
-// instead of grazing distance.
-//   display orbit radius = 800000 * AU^0.72  (Neptune ≈ 9,276,000
-//                                             units out, Pluto ≈
-//                                             11,284,000)
-//   orbital period       = 720 s * periodYears^0.55 at 1x time warp
+// Venus's orbit. The orbit radii have been widened twice since —
+// quadrupled once, then doubled again at the player's call (Dec 8;
+// bodies keep the size they had) — so every gap between neighbouring
+// orbits is wide empty space: the Moon's closest approach to Venus's
+// orbit now clears it by some 221,000 units instead of the grazing
+// distance it started at. The periods lengthened by the same factor
+// as this last doubling, so the worlds' speeds in units/s — the band
+// the drive has to match — are exactly what they were before it.
+//   display orbit radius = 1600000 * AU^0.72  (Neptune ≈ 18,551,000
+//                                              units out, Pluto ≈
+//                                              22,569,000)
+//   orbital period       = 1440 s * periodYears^0.55 at 1x time warp
 //   display radius       = 8000 * radiusEarth^0.62 (min 2560),
 //                          times the body's sizeScale where one is
 //                          set (Jupiter and Saturn draw at 2x)
 // The wide orbits made the planets FAST in units/s — at the old
 // 90 s base period Earth swept along at ~56,000 units/s, and even
 // launching with Earth's own velocity you watched it curve away
-// faster than the drive could answer. The periods are now eight
+// faster than the drive could answer. The periods are now sixteen
 // times longer, so tangential speeds sit in a band the drive can
 // actually match: Earth ≈ 7,000 units/s, Mercury (the quickest)
 // ≈ 7,700, Neptune ≈ 4,900. A second or two of burn matches any
 // world's speed, there is still no top-speed cap, and orbit
 // capture does the fine matching once you're close. The planets
-// still visibly travel — Earth laps the Sun in twelve minutes at
-// 1x, and the warp buttons are there when you want them hurrying.
+// still visibly travel — Earth laps the Sun in twenty-four
+// minutes at 1x, and the warp buttons are there when you want
+// them hurrying.
 //
 // One orbit is NOT a circle in the plane: Pluto flies its real
 // Keplerian elements (planets.ts) — eccentricity 0.2488 on the same
-// compressed semi-major axis (~11,284,000), so it swings from a
-// ~8,476,000 perihelion (inside Neptune's ~9,276,000 orbit, as in
-// life) out to a ~14,092,000 aphelion, on a plane tipped 17.16° to
-// the ecliptic, which carries it up to ~4.1 million units out of
+// compressed semi-major axis (~22,569,000), so it swings from a
+// ~16,951,000 perihelion (inside Neptune's ~18,551,000 orbit, as in
+// life) out to a ~28,184,000 aphelion, on a plane tipped 17.16° to
+// the ecliptic, which carries it up to ~8.3 million units out of
 // the other worlds' plane (the deep side is the aphelion side —
 // where its argument of perihelion puts the far end of the
 // ellipse). Its motion is solved through
@@ -309,7 +312,7 @@ export interface EngineEvents {
 /** Shared zero vector: a planet's "parent velocity" (it circles the
  *  Sun, which stands still in the sim frame). Never mutated. */
 const ZERO_VEL = new THREE.Vector3(0, 0, 0);
-const orbitRadius = (au: number) => 800000 * Math.pow(au, 0.72);
+const orbitRadius = (au: number) => 1600000 * Math.pow(au, 0.72);
 const displayRadius = (def: BodyDef) =>
   Math.max(2560, 8000 * Math.pow(def.radiusEarth, 0.62)) * (def.sizeScale ?? 1);
 
@@ -390,15 +393,16 @@ function bodyGeometry(def: BodyDef, r: number): THREE.BufferGeometry {
 /** Earth's mean radius in km — turns a body's radiusEarth into real
  *  kilometres for the velocity readout's orbit math. */
 const EARTH_RADIUS_KM = 6371;
-const periodSeconds = (years: number) => 720 * Math.pow(years, 0.55);
+const periodSeconds = (years: number) => 1440 * Math.pow(years, 0.55);
 
 // The Sun at four times its original display diameter (player's call,
-// Dec 5): radius 217,600. Mercury's orbit (~404,000) still clears the
-// surface by ~186,000 units, so no orbit had to move.
+// Dec 5): radius 217,600. Mercury's orbit (~808,000 since the Dec 8
+// doubling) clears the surface by ~590,000 units, so no orbit had to
+// move.
 const SUN_R = 217600;
 const LANDABLE_APPROACH = 3.2; // multiples of body radius
 const SCAN_APPROACH = 4.2;
-const WORLD_LIMIT = 17200000; // soft wall, past even Pluto's aphelion (~14092000 on its ellipse)
+const WORLD_LIMIT = 34400000; // soft wall, past even Pluto's aphelion (~28184000 on its ellipse)
 const ORBIT_PERIOD = 40; // seconds per revolution once orbit-captured (was 26, then 65 Dec 8 — 65 felt tidally locked, 26 too fast, so 40 is the middle ground; the velocity readout still shows the real circular-orbit speed, since it rescales by this period)
 const captureRange = (r: number) => r * 9 + 16000; // centre distance that offers capture
 
@@ -1737,9 +1741,9 @@ export class ExplorerEngine {
     warpQuad.frustumCulled = false;
     this.warpScene.add(warpQuad);
 
-    this.flightCam = new THREE.PerspectiveCamera(58, 1, 0.5, 56000000);
-    this.mapCam = new THREE.PerspectiveCamera(50, 1, 0.5, 56000000);
-    this.mapCam.position.set(0, 17600000, 21200000);
+    this.flightCam = new THREE.PerspectiveCamera(58, 1, 0.5, 112000000);
+    this.mapCam = new THREE.PerspectiveCamera(50, 1, 0.5, 112000000);
+    this.mapCam.position.set(0, 35200000, 42400000);
 
     this.controls = new OrbitControls(this.mapCam, canvas);
     this.controls.enableDamping = true;
@@ -1754,7 +1758,7 @@ export class ExplorerEngine {
     // target, and at 1200 the cursor-zoom dead-stop (see the header
     // note) bit long before the player felt "zoomed in".
     this.controls.minDistance = 300;
-    this.controls.maxDistance = 30000000;
+    this.controls.maxDistance = 60000000;
     this.controls.enabled = false;
     // Free-map gestures (see the header note): panning ON, the tilt
     // kept inside a band at the top (never top-down-flat) but FREE
@@ -1935,11 +1939,11 @@ export class ExplorerEngine {
         (dec * 180) / Math.PI + label.dDecDeg,
       );
       const { sprite, aspect } = constellationLabelSprite(label.name);
-      // Constant on-screen size: the labels ride 40M from the camera
+      // Constant on-screen size: the labels ride 80M from the camera
       // (see updateMapMarkers), so this scale is set once — the word
       // stands ~3% of the view height tall, quiet but legible, in
       // the same register as the stick figures themselves.
-      const labelH = 40000000 * 0.03;
+      const labelH = 80000000 * 0.03;
       sprite.scale.set(labelH * aspect, labelH, 1);
       sprite.visible = false;
       scene.add(sprite);
@@ -2092,7 +2096,7 @@ export class ExplorerEngine {
     // player asked for those gone — rings only. The geometry copies
     // the helper's ring half exactly (same radii, same 96 divisions,
     // same alternating colours), so the circles are unchanged.
-    const gridRadius = 15200000;
+    const gridRadius = 30400000;
     const gridRings = 8;
     const gridDivisions = 96;
     const gridColors = [new THREE.Color(0x2e6b8a), new THREE.Color(0x17384f)];
@@ -2139,13 +2143,13 @@ export class ExplorerEngine {
       const s = new THREE.Vector3();
       for (let i = 0; i < count; i++) {
         const a = Math.random() * Math.PI * 2;
-        const r = 1360000 + Math.random() * 800000;
+        const r = 2720000 + Math.random() * 1600000;
         e.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
         q.setFromEuler(e);
         const sc = 0.4 + Math.random() * 1.8;
         s.set(sc, sc, sc);
         m.compose(
-          new THREE.Vector3(Math.cos(a) * r, (Math.random() - 0.5) * 56000, Math.sin(a) * r),
+          new THREE.Vector3(Math.cos(a) * r, (Math.random() - 0.5) * 112000, Math.sin(a) * r),
           q, s,
         );
         inst.setMatrixAt(i, m);
@@ -2159,76 +2163,42 @@ export class ExplorerEngine {
     scene.add(this.ship);
     this.placeBodies(0);
 
-    // Spawn just off Earth — clear of the approach ring around
-    // Earth, but well inside its orbit-capture range, so ENTER
-    // ORBIT is on offer from the first frame. The berth is picked
-    // for the opening shot Brant asked for (Dec 5): Earth with the
-    // Sun and the constellation sky in the same view. That shot
-    // was impossible while a planet's night side was a black void,
-    // but the night side is readable now, so the berth sits on
-    // Earth's OTHER side — out past the night side, 28° behind
-    // the Sun line — and the nose aims between Earth and the Sun:
-    // home hangs in frame with the Sun beside it and the starfield
-    // (constellations and all) behind both.
+    // Spawn IN ORBIT around Earth, in the cockpit (the player's
+    // call, Dec 8): the game opens already orbit-captured on a
+    // flat — equatorial — circle over Earth's equator, in first
+    // person, so the first thing on screen is home turning below
+    // the canopy and the first thing you do is fly a lap of it.
+    // This replaces the old free-flight berth off the night side
+    // (the Dec 5 opening shot, Earth and Sun in one chase view):
+    // that framing belonged to a third-person start, and this
+    // start is a pilot's.
     //
-    // The numbers: 70,000 out from Earth's centre, 9,000 above the
-    // orbital plane. At that distance Earth spans ~13° and still
-    // clears the 33,600 approach ring, so no LAND prompt greets
-    // the start, while the 88,000 capture range keeps ENTER ORBIT
-    // on offer. From the berth the Sun sits ~28° away from Earth
-    // (the angle is set by the berth's offset from the Sun line,
-    // not by the distance), and the aim blends from Earth's
-    // yaw/pitch toward the Sun's — 62% of the way in portrait,
-    // where the frame is only ~53° across and the Sun's disc alone
-    // spans ~29°, halfway in landscape's wide frame — so both
-    // discs fit with starfield around them. The per-orientation
-    // pitch offsets then ride the pair high in portrait (clear of
-    // the start card and the corner map) and settle them into
-    // landscape's short frame: the chase camera rides above the
-    // tail and looks down at the hull, so the view sits ~18° below
-    // the nose.
+    // The berth is engageOrbit's own capture slot for Earth —
+    // displayRadius × 1.9 + 1.5 from the centre — placed exactly
+    // on the slot, in the equatorial plane on the SUNWARD side,
+    // so the capture engages with no burn-in offset to close and
+    // the cockpit faces Earth's fully lit day side (capture keeps
+    // the nose on the world). The flat tilt from an in-plane
+    // berth is a true equatorial circle: the orbit plane IS the
+    // equatorial plane, the same construction a manual flat
+    // capture from an equatorial approach has always flown.
     const earth = this.nodes.get("earth");
     if (earth) {
       const p = earth.group.position;
-      const antiSunward = p.clone().normalize(); // Sun -> Earth, on past the night side
-      const alongOrbit = new THREE.Vector3(-Math.sin(earth.angle), 0, Math.cos(earth.angle));
-      // buildScene runs before the constructor's first resize(), so
-      // read the frame shape off the canvas/window directly.
-      const frameW = this.canvas.clientWidth || window.innerWidth;
-      const frameH = this.canvas.clientHeight || window.innerHeight;
-      const portrait = frameW < frameH;
-      const berthAngle = THREE.MathUtils.degToRad(-28);
-      const berth = antiSunward
-        .multiplyScalar(Math.cos(berthAngle))
-        .addScaledVector(alongOrbit, Math.sin(berthAngle));
-      this.shipPos.copy(p).addScaledVector(berth, 70000);
-      this.shipPos.y = 9000;
-      // Aim between Earth and the Sun: blend Earth's yaw/pitch
-      // toward the Sun's by the orientation's share of the ~28°
-      // between them (shortest arc for the yaw).
-      const toEarth = p.clone().sub(this.shipPos).normalize();
-      const toSun = this.shipPos.clone().multiplyScalar(-1).normalize();
-      const yawEarth = Math.atan2(toEarth.x, toEarth.z);
-      const yawSun = Math.atan2(toSun.x, toSun.z);
-      let yawDelta = yawSun - yawEarth;
-      while (yawDelta > Math.PI) yawDelta -= Math.PI * 2;
-      while (yawDelta < -Math.PI) yawDelta += Math.PI * 2;
-      const pitchEarth = Math.asin(THREE.MathUtils.clamp(-toEarth.y, -1, 1));
-      const pitchSun = Math.asin(THREE.MathUtils.clamp(-toSun.y, -1, 1));
-      const blend = portrait ? 0.62 : 0.5;
-      this.shipYaw = yawEarth + yawDelta * blend;
-      this.shipPitch =
-        pitchEarth +
-        (pitchSun - pitchEarth) * blend +
-        THREE.MathUtils.degToRad(portrait ? 4 : -6);
+      const sunward = p.clone().normalize().multiplyScalar(-1); // Earth -> Sun, in the equatorial plane
+      const orbitR = displayRadius(earth.def) * 1.9 + 1.5;
+      this.shipPos.copy(p).addScaledVector(sunward, orbitR);
       this.rotateShuttle(0, 0);
       this.ship.position.copy(this.shipPos);
-      this.camPos.copy(this.shipPos).add(new THREE.Vector3(0, 2000, 6400));
-      // You launch FROM Earth, so you start with Earth's own orbital
-      // velocity — home rides along beside you instead of instantly
-      // flying off at thousands of units a second.
+      this.camPos.copy(this.shipPos);
+      // You launch FROM Earth, so you start with Earth's own
+      // orbital velocity — the capture's first frame refines it
+      // into the full orbital swing, but nothing drifts in
+      // between.
       const speed = (Math.PI * 2 * earth.orbitR) / periodSeconds(earth.def.periodYears);
       this.vel.set(-Math.sin(earth.angle), 0, Math.cos(earth.angle)).multiplyScalar(speed);
+      this.setViewMode("first");
+      this.engageOrbit("earth", "flat");
     }
   }
 
@@ -2263,11 +2233,20 @@ export class ExplorerEngine {
       // the wide moon-orbit radii their true periods would whip them
       // around far faster than reads well, a blur instead of a moon
       // you can fly alongside. The floor keeps the Moon travelling at
-      // ~1,500 units/s and even Titan, on its huge 432,000-unit
-      // circuit, at ~5,700 — in the same catchable band as the
-      // planets instead of the ~22,600 units/s it used to sweep at.
+      // ~1,500 units/s. A second floor caps every moon's sweep at
+      // ~6,000 units/s (period at least the circuit's circumference
+      // over 6,000): it is what keeps the wide-orbit moons in the
+      // same catchable band as the planets now that Saturn's family
+      // rides at its real spacing — Titan on its 1,106,000-unit
+      // circuit laps in ~1,160 s at the cap instead of sweeping at
+      // ~14,500, and Iapetus on its 3,224,000-unit circuit in
+      // ~3,380 s instead of ~32,600.
       const period = node.def.parent
-        ? Math.max(periodSeconds(node.def.periodYears), 480)
+        ? Math.max(
+            periodSeconds(node.def.periodYears),
+            480,
+            (Math.PI * 2 * node.orbitR) / 6000,
+          )
         : periodSeconds(node.def.periodYears);
       // A retrograde moon (Triton, the captured world) runs its
       // angle the other way — it circles its planet backwards,
@@ -3509,16 +3488,16 @@ export class ExplorerEngine {
     // on in map mode, off everywhere else, sized like the other
     // marks so a world reads as a glowing node at any zoom.
     this.mapGrid.visible = inMap;
-    // Constellation names: map only, ridden at a fixed 40M from the
+    // Constellation names: map only, ridden at a fixed 80M from the
     // camera along each figure's direction so they stay registered
     // on the painted sky (a background texture has no parallax to
-    // anchor a fixed system point to). 40M sits inside the map
-    // camera's 56M far plane yet beyond everything in the system,
+    // anchor a fixed system point to). 80M sits inside the map
+    // camera's 112M far plane yet beyond everything in the system,
     // so the names read as sky, behind the worlds.
     for (const { sprite, dir } of this.mapConstellationLabels) {
       sprite.visible = inMap;
       if (inMap) {
-        sprite.position.copy(this.mapCam.position).addScaledVector(dir, 40000000);
+        sprite.position.copy(this.mapCam.position).addScaledVector(dir, 80000000);
       }
     }
     for (const node of this.nodes.values()) {
@@ -3651,12 +3630,12 @@ export class ExplorerEngine {
       const aim = o.clone().addScaledVector(d, t);
       aim.y = 0;
       // A loose sanity bound only, well past the far edge of the
-      // system (Pluto's aphelion is ~14.1M units): it keeps a
+      // system (Pluto's aphelion is ~28.2M units): it keeps a
       // near-parallel ray's crossing from flinging the view into
       // empty space without ever pulling a real edge aim inward
       // the way the old 15M clamp did.
       const flat = Math.hypot(aim.x, aim.z);
-      if (flat > 25000000) aim.multiplyScalar(25000000 / flat);
+      if (flat > 50000000) aim.multiplyScalar(50000000 / flat);
       return aim;
     } finally {
       this.mapCam.fov = baseFov;
@@ -3859,11 +3838,12 @@ export class ExplorerEngine {
    *  the Sun. Nothing stays locked to it — from here every pinch,
    *  scroll, pan, and double tap moves the view freely. The berth
    *  sits farther back than it used to: Pluto's ellipse reaches a
-   *  ~14.1M aphelion (its old circle stopped at ~11.3M), and the
-   *  opening view has to hold the full tilted loop. */
+   *  ~28.2M aphelion since the Dec 8 doubling (its old circle
+   *  stopped at ~11.3M), and the opening view has to hold the full
+   *  tilted loop. */
   resetMapView() {
     this.controls.target.set(0, 0, 0);
-    this.mapCam.position.set(0, 17600000, 21200000);
+    this.mapCam.position.set(0, 35200000, 42400000);
     this.mapLastTap = null;
     if (this.mode === "map") this.controls.update();
   }

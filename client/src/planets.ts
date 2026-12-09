@@ -612,7 +612,13 @@ export const BODIES: BodyDef[] = [
     name: "Titan",
     kind: "moon",
     parent: "saturn",
-    au: 432000,
+    // Saturn's moons all ride ONE display scale, anchored on
+    // Mimas (168,000 for its real 185,539 km ≈ 0.9055 units per
+    // km), so their spacing matches the real system: Titan's real
+    // 1,221,870 km lands at ≈ 1,106,000 — it used to sit at
+    // 432,000, on the Jupiter moons' tighter scale, which squeezed
+    // Saturn's family far closer together than life does (Dec 8).
+    au: 1106000,
     periodYears: 15.9 / 365.25,
     realOrbitKms: 5.6,
     muKm3s2: 8978.1,
@@ -637,7 +643,9 @@ export const BODIES: BodyDef[] = [
     name: "Iapetus",
     kind: "moon",
     parent: "saturn",
-    au: 980000,
+    // Same Saturn scale as Mimas: Iapetus's real 3,560,820 km
+    // lands at ≈ 3,224,000 (was 980,000 — see Titan's note).
+    au: 3224000,
     periodYears: 79.32 / 365.25,
     realOrbitKms: 3.26,
     muKm3s2: 120.5,

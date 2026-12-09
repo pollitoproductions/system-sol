@@ -26,17 +26,19 @@ export function MiniMap({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(132, 132, false);
     const scene = new THREE.Scene();
-    const cam = new THREE.PerspectiveCamera(55, 1, 1, 56000000);
-    // The camera sits higher than it used to (30M, was 22.4M):
-    // Pluto's real ellipse reaches a ~14.1M aphelion where its old
-    // ~11.3M circle just fitted the frame — the wider berth keeps
-    // the whole tilted loop on the map. The marks below grew by
-    // the same ~1.34 factor so they keep their on-screen size.
-    cam.position.set(0, 30000000, 0.001);
+    const cam = new THREE.PerspectiveCamera(55, 1, 1, 112000000);
+    // The camera sits higher than it used to (60M, was 30M, and
+    // 22.4M before that): Pluto's real ellipse reaches a ~28.2M
+    // aphelion since the Dec 8 doubling of every orbit radius,
+    // where its old ~11.3M circle just fitted the original frame —
+    // the wider berth keeps the whole tilted loop on the map. The
+    // marks below grew by the same factor of two so they keep
+    // their on-screen size.
+    cam.position.set(0, 60000000, 0.001);
     cam.lookAt(0, 0, 0);
 
     const sun = new THREE.Mesh(
-      new THREE.SphereGeometry(140000, 16, 12),
+      new THREE.SphereGeometry(280000, 16, 12),
       new THREE.MeshBasicMaterial({ color: 0xffd98a }),
     );
     scene.add(sun);
@@ -48,7 +50,7 @@ export function MiniMap({
         // Sampled through the same heliocentricPoint the engine
         // flies, so Pluto's ring here is its tilted ellipse too.
         const pts: THREE.Vector3[] = [];
-        const r = 800000 * Math.pow(def.au, 0.72);
+        const r = 1600000 * Math.pow(def.au, 0.72);
         const steps = def.eccentricity ? 128 : 72;
         for (let i = 0; i <= steps; i++) {
           const m = (i / steps) * Math.PI * 2;
@@ -58,7 +60,7 @@ export function MiniMap({
         scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), ringMat));
       }
       const dot = new THREE.Mesh(
-        new THREE.SphereGeometry(Math.max(44000, 44000 * Math.pow(def.radiusEarth, 0.62)) * (def.sizeScale ?? 1), 12, 10),
+        new THREE.SphereGeometry(Math.max(88000, 88000 * Math.pow(def.radiusEarth, 0.62)) * (def.sizeScale ?? 1), 12, 10),
         new THREE.MeshBasicMaterial({ color: def.color }),
       );
       scene.add(dot);
@@ -71,18 +73,18 @@ export function MiniMap({
     // It renders on top of everything (no depth test): the old round
     // blip spawned inside Earth's much bigger dot and was swallowed
     // by it, so your own mark was the one thing the map hid.
-    // SIZE IS LOAD-BEARING: the camera frames ~31 million units
-    // across 132 px (~237k units per pixel), so a mark under ~1.5M
+    // SIZE IS LOAD-BEARING: the camera frames ~62 million units
+    // across 132 px (~474k units per pixel), so a mark under ~3M
     // units long draws at a couple of pixels and is for all practical
     // purposes invisible (worse in landscape, where the map shrinks
     // to 92 px). The model is ~4.5 units nose-to-tail, so the inner
-    // scale below makes the mark ~2.1M long (~9 px) — the size the
+    // scale below makes the mark ~4.2M long (~9 px) — the size the
     // old caret reached when the camera pulled back to fit Pluto's
     // aphelion. The model's black silhouette twin does the outlining
     // the caret's black cone used to do.
     const shipMark = new THREE.Group();
     const shipGlyph = buildShipMapMark();
-    shipGlyph.scale.setScalar(461000);
+    shipGlyph.scale.setScalar(922000);
     shipMark.add(shipGlyph);
     scene.add(shipMark);
     let caretYaw = 0; // kept while nearly stopped, so the arrow holds its heading
@@ -90,7 +92,7 @@ export function MiniMap({
       color: 0x6fd8e7, side: THREE.DoubleSide, transparent: true, depthTest: false,
     });
     const targetRing = new THREE.Mesh(
-      new THREE.RingGeometry(260000, 320000, 40),
+      new THREE.RingGeometry(520000, 640000, 40),
       targetRingMat,
     );
     targetRing.rotation.x = -Math.PI / 2;
