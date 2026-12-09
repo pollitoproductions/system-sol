@@ -156,7 +156,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { BODIES, heliocentricPoint, type BodyDef } from "./planets";
 import { SurfaceWorld, type SurfaceControl } from "./surface";
-import { DEIMOS_TEXTURE, EROS_TEXTURE, RYUGU_TEXTURE, TRITON_TEXTURE } from "./textures";
+import { ANDROMEDA_TEXTURE, DEIMOS_TEXTURE, EROS_TEXTURE, RYUGU_TEXTURE, TRITON_TEXTURE } from "./textures";
 import { buildShipModel, buildShipMapMark } from "./shipModel";
 import { ShipAudio } from "./sound";
 /** Real photo maps for every sphere, keyed by body id (plus "sun",
@@ -451,12 +451,13 @@ function discTexture(inner: string, outer: string): THREE.Texture {
 // little cluster, and the Milky Way as a faint band along the real
 // galactic plane (north galactic pole RA 192.86°, Dec +27.13°). One
 // thing in the sky is not painted: the Andromeda Galaxy is a real
-// photograph, composited in at its true place when it loads (see the
-// end of skyTexture). Painted on a canvas at startup — twice, in
-// fact: once with the stick figures and once without, so the map's
-// constellations toggle can swap the whole figures (lines and name
-// labels together) off and on; a fixed-seed RNG inside skyTexture
-// keeps the two paintings otherwise pixel-identical.
+// photograph, embedded in the artifact and composited in at its
+// true place (see the end of skyTexture). Painted on a canvas at
+// startup — twice, in fact: once with the stick figures and once
+// without, so the map's constellations toggle can swap the whole
+// figures (lines and name labels together) off and on; a fixed-seed
+// RNG inside skyTexture keeps the two paintings otherwise
+// pixel-identical.
 //
 // Canvas mapping (matches three.js equirect sampling of a direction
 // d = (cosDec·cosRA, sinDec, −cosDec·sinRA)): x = (0.5 − RA/360°)·W,
@@ -1084,13 +1085,14 @@ const SKY_LINES: [string, string][] = [
 ];
 
 /** The Andromeda Galaxy's photograph: Adam Evans's picture of M31
- *  (Wikimedia Commons, CC BY 2.0 — a Commons featured picture),
- *  served as a 960px thumbnail straight from thumb.wikimedia.org,
- *  which sends the CORS header the canvas needs itself. Composited
- *  into the sky by skyTexture below; credited on the PHOTO CREDITS
- *  page. See DATA-PLAN.md. */
-const ANDROMEDA_PHOTO_URL =
-  "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/Andromeda_Galaxy_%28with_h-alpha%29.jpg/960px-Andromeda_Galaxy_%28with_h-alpha%29.jpg";
+ *  (Wikimedia Commons, CC BY 2.0 — a Commons featured picture).
+ *  The bytes ship inside the artifact as ANDROMEDA_TEXTURE (see
+ *  textures.ts), composited into the sky by skyTexture below and
+ *  credited on the PHOTO CREDITS page. See DATA-PLAN.md. (The
+ *  first version fetched the photo from thumb.wikimedia.org at
+ *  runtime; when that fetch failed, the galaxy silently never
+ *  appeared — the player reported exactly that, so the photo is
+ *  embedded now, like the surface textures always were.) */
 
 function skyTexture(withFigures: boolean): THREE.Texture {
   const W = 4096;
@@ -1281,23 +1283,23 @@ function skyTexture(withFigures: boolean): THREE.Texture {
   t.anisotropy = 4;
 
   // The Andromeda Galaxy (M31): a real photograph, not a painted
-  // glow. It loads from the web like the worlds' photo maps and is
-  // composited onto this canvas at the galaxy's true place —
-  // RA 0h 42m 44s, Dec +41° 16′ — the moment it arrives; if it
-  // never arrives, the sky simply keeps its painted stars. The
-  // published photo sits turned ≈ 180° from the sky view (its
-  // companion M110 lies below-left of the core in the frame; on
-  // the real sky M110 rides up and to the right) and framed
-  // ≈ 24° off the galaxy's true position angle of 38°, so it is
-  // drawn rotated 204° to set both right. A soft elliptical mask
-  // fades the patch's edges so the photograph's rectangular frame
-  // never shows, and the patch spans ≈ 9.7° of sky, putting the
-  // galaxy at about twice its true ~3° length — the same licence
-  // the bright stars above take with their glow sprites.
+  // glow. Its bytes are embedded in the artifact (ANDROMEDA_TEXTURE
+  // in textures.ts) and composited onto this canvas at the galaxy's
+  // true place — RA 0h 42m 44s, Dec +41° 16′. The published photo
+  // sits turned ≈ 180° from the sky view (its companion M110 lies
+  // below-left of the core in the frame; on the real sky M110 rides
+  // up and to the right) and framed ≈ 24° off the galaxy's true
+  // position angle of 38°, so it is drawn rotated 204° to set both
+  // right. A soft elliptical mask fades the patch's edges so the
+  // photograph's rectangular frame never shows, and the patch spans
+  // ≈ 13° of sky — widened from the first version's ≈ 9.7°, whose
+  // faint disk all but vanished when the sky texture was minified
+  // in the zoomed-out map — putting the galaxy at roughly three
+  // times its true ~3° length, the same licence the sky's bright
+  // stars take with their glow sprites.
   const m31Photo = new Image();
-  m31Photo.crossOrigin = "anonymous";
   m31Photo.onload = () => {
-    const pw = 110;
+    const pw = 150;
     const ph = Math.round((pw * m31Photo.height) / m31Photo.width);
     const patch = makeCanvas(pw, ph);
     patch.g.drawImage(m31Photo, 0, 0, pw, ph);
@@ -1321,7 +1323,7 @@ function skyTexture(withFigures: boolean): THREE.Texture {
     g.restore();
     t.needsUpdate = true;
   };
-  m31Photo.src = ANDROMEDA_PHOTO_URL;
+  m31Photo.src = ANDROMEDA_TEXTURE;
   return t;
 }
 
