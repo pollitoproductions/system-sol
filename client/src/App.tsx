@@ -845,13 +845,13 @@ export function App() {
                 either neighbour around. It is deliberately slim —
                 tight padding, a one-step-smaller number — so the
                 top band stays shallow and the prompt box below it
-                gets the view back sooner. Slimmed again this round
-                (number down a step, state line down to 9px with
-                tight leading so it wraps to two lines, never
-                three): the player offered the room, and the whole
-                right-hand column — this row plus the buttons-only
-                prompt box under it — now ends AT the mini-map's
-                bottom line instead of hanging below it. */}
+                gets the view back sooner. Inside, the pieces ride
+                ONE line side by side on every screen — board,
+                desktop, phone browser and the app's WebView alike
+                (the .hud-velocity rules in the style block; only
+                the sizes step between layouts, never the shape) —
+                so the box stays one line tall everywhere and no
+                piece can pile up or slide behind the prompt box. */}
             {started && inFlight && !card && (
               <div
                 className="hud-velocity min-w-0 flex-1 border border-[#22314d] bg-[#04060d]/80 px-2 py-1 text-center"
@@ -2125,6 +2125,52 @@ export function App() {
            portrait phones. */
         .prompt-btns-menu { display: none; }
 
+        /* The velocity readout is ONE line on every screen (the
+           player's ask, Dec 8): the label, the headline number,
+           the state word and the Sun block all sit side by side —
+           the shape the classroom board has always shown. This
+           used to be a desktop-landscape-only treatment: everywhere
+           else the pieces stacked in a column, and on the player's
+           iPhone (short landscape) the stack ran so tall that the
+           Sun number slid down behind the prompt box and was lost.
+           Making the line the BASE layout — nowrap, with the
+           passes below only changing how big the pieces are, never
+           the shape — keeps the box identical on the board, the
+           desktop, the phone browser and the app's WebView (the
+           layout keys off viewport size and orientation only,
+           which a WebView reports the same way). The compact
+           landscape passes size the pieces so the whole line,
+           labels included, fits phone widths; wrapping survives
+           only where no size could hold the line — a portrait
+           phone's narrow column and mid-width windows — and there
+           it wraps between whole pieces, never mid-piece: the
+           number and the Sun number never break. */
+        .hud-velocity {
+          display: flex;
+          flex-wrap: nowrap;
+          align-items: baseline;
+          justify-content: center;
+          column-gap: 16px;
+          row-gap: 2px;
+        }
+        .hud-velocity .vel-main {
+          display: flex;
+          flex-wrap: nowrap;
+          align-items: baseline;
+          justify-content: center;
+          column-gap: 10px;
+          row-gap: 2px;
+        }
+        .hud-velocity .vel-num { white-space: nowrap; }
+        .hud-velocity .vel-sun {
+          display: flex;
+          align-items: baseline;
+          gap: 8px;
+          border-left: 1px solid #22314d;
+          padding-left: 16px;
+        }
+        .hud-velocity .vel-sun-num { white-space: nowrap; }
+
         /* The surface status bar is flush with the top edge, so its
            text needs the notch clearance in its own top padding:
            the bar's background runs to the very top of the screen
@@ -2180,15 +2226,16 @@ export function App() {
            side instead — the headline number's group on the left,
            the Sun-relative speed beside it while an orbit is held —
            with every line a step larger, so the box reads as
-           filled. Small and short screens keep the stacked slim
-           box; the short-landscape pass below comes later in this
+           filled. The side-by-side shape itself is now the base
+           layout at every size (see .hud-velocity above, Dec 8);
+           this pass only steps the sizes up and widens the gaps.
+           The short-landscape pass below comes later in this
            sheet and still wins wherever it applies. */
         @media (min-width: 900px) and (min-height: 600px) {
           .hud-velocity {
-            display: flex;
             align-items: center;
-            justify-content: center;
-            gap: 30px;
+            column-gap: 30px;
+            row-gap: 4px;
             padding: 10px 20px;
           }
           .hud-velocity .vel-label { font-size: 12px; }
@@ -2223,7 +2270,7 @@ export function App() {
            three stacked lines (the REL. TO label, the number, the
            DRIFTING / ANCHORED state) left most of that width
            empty. In landscape EVERYTHING in the box rides on ONE
-           line instead (the player's ask, Dec 7): the headline
+           line (the player's ask, Dec 7): the headline
            group baseline-aligned so the big number sits naturally
            between its label and the state word, and the Sun block
            beside it flattened onto the same line too — its label
@@ -2231,9 +2278,11 @@ export function App() {
            — so the whole readout fills the box across rather than
            down. The row may still wrap on a merely-wide window (a
            long state word beside the Sun block), but on a board
-           everything fits on the one line. Portrait big screens
-           keep the stacked group beside the Sun block, and short
-           landscape keeps its slim pass below.
+           everything fits on the one line. Since Dec 8 the one
+           line is the base layout on every screen (see
+           .hud-velocity above); this pass only widens the gaps a
+           step and pins every piece to one line of its own, so on
+           the board nothing ever breaks mid-piece.
            The same landscape pass lines the top boxes up on a
            common line (the player's ask, Dec 7): the stagger
            above is a portrait-board treatment, so here the
@@ -2243,18 +2292,11 @@ export function App() {
            line and one pair of side lines, straight across. */
         @media (orientation: landscape) and (min-width: 900px) and (min-height: 600px) {
           .hud-velocity .vel-main {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: baseline;
-            justify-content: center;
             column-gap: 18px;
-            row-gap: 2px;
           }
           .hud-velocity .vel-label { white-space: nowrap; }
           .hud-velocity .vel-num { white-space: nowrap; }
           .hud-velocity .vel-sun {
-            display: flex;
-            align-items: baseline;
             gap: 12px;
           }
           .hud-velocity .vel-sun-label { white-space: nowrap; }
@@ -2262,6 +2304,48 @@ export function App() {
           .hud-minimap { transform: none; }
           .prompt-box { margin-left: 0; }
           .prompt-header-menu { margin-right: 0; }
+        }
+
+        /* Compact landscape — phone-width landscape windows (the
+           player's iPhone, in the browser and in the app's WebView
+           alike) and small desktop landscape windows: the whole
+           board line still rides side by side, labels included,
+           sized down until it fits. Two steps: under 900px wide
+           the pieces step down once; under 810px (an iPhone mini
+           or SE on its side) they step down again and the labels'
+           letter-spacing closes up, which is what buys the last
+           of the room. The short-landscape pass below still
+           slims the box's padding for short screens. */
+        @media (orientation: landscape) and (max-width: 899px) {
+          .hud-velocity { column-gap: 10px; }
+          .hud-velocity .vel-main { column-gap: 7px; }
+          .hud-velocity .vel-label { font-size: 8px; letter-spacing: 0.05em; }
+          .hud-velocity .vel-num { font-size: 14px; }
+          .hud-velocity .vel-sun { gap: 6px; padding-left: 10px; }
+          .hud-velocity .vel-sun-label { font-size: 8px; letter-spacing: 0.05em; }
+          .hud-velocity .vel-sun-num { font-size: 12px; }
+        }
+        @media (orientation: landscape) and (max-width: 810px) {
+          .hud-velocity { column-gap: 8px; }
+          .hud-velocity .vel-main { column-gap: 6px; }
+          .hud-velocity .vel-label { font-size: 7px; letter-spacing: 0; }
+          .hud-velocity .vel-num { font-size: 13px; }
+          .hud-velocity .vel-state { font-size: 8px; }
+          .hud-velocity .vel-sun { gap: 5px; padding-left: 8px; }
+          .hud-velocity .vel-sun-label { font-size: 7px; letter-spacing: 0; }
+          .hud-velocity .vel-sun-num { font-size: 11px; }
+        }
+
+        /* Mid-width big screens (900–1199px): the stepped-up type
+           in the big-screen pass is sized for a board, and at
+           these widths the full line at that size is wider than
+           the box the map and MENU button leave it — so here,
+           alone among the wide layouts, the row may wrap between
+           its whole pieces rather than spill. From 1200px up the
+           line always fits and never wraps. */
+        @media (min-width: 900px) and (max-width: 1199px) {
+          .hud-velocity { flex-wrap: wrap; }
+          .hud-velocity .vel-main { flex-wrap: wrap; }
         }
 
         /* Every other horizontal layout — the desktop and the
@@ -2307,8 +2391,9 @@ export function App() {
            the flight view is squashed into the slit left between
            them: everything reads crunched and flattened. This pass
            shrinks the chrome, not the world — smaller map and
-           buttons, the velocity box down to its number and state
-           word, tighter stacks — so the view gets its height back.
+           buttons, the velocity box down to one line (number,
+           state word and Sun number side by side), tighter stacks
+           — so the view gets its height back.
            Portrait and tall screens are untouched. */
         @media (orientation: landscape) and (max-height: 500px) {
           .hud-topbar { top: 12px; }
@@ -2325,9 +2410,17 @@ export function App() {
           .cockpit-dash { height: 38px; }
           .cockpit-dash-line { margin-top: 9px; }
           .cockpit-strut { height: 28%; bottom: 22px; }
-          .hud-velocity { padding-top: 4px; padding-bottom: 4px; }
-          .hud-velocity .vel-label { display: none; }
-          .hud-velocity .vel-num { font-size: 16px; }
+          .hud-velocity { padding-top: 4px; padding-bottom: 4px; column-gap: 10px; }
+          /* Short landscape rides the same ONE line as every
+             other screen (Dec 8) — every piece the board shows,
+             labels included, side by side; the compact landscape
+             passes above size the pieces to the phone's width.
+             One line also keeps the box a single line tall, so
+             the Sun number can no longer slide down behind the
+             prompt box the way the old stacked box let it. */
+          .hud-velocity .vel-main { column-gap: 8px; }
+          .hud-velocity .vel-num { font-size: 14px; }
+          .hud-velocity .vel-sun { padding-left: 10px; }
           .ctl-round {
             width: 56px; height: 56px;
             font-size: 11px;
@@ -2337,8 +2430,8 @@ export function App() {
           .hud-stack { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
           /* Landscape: the prompt box leaves the flow and sits in
              the band directly under the velocity readout — its
-             top edge at the bar's 12px offset plus the shrunk
-             velocity box's ~45px (47px from the bar's own top
+             top edge at the bar's 12px offset plus the one-line
+             velocity box's ~34px (36px from the bar's own top
              edge, plus the top safe-area inset the bar's content
              clears). The band used to start right of the shrunk
              mini-map; it now spans the full width and centres the
@@ -2347,7 +2440,7 @@ export function App() {
              prompts spend. */
           .hud-prompt-row {
             position: absolute;
-            top: calc(47px + env(safe-area-inset-top, 0px));
+            top: calc(36px + env(safe-area-inset-top, 0px));
             /* The band spans the full width now and the box
                centres in the middle of the screen on its line
                (the player's ask) — whichever state the box is in:
@@ -2440,6 +2533,16 @@ export function App() {
            the short-landscape band above keep their header and
            their in-box button row exactly as they were. */
         @media (orientation: portrait) and (max-width: 899px) {
+          /* Portrait phones are the one layout where the velocity
+             line cannot ride side by side: the box shares its row
+             with the mini-map and the MENU column and ends up
+             narrower than any readable size for the full line.
+             There the pieces wrap between whole pieces inside the
+             box (the base layout is nowrap everywhere else); the
+             numbers themselves still never break. */
+          .hud-velocity { flex-wrap: wrap; }
+          .hud-velocity .vel-main { flex-wrap: wrap; }
+          .hud-velocity .vel-sun { flex-wrap: wrap; }
           .prompt-header-menu { display: none; }
           /* The ☰ MENU button fills its corner here (the player's
              ask): at its natural size it was a short strip at the
