@@ -22,16 +22,19 @@ import {
 } from "./textures";
 
 // ---------------------------------------------------------------------
-// Ground textures: real photographs, packed as text (see
-// DATA-PLAN.md). The tiles live in ./textures.ts as base64 data
-// URIs — no binary image files ship with the artifact, so the
-// text-only repo push carries them as source, the same way the
-// planet game carries its textures. The grass, foliage, rock,
+// Ground textures: real photographs, loaded from the local
+// texture folder (see DATA-PLAN.md). The tiles load by stable
+// relative paths — textures/<filename>, wired up in
+// ./textures.ts — they
+// used to be packed there as base64 data URIs so the text-only
+// repo push could carry them as source. The grass, foliage, rock,
 // water and bark tiles are the Vocabulario Español planet game's
 // own surface textures (512×512 mirror-tiled photographs, lifted
 // from the class build's game.html at the player's request); the
 // ice tile is an aerial photograph of Lake Baikal's cracked ice
-// sheet. All tile seamlessly under mirrored repeat. The water
+// sheet — the one tile still packed as a data URI in textures.ts,
+// because the local texture package holds no ice ground tile.
+// All tile seamlessly under mirrored repeat. The water
 // tile is the planet game's liquid-water photograph: on Earth it
 // skins the sea sphere and the discovery lake, the way the planet
 // game skins its own lakes (white tint, repeat 24×12). The bark

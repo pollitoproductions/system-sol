@@ -156,74 +156,88 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { BODIES, heliocentricPoint, type BodyDef } from "./planets";
 import { SurfaceWorld, type SurfaceControl } from "./surface";
-import { ANDROMEDA_TEXTURE, BELT_ROCK_TEXTURE, DEIMOS_TEXTURE, EROS_TEXTURE, RYUGU_TEXTURE, TRITON_TEXTURE } from "./textures";
+import {
+  ANDROMEDA_TEXTURE,
+  BELT_ROCK_TEXTURE,
+  BENNU_TEXTURE,
+  CALLISTO_TEXTURE,
+  CERES_TEXTURE,
+  CHARON_TEXTURE,
+  DEIMOS_TEXTURE,
+  EARTH_CLOUDS_TEXTURE,
+  EARTH_TEXTURE,
+  ENCELADUS_TEXTURE,
+  EROS_TEXTURE,
+  EUROPA_TEXTURE,
+  GANYMEDE_TEXTURE,
+  IAPETUS_TEXTURE,
+  IO_TEXTURE,
+  JUPITER_TEXTURE,
+  MARS_TEXTURE,
+  MERCURY_TEXTURE,
+  MIMAS_TEXTURE,
+  MOON_TEXTURE,
+  NEPTUNE_TEXTURE,
+  PHOBOS_TEXTURE,
+  PLUTO_TEXTURE,
+  RYUGU_TEXTURE,
+  SATURN_RING_TEXTURE,
+  SATURN_TEXTURE,
+  SUN_TEXTURE,
+  TITAN_TEXTURE,
+  TRITON_TEXTURE,
+  URANUS_TEXTURE,
+  VENUS_TEXTURE,
+  VESTA_TEXTURE,
+} from "./textures";
 import { buildShipModel, buildShipMapMark } from "./shipModel";
 import { ShipAudio } from "./sound";
 /** Real photo maps for every sphere, keyed by body id (plus "sun",
  *  "earthClouds" and "saturnRing"). Built from NASA mission imagery —
  *  see DATA-PLAN.md for sources.
  *
- *  The photos load from the web at runtime; no photo files ship with
- *  the game. The original hosts (Solar System Scope, Omnilude) don't
- *  send the CORS headers WebGL needs, so each request goes through
- *  the images.weserv.nl cache, which serves the same photo with
- *  `Access-Control-Allow-Origin: *`. Each sphere starts on its
- *  procedural canvas texture and swaps the photograph in the moment
- *  it has loaded, so a slow connection never leaves a world blank
- *  and a failed photo leaves the painted texture.
- *
- *  One exception: Triton's map ships packed in the bundle as a data
- *  URI (TRITON_TEXTURE, textures.ts). Its source — the USGS Voyager 2
- *  global mosaic — exists for download only as a 287 MB TIFF, far
- *  past what the weserv cache will fetch, so the 2048×1024 map was
- *  rendered once from USGS's own map service and packed as text,
- *  the way the surface tiles are. Eros, Ryugu and Deimos ride the
- *  same way (EROS_TEXTURE, RYUGU_TEXTURE, DEIMOS_TEXTURE): their
- *  published global mosaics are a 39 MB PDS JPEG, a Dataverse
- *  archive and a USGS basemap file respectively, so each was
- *  downscaled once to 2048×1024 and packed. Vesta, Mimas and
- *  Bennu load straight from upload.wikimedia.org, which sends the
- *  CORS header itself (the weserv cache refuses or flakes on those
- *  files). See DATA-PLAN.md. */
-const SSS_TEXTURE =
-  "https://images.weserv.nl/?url=www.solarsystemscope.com%2Ftextures%2Fdownload%2F";
-const OMNILUDE_TEXTURE =
-  "https://images.weserv.nl/?url=omnilude.com%2Ftextures%2Fcosmos%2F";
-const BJJ_TEXTURE = "https://images.weserv.nl/?url=bjj.mmedia.is%2Fdata%2F";
+ *  The photos ship with the game as local files and load by stable
+ *  relative paths — textures/<filename> (textures.ts), the texture
+ *  package in the repo's docs/textures/ folder — from the same
+ *  origin as the page;
+ *  nothing is fetched from the web at runtime. They used to load
+ *  from their original hosts through the images.weserv.nl cache
+ *  (the hosts don't send the CORS headers WebGL needs) — that whole
+ *  route is gone now that the files are local. Each sphere starts
+ *  on its procedural canvas texture and swaps the photograph in the
+ *  moment it has loaded, so a slow load never leaves a world blank
+ *  and a failed photo leaves the painted texture. */
 const PHOTO_TEXTURES: Record<string, string> = {
-  sun: `${SSS_TEXTURE}2k_sun.jpg`,
-  mercury: `${SSS_TEXTURE}2k_mercury.jpg`,
-  venus: `${SSS_TEXTURE}2k_venus_atmosphere.jpg`,
-  earth: `${SSS_TEXTURE}2k_earth_daymap.jpg`,
-  earthClouds: `${SSS_TEXTURE}2k_earth_clouds.jpg`,
-  moon: `${SSS_TEXTURE}2k_moon.jpg`,
-  bennu: "https://upload.wikimedia.org/wikipedia/commons/b/b8/Bennu_global_mosaic_reduced_size.png",
+  sun: SUN_TEXTURE,
+  mercury: MERCURY_TEXTURE,
+  venus: VENUS_TEXTURE,
+  earth: EARTH_TEXTURE,
+  earthClouds: EARTH_CLOUDS_TEXTURE,
+  moon: MOON_TEXTURE,
+  bennu: BENNU_TEXTURE,
   ryugu: RYUGU_TEXTURE,
   eros: EROS_TEXTURE,
-  mars: `${SSS_TEXTURE}2k_mars.jpg`,
-  phobos:
-    "https://images.weserv.nl/?url=speedydelete.com%2Fspace%2Fdata%2Ftextures%2Fnasa%2Fphobos.jpg",
+  mars: MARS_TEXTURE,
+  phobos: PHOBOS_TEXTURE,
   deimos: DEIMOS_TEXTURE,
-  vesta: "https://upload.wikimedia.org/wikipedia/commons/6/6c/Vesta_map_for_GeoHack.png",
-  ceres: `${OMNILUDE_TEXTURE}ceres.jpg`,
-  jupiter: `${SSS_TEXTURE}2k_jupiter.jpg`,
-  io: `${BJJ_TEXTURE}io%2Fio.jpg`,
-  europa: `${OMNILUDE_TEXTURE}europa.jpg`,
-  ganymede: `${BJJ_TEXTURE}ganymede%2Fganymede.jpg`,
-  callisto: `${BJJ_TEXTURE}callisto%2Fcallisto.jpg`,
-  saturn: `${SSS_TEXTURE}2k_saturn.jpg`,
-  saturnRing: `${SSS_TEXTURE}2k_saturn_ring_alpha.png&output=png`,
-  mimas: "https://upload.wikimedia.org/wikipedia/commons/5/5c/Mimas_%28NASA%29_map.jpg",
-  enceladus: `${OMNILUDE_TEXTURE}enceladus.jpg`,
-  titan: `${OMNILUDE_TEXTURE}titan.jpg`,
-  iapetus:
-    "https://images.weserv.nl/?url=thumb.wikimedia.org%2Fwikipedia%2Fcommons%2Fthumb%2F5%2F53%2FIapetus_Color_Map.jpg%2F3840px-Iapetus_Color_Map.jpg",
-  uranus: `${SSS_TEXTURE}2k_uranus.jpg`,
-  neptune: `${SSS_TEXTURE}2k_neptune.jpg`,
+  vesta: VESTA_TEXTURE,
+  ceres: CERES_TEXTURE,
+  jupiter: JUPITER_TEXTURE,
+  io: IO_TEXTURE,
+  europa: EUROPA_TEXTURE,
+  ganymede: GANYMEDE_TEXTURE,
+  callisto: CALLISTO_TEXTURE,
+  saturn: SATURN_TEXTURE,
+  saturnRing: SATURN_RING_TEXTURE,
+  mimas: MIMAS_TEXTURE,
+  enceladus: ENCELADUS_TEXTURE,
+  titan: TITAN_TEXTURE,
+  iapetus: IAPETUS_TEXTURE,
+  uranus: URANUS_TEXTURE,
+  neptune: NEPTUNE_TEXTURE,
   triton: TRITON_TEXTURE,
-  pluto: `${OMNILUDE_TEXTURE}pluto.jpg`,
-  charon:
-    "https://images.weserv.nl/?url=speedydelete.com%2Fspace%2Fdata%2Ftextures%2Fnasa%2Fcharon.jpg",
+  pluto: PLUTO_TEXTURE,
+  charon: CHARON_TEXTURE,
 };
 
 /** Load a photo map and swap it onto a material when it arrives. */
@@ -455,7 +469,7 @@ function discTexture(inner: string, outer: string): THREE.Texture {
 // little cluster, and the Milky Way as a faint band along the real
 // galactic plane (north galactic pole RA 192.86°, Dec +27.13°). One
 // thing in the sky is not painted: the Andromeda Galaxy is a real
-// photograph, embedded in the artifact and composited in at its
+// photograph, shipped as a local file and composited in at its
 // true place (see the end of skyTexture). Painted on a canvas at
 // startup — twice, in fact: once with the stick figures and once
 // without, so the map's constellations toggle can swap the whole
@@ -1090,13 +1104,14 @@ const SKY_LINES: [string, string][] = [
 
 /** The Andromeda Galaxy's photograph: Adam Evans's picture of M31
  *  (Wikimedia Commons, CC BY 2.0 — a Commons featured picture).
- *  The bytes ship inside the artifact as ANDROMEDA_TEXTURE (see
+ *  The photo ships as a local file, ANDROMEDA_TEXTURE (see
  *  textures.ts), composited into the sky by skyTexture below and
  *  credited on the PHOTO CREDITS page. See DATA-PLAN.md. (The
  *  first version fetched the photo from thumb.wikimedia.org at
  *  runtime; when that fetch failed, the galaxy silently never
- *  appeared — the player reported exactly that, so the photo is
- *  embedded now, like the surface textures always were.) */
+ *  appeared — the player reported exactly that, so the photo has
+ *  shipped with the game ever since, first packed as text and now
+ *  as a file in the local texture folder.) */
 
 function skyTexture(withFigures: boolean): THREE.Texture {
   const W = 4096;
@@ -1321,8 +1336,8 @@ function skyTexture(withFigures: boolean): THREE.Texture {
   t.anisotropy = 4;
 
   // The Andromeda Galaxy (M31): a real photograph, not a painted
-  // glow. Its bytes are embedded in the artifact (ANDROMEDA_TEXTURE
-  // in textures.ts) and composited onto this canvas at the galaxy's
+  // glow. It ships as a local file (ANDROMEDA_TEXTURE in
+  // textures.ts) and is composited onto this canvas at the galaxy's
   // true place — RA 0h 42m 44s, Dec +41° 16′. The published photo
   // sits turned ≈ 180° from the sky view (its companion M110 lies
   // below-left of the core in the frame; on the real sky M110 rides
