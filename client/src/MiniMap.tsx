@@ -69,6 +69,34 @@ export function MiniMap({
       dots.set(def.id, dot);
       dotRadius.set(def.id, radius);
     }
+    // The two debris belts as sparse dotted bands — the same radii
+    // the engine builds them at (asteroid 2.72M–4.32M, Kuiper
+    // 19.6M–28.6M). Dots, never a stroked ring: a ring here would
+    // read as an orbit with no world on it, which is exactly what
+    // the player had removed from the full map. Fixed pixel size,
+    // so the dusting reads at this map's one fixed zoom.
+    const beltDots = (inner: number, outer: number, count: number, color: number) => {
+      const pos = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = inner + Math.random() * (outer - inner);
+        pos[i * 3] = Math.cos(a) * r;
+        pos[i * 3 + 1] = 0;
+        pos[i * 3 + 2] = Math.sin(a) * r;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      const points = new THREE.Points(
+        geo,
+        new THREE.PointsMaterial({
+          color, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0.55, depthWrite: false,
+        }),
+      );
+      points.frustumCulled = false;
+      scene.add(points);
+    };
+    beltDots(2720000, 4320000, 420, 0xcfc4ae);
+    beltDots(19600000, 28600000, 420, 0xafc6d8);
     // Moon families, innermost first: the frame loop below fans
     // each family out beside its planet so no moon dot hides
     // inside its planet's much bigger dot.

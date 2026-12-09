@@ -156,7 +156,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { BODIES, heliocentricPoint, type BodyDef } from "./planets";
 import { SurfaceWorld, type SurfaceControl } from "./surface";
-import { ANDROMEDA_TEXTURE, DEIMOS_TEXTURE, EROS_TEXTURE, RYUGU_TEXTURE, TRITON_TEXTURE } from "./textures";
+import { ANDROMEDA_TEXTURE, BELT_ROCK_TEXTURE, DEIMOS_TEXTURE, EROS_TEXTURE, RYUGU_TEXTURE, TRITON_TEXTURE } from "./textures";
 import { buildShipModel, buildShipMapMark } from "./shipModel";
 import { ShipAudio } from "./sound";
 /** Real photo maps for every sphere, keyed by body id (plus "sun",
@@ -2154,7 +2154,16 @@ export class ExplorerEngine {
    *  real clouds ride the rotating air — a full drift lap takes ~3.5
    *  minutes of watching, slow but plainly moving. */
   private cloudDrift = 0;
-  private belt!: THREE.InstancedMesh;
+  /** The two debris belts (asteroid + Kuiper), built by buildBelts:
+   *  each a slowly turning group holding its textured rocks, its
+   *  sparse dot field and its map name label. beltDots holds the
+   *  dot materials so updateMapMarkers can switch them between
+   *  flight glints and fixed-size map dots; beltLabels the name
+   *  sprites it shows and sizes on the map. */
+  private beltGroups: THREE.Group[] = [];
+  private beltDots: THREE.PointsMaterial[] = [];
+  private beltLabels: { sprite: THREE.Sprite; aspect: number }[] = [];
+  private beltLabelTmp = new THREE.Vector3();
 
   // Shuttle state — Generation Ship model: yaw/pitch are the truth,
   // plus a roll that only orbit capture uses (see stepCapture); free
@@ -2725,33 +2734,14 @@ export class ExplorerEngine {
     // rings left in the system are the orbit paths above, each one
     // with its world riding it.
 
-    // Asteroid belt between Mars and Jupiter: thousands of tumbling rocks.
-    {
-      const count = 2600;
-      const geo = new THREE.DodecahedronGeometry(150);
-      const mat = new THREE.MeshStandardMaterial({ color: 0x8d8378, roughness: 1 });
-      const inst = new THREE.InstancedMesh(geo, mat, count);
-      const m = new THREE.Matrix4();
-      const q = new THREE.Quaternion();
-      const e = new THREE.Euler();
-      const s = new THREE.Vector3();
-      for (let i = 0; i < count; i++) {
-        const a = Math.random() * Math.PI * 2;
-        const r = 2720000 + Math.random() * 1600000;
-        e.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
-        q.setFromEuler(e);
-        const sc = 0.4 + Math.random() * 1.8;
-        s.set(sc, sc, sc);
-        m.compose(
-          new THREE.Vector3(Math.cos(a) * r, (Math.random() - 0.5) * 112000, Math.sin(a) * r),
-          q, s,
-        );
-        inst.setMatrixAt(i, m);
-      }
-      inst.instanceMatrix.needsUpdate = true;
-      scene.add(inst);
-      this.belt = inst;
-    }
+    // The two debris belts — the asteroid belt between Mars and
+    // Jupiter, and the Kuiper belt beyond Neptune. The asteroid
+    // belt was effectively invisible (its rocks a few hundred
+    // units across in a band millions wide, flat grey, unlabelled)
+    // and the Kuiper belt was never built at all, so buildBelts
+    // gives each one solid textured rocks to meet in flight, a
+    // sparse dotted band and a name for the map.
+    this.buildBelts(scene);
 
     this.buildShip();
     scene.add(this.ship);
@@ -2813,6 +2803,159 @@ export class ExplorerEngine {
     light.position.set(0, 4, -3);
     this.ship.add(light);
     this.ship.scale.setScalar(0.8);
+  }
+
+  /** The two debris belts, kept deliberately sparse — the player
+   *  asked for visible, not packed. Radii are the game's orbit
+   *  scale (orbitRadius): the asteroid belt keeps the band it has
+   *  always flown in, 2.72M–4.32M units between Mars (2.17M) and
+   *  Jupiter (5.25M); the Kuiper belt spans 19.6M–28.6M, the
+   *  30–55 AU it really occupies, so Pluto's ellipse (16.9M
+   *  perihelion to 28.2M aphelion) crosses it, as a Kuiper belt
+   *  object's should. */
+  private buildBelts(scene: THREE.Scene) {
+    this.buildBelt(scene, {
+      name: "ASTEROID BELT",
+      inner: 2720000,
+      outer: 4320000,
+      thickness: 130000,
+      count: 1100,
+      dotCount: 2600,
+      rockMin: 500,
+      rockMax: 2100,
+      tint: 0xffffff,
+      dotColor: 0xcfc4ae,
+      labelAngle: -0.7,
+      spin: 0.004,
+    });
+    this.buildBelt(scene, {
+      name: "KUIPER BELT",
+      inner: 19600000,
+      outer: 28600000,
+      thickness: 1500000,
+      count: 900,
+      dotCount: 2600,
+      rockMin: 700,
+      rockMax: 2600,
+      tint: 0xa8bfd4,
+      dotColor: 0xafc6d8,
+      labelAngle: 2.4,
+      spin: 0.0012,
+    });
+  }
+
+  /**
+   * Build one belt into a slowly turning group of three parts:
+   *
+   * - The rocks: one instanced mesh of tumbling dodecahedra wearing
+   *   the Generation Ship's granite (BELT_ROCK_TEXTURE — the dark
+   *   mirror-tiled rock the landing surfaces wear would kaleidoscope
+   *   on a tumbling rock, and the ship's plain granite is the better
+   *   stone for it). Radii run into the low thousands of units —
+   *   just under Ceres, the smallest world — so a rock is a thing
+   *   you can fly up to, not the few-hundred-unit gravel that used
+   *   to vanish against the band's millions-wide sprawl.
+   * - The dotted band: soft points scattered through the same
+   *   annulus. In flight they are small world-sized glints among
+   *   the rocks; on the map updateMapMarkers switches them to a
+   *   fixed pixel size, so the belt reads as scattered dots at any
+   *   zoom — a dusting that marks the band without ever drawing a
+   *   ring that could be mistaken for an orbit.
+   * - The name: a constellation-style label sprite riding at a
+   *   fixed spot on the band, shown and sized by updateMapMarkers
+   *   on the map only.
+   */
+  private buildBelt(
+    scene: THREE.Scene,
+    opts: {
+      name: string;
+      inner: number;
+      outer: number;
+      thickness: number;
+      count: number;
+      dotCount: number;
+      rockMin: number;
+      rockMax: number;
+      tint: number;
+      dotColor: number;
+      labelAngle: number;
+      spin: number;
+    },
+  ) {
+    const group = new THREE.Group();
+    const mid = (opts.inner + opts.outer) / 2;
+
+    const rockTex = new THREE.TextureLoader().load(BELT_ROCK_TEXTURE, (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.anisotropy = 4;
+    });
+    const geo = new THREE.DodecahedronGeometry(1, 0);
+    const mat = new THREE.MeshStandardMaterial({ map: rockTex, color: opts.tint, roughness: 1 });
+    const inst = new THREE.InstancedMesh(geo, mat, opts.count);
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const e = new THREE.Euler();
+    const s = new THREE.Vector3();
+    for (let i = 0; i < opts.count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = opts.inner + Math.random() * (opts.outer - opts.inner);
+      e.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+      q.setFromEuler(e);
+      const sc = opts.rockMin + Math.random() * (opts.rockMax - opts.rockMin);
+      // Slightly squashed, never a perfect ball of rock.
+      s.set(sc, sc * (0.7 + Math.random() * 0.6), sc);
+      m.compose(
+        new THREE.Vector3(Math.cos(a) * r, (Math.random() - 0.5) * opts.thickness, Math.sin(a) * r),
+        q,
+        s,
+      );
+      inst.setMatrixAt(i, m);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    // One mesh spanning millions of units: leave culling off rather
+    // than trust a bounding sphere computed from unit geometry.
+    inst.frustumCulled = false;
+    group.add(inst);
+
+    const dotPos = new Float32Array(opts.dotCount * 3);
+    for (let i = 0; i < opts.dotCount; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = opts.inner + Math.random() * (opts.outer - opts.inner);
+      dotPos[i * 3] = Math.cos(a) * r;
+      dotPos[i * 3 + 1] = (Math.random() - 0.5) * opts.thickness;
+      dotPos[i * 3 + 2] = Math.sin(a) * r;
+    }
+    const dotGeo = new THREE.BufferGeometry();
+    dotGeo.setAttribute("position", new THREE.BufferAttribute(dotPos, 3));
+    const dotMat = new THREE.PointsMaterial({
+      color: opts.dotColor,
+      size: 700,
+      map: discTexture("rgba(255,255,255,1)", "rgba(255,255,255,0.4)"),
+      transparent: true,
+      opacity: 0.5,
+      depthWrite: false,
+      sizeAttenuation: true,
+    });
+    const dots = new THREE.Points(dotGeo, dotMat);
+    dots.frustumCulled = false;
+    group.add(dots);
+    this.beltDots.push(dotMat);
+
+    const { sprite, aspect } = constellationLabelSprite(opts.name);
+    sprite.position.set(
+      Math.cos(opts.labelAngle) * mid,
+      opts.thickness * 0.9,
+      Math.sin(opts.labelAngle) * mid,
+    );
+    sprite.visible = false;
+    group.add(sprite);
+    this.beltLabels.push({ sprite, aspect });
+
+    group.userData.spin = opts.spin;
+    scene.add(group);
+    this.beltGroups.push(group);
   }
 
   // ------------------------------------------------------------- simulation
@@ -2941,7 +3084,9 @@ export class ExplorerEngine {
         (earthMesh ? earthMesh.rotation.y : this.clouds.rotation.y) +
         this.cloudDrift;
     }
-    if (this.belt) this.belt.rotation.y += dt * this.timeWarp * 0.004;
+    for (const g of this.beltGroups) {
+      g.rotation.y += dt * this.timeWarp * (g.userData.spin as number);
+    }
     this.sun.rotation.y += dt * 0.01;
   }
 
@@ -4247,6 +4392,33 @@ export class ExplorerEngine {
       sprite.visible = inMap && this.showConstellations;
       if (sprite.visible) {
         sprite.position.copy(this.mapCam.position).addScaledVector(dir, 80000000);
+      }
+    }
+    // The belts' dots and names. On the map the dot fields switch
+    // to a fixed pixel size, so both bands read as dotted, labelled
+    // bands at any zoom — scattered dots, never a drawn ring — and
+    // each name holds the constellation labels' register, ~3% of
+    // the view height, scaled off the camera's distance to it. In
+    // flight the dots go back to small world-sized glints among
+    // the rocks and the names hide: flight keeps its clean sky,
+    // and the rocks themselves carry the belt there.
+    for (const dotMat of this.beltDots) {
+      if (inMap) {
+        dotMat.sizeAttenuation = false;
+        dotMat.size = 2.4;
+        dotMat.opacity = 0.75;
+      } else {
+        dotMat.sizeAttenuation = true;
+        dotMat.size = 700;
+        dotMat.opacity = 0.5;
+      }
+    }
+    for (const { sprite, aspect } of this.beltLabels) {
+      sprite.visible = inMap;
+      if (inMap) {
+        const camDist = this.mapCam.position.distanceTo(sprite.getWorldPosition(this.beltLabelTmp));
+        const h = camDist * 0.03;
+        sprite.scale.set(h * aspect, h, 1);
       }
     }
     // Moons get their breathing room first (map only), so the
