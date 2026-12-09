@@ -345,8 +345,10 @@ export function App() {
   });
   // The body whose ORBIT TILT chooser is open (null = chooser shut).
   // Tapping ORBIT no longer captures at once: it opens the chooser,
-  // and only picking FLAT / TILTED / POLAR engages the capture, in
-  // the plane the player picked.
+  // and only picking FLAT / TILTED / POLAR / APPROACH TRAJECTORY
+  // engages the capture, in the plane the player picked — the
+  // approach-trajectory pick being the same capture the O key
+  // (left as it was) engages with no pick at all.
   const [orbitPick, setOrbitPick] = useState<BodyDef | null>(null);
   const [target, setTarget] = useState<{ body: BodyDef } | null>(null);
   const [velocity, setVelocity] = useState<VelocityInfo>({ speedKms: 0, sunKms: 0, anchoring: false });
@@ -1032,7 +1034,8 @@ export function App() {
           >
             {/* The ORBIT TILT chooser: tapping ORBIT opens this
                 instead of capturing at once — the player picks the
-                plane (flat / tilted / polar) and only then does the
+                plane (flat / tilted / polar, or the approach
+                trajectory they flew in on) and only then does the
                 capture engage, in that plane. It rides at the top
                 of this box, above whichever section summoned it,
                 and CANCEL just shuts it. */}
@@ -1065,6 +1068,14 @@ export function App() {
                     className="border border-[#6fd8e7]/60 px-2.5 py-1.5 font-mono text-[11px] font-bold tracking-wide text-[#6fd8e7]"
                   >
                     POLAR
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Enter orbit around ${orbitPick.name} at your approach trajectory`}
+                    onClick={() => chooseOrbitTilt("approach")}
+                    className="border border-[#6fd8e7]/60 px-2.5 py-1.5 font-mono text-[11px] font-bold tracking-wide text-[#6fd8e7]"
+                  >
+                    APPROACH TRAJECTORY
                   </button>
                   <button
                     type="button"
@@ -1822,6 +1833,7 @@ export function App() {
                 <li>· 1ST / 3RD PERSON (in the menu's FLIGHT DECK) — tap it to sit in the cockpit and fly from the pilot's seat, tap again for the chase view behind the shuttle</li>
                 <li>· Get close to any world — planet or moon — then ◎ ENTER ORBIT: the shuttle matches its speed and circles it; then LAND or SCAN</li>
                 <li>· Entering orbit, you pick the tilt — FLAT (equatorial), TILTED, or POLAR — and the capture flies that plane: a polar lap runs straight over the poles, down one side and up the opposite one. Real satellites do fly near-polar paths, but this capture isn't copying any one real satellite's orbit</li>
+                <li>· Or pick APPROACH TRAJECTORY in the same chooser to enter orbit along the line you flew in on — the capture keeps the plane of your approach instead of a preset tilt. The O key does that same approach capture straight away, with no chooser</li>
                 <li>· SET COURSE (discovery log or map) marks a world with a pulsing ring and draws your course line on the corner map — or skip the flight: ⚡ WARP TO in the log jumps you straight there</li>
                 <li>· SOUND — the engine hum and thruster burn are made live; the volume slider is in the FLIGHT DECK above</li>
                 <li>· Time warp (in the menu's FLIGHT DECK) speeds up or pauses the planets' orbits</li>

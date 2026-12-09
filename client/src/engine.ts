@@ -288,12 +288,16 @@ export interface OrbitInfo {
 
 /** The tilt of a capture orbit, picked by the player when they enter
  *  orbit: "flat" circles in the body's equatorial plane, "tilted"
- *  leans the plane 45° off it, and "polar" flies the circle over the
- *  body's poles. Before the picker existed the plane came only from
- *  the angle of approach — and since approaches are flown in the
- *  plane, that almost always landed flat/equatorial, leaving the
- *  angled orbits effectively unreachable. */
-export type OrbitTilt = "flat" | "tilted" | "polar";
+ *  leans the plane 45° off it, "polar" flies the circle over the
+ *  body's poles, and "approach" keeps the plane the ship flew in
+ *  on — the orbit follows the approach trajectory. Before the
+ *  picker existed the plane came only from the angle of approach —
+ *  and since approaches are flown in the plane, that almost always
+ *  landed flat/equatorial, leaving the angled orbits effectively
+ *  unreachable. The O key still captures at the approach
+ *  trajectory with no pick at all; "approach" is that same capture
+ *  offered inside the chooser. */
+export type OrbitTilt = "flat" | "tilted" | "polar" | "approach";
 
 export type ViewMode = "third" | "first";
 
@@ -3489,9 +3493,11 @@ export class ExplorerEngine {
    * `tilt` is the orbit plane the player picked in the tilt chooser:
    * the circle is built around an axis derived from it (see below),
    * so flat / tilted / polar are reachable on purpose instead of
-   * depending on the angle of approach. With no tilt given (the
-   * keyboard shortcut) the plane still comes from the approach, as
-   * it always did.
+   * depending on the angle of approach. With tilt "approach" — or
+   * with no tilt given (the O key, unchanged) — the plane comes
+   * from the approach trajectory instead, as it always did before
+   * the chooser existed: the chooser's APPROACH TRAJECTORY option
+   * and the O key are the same capture.
    */
   engageOrbit(bodyId?: string, tilt?: OrbitTilt) {
     if (this.mode !== "flight") return;
@@ -3548,17 +3554,19 @@ export class ExplorerEngine {
     // planes below reduce to exactly the circles the old
     // construction flew, so nothing changes there.
     //
-    // With NO tilt picked (the keyboard shortcut) the plane still
-    // comes from the approach, as it always did: the flattest
-    // circle through the ship's position, built from MERIDIAN
-    // (the spin axis +Y projected perpendicular to radial —
-    // "north" along the surface from where the ship sits) and
-    // PROGRADE (+Y × radial, the flat circling direction).
+    // With tilt "approach" picked in the chooser — or with NO
+    // tilt picked at all (the O key, unchanged) — the plane
+    // comes from the approach trajectory, as it always did
+    // before the chooser existed: the flattest circle through
+    // the ship's position, built from MERIDIAN (the spin axis
+    // +Y projected perpendicular to radial — "north" along the
+    // surface from where the ship sits) and PROGRADE
+    // (+Y × radial, the flat circling direction).
     const UP = new THREE.Vector3(0, 1, 0);
     let axis: THREE.Vector3;
     let tangent: THREE.Vector3;
     let entry = radial;
-    if (tilt) {
+    if (tilt && tilt !== "approach") {
       // The ship's longitude direction — its bearing around the
       // spin axis — anchors every picked plane. Over a pole there
       // is no longitude of its own; borrow the travel direction's
@@ -4103,6 +4111,39 @@ export class ExplorerEngine {
   // ------------------------------------------------------------- map marks
 
   /**
+   * The radius a world is DRAWN at on the full map, from the map
+   * camera's distance to it. True display radius is the floor —
+   * the map never shrinks a world — but at system range a true
+   * world is a sub-pixel point: the player reported the planets
+   * "just look like stars until you zoom in far enough", and the
+   * zoom where a true Earth finally reads as a disc (~500k units
+   * out) is a ~100× dolly from the opening frame. So the map
+   * exaggerates, with square-root attenuation: the drawn radius
+   * grows as √(true radius × camera distance), which means its
+   * on-screen size still grows as the player zooms in — just from
+   * a far bigger start. At the opening frame the worlds read as
+   * small coloured discs (Earth ≈ 8 px, Jupiter ≈ 17 px on an
+   * 800 px-tall map) inside their findable halos instead of
+   * points of light; by a moderate zoom on a world (a few million
+   * units out, a couple of pinch steps instead of a hundredfold
+   * dolly) it is a textured disc tens of pixels across; and close
+   * in, where the true radius overtakes the formula, the drawing
+   * is the true world at true scale, so the last stretch of zoom
+   * and the handoff back to flight are seamless. A moon's drawn
+   * radius is also capped at 45% of its separation from its
+   * parent, so an exaggerated moon can never swell across the
+   * parent it circles. Map mode only — flight always flies the
+   * true scale, and updateMapMarkers restores scale 1 the moment
+   * the map closes.
+   */
+  private mapBodyRadius(node: BodyNode, camDist: number): number {
+    const r = displayRadius(node.def);
+    let eff = Math.sqrt(r * camDist * 0.14);
+    if (node.def.parent) eff = Math.min(eff, node.def.au * 0.45);
+    return Math.max(r, eff);
+  }
+
+  /**
    * Feed the full-map markers (built in buildScene): the blinking
    * ring on the targeted world, the course line, and your ship's
    * mark. Map mode only — every other mode hides all three, so the
@@ -4148,14 +4189,36 @@ export class ExplorerEngine {
       halo.visible = inMap;
       if (inMap) {
         const camDist = this.mapCam.position.distanceTo(node.group.position);
-        halo.scale.setScalar(Math.max(displayRadius(node.def) * 3.0, camDist * 0.042));
+        // Draw the world itself at the map's exaggerated radius
+        // (see mapBodyRadius): every surface child of the group —
+        // the sphere, Earth's cloud shell, Saturn's rings — takes
+        // the same factor, so the world grows as one piece; the
+        // halo sprite is sized separately below and skipped here.
+        const effR = this.mapBodyRadius(node, camDist);
+        const s = effR / displayRadius(node.def);
+        for (const child of node.group.children) {
+          if (child !== halo) child.scale.setScalar(s);
+        }
+        halo.scale.setScalar(
+          Math.max(displayRadius(node.def) * 3.0, effR * 2.4, camDist * 0.042),
+        );
+      } else {
+        // Off the map the worlds are true scale, always: undo any
+        // exaggeration the map left on the surface children.
+        for (const child of node.group.children) {
+          if (child !== halo && child.scale.x !== 1) child.scale.setScalar(1);
+        }
       }
     }
     if (inMap && this.target) {
       const tp = this.target.group.position;
       this.mapTargetRing.position.copy(tp);
       const camDist = this.mapCam.position.distanceTo(tp);
-      const r = Math.max(displayRadius(this.target.def) * 1.7, camDist * 0.028);
+      const r = Math.max(
+        displayRadius(this.target.def) * 1.7,
+        this.mapBodyRadius(this.target, camDist) * 1.35,
+        camDist * 0.028,
+      );
       this.mapTargetRing.scale.setScalar(r);
       // A soft blink, dimmer than the mini-map's: there the ring
       // circles a dot, but here it circles the world itself, so at
