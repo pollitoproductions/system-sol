@@ -1235,30 +1235,64 @@ function skyTexture(withFigures: boolean): THREE.Texture {
   // stars, and the sky keeps them with or without the lines that
   // join them into figures.
   if (withFigures) {
-    const pos = new Map<string, [number, number]>();
+    const dirs = new Map<string, THREE.Vector3>();
     for (const [key, star] of Object.entries(SKY_STARS)) {
-      pos.set(key, xy(star[0] * 15, star[1]));
+      dirs.set(key, dirOf(star[0] * 15, star[1]));
     }
     g.strokeStyle = "rgba(155,190,235,0.16)";
     g.lineWidth = 2;
     g.beginPath();
     for (const [a, b] of SKY_LINES) {
-      const pa = pos.get(a);
-      const pb = pos.get(b);
-      if (!pa || !pb) continue;
-      // Take the short way around the cylinder: a segment whose ends sit
-      // on opposite sides of the RA seam (the Big Dipper's bowl corner,
-      // Megrez, sits just past it) must step across the edge, not streak
-      // the full width of the texture — a full-width line wraps the
-      // whole sky and reads as a phantom orbit ring hanging off the
-      // ecliptic. Unwrap the far end next to the near one; the ±W
-      // copies below keep the segment visible at the texture's edges.
-      let bx = pb[0];
-      if (bx - pa[0] > W / 2) bx -= W;
-      else if (bx - pa[0] < -W / 2) bx += W;
+      const da = dirs.get(a);
+      const db = dirs.get(b);
+      if (!da || !db) continue;
+      // Each segment is stroked as the GREAT CIRCLE between its
+      // two stars, sampled about every degree and projected point
+      // by point — not as one straight stroke across the canvas.
+      // A straight canvas stroke is straight in RA/Dec space, and
+      // on the sphere that path bows away from the great circle,
+      // worst where the meridians converge toward the celestial
+      // poles: looking up or down at the pole figures (Ursa
+      // Minor, Draco, Octans…), the lines visibly warped, sagging
+      // and kinking around the pole instead of sweeping past it
+      // the way the real figures do. Sampling the true arc keeps
+      // every line on the sphere's own geometry, so a figure
+      // reads the same from any viewing direction.
+      const arc = Math.acos(THREE.MathUtils.clamp(da.dot(db), -1, 1));
+      const sinArc = Math.sin(arc);
+      if (sinArc < 1e-6) continue; // the same star twice: nothing to draw
+      const steps = Math.max(2, Math.ceil((arc * 180) / Math.PI));
+      // Unwrapped canvas points: each sample's x stays within
+      // half a texture width of the previous one, so a segment
+      // crossing the RA seam (the Big Dipper's bowl corner,
+      // Megrez, sits just past it) steps across the edge instead
+      // of streaking the full width of the texture — a full-width
+      // line wraps the whole sky and reads as a phantom orbit
+      // ring hanging off the ecliptic. The ±W copies below keep
+      // the segment visible at the texture's edges.
+      const pts: [number, number][] = [];
+      let prevX: number | null = null;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const d = da
+          .clone()
+          .multiplyScalar(Math.sin((1 - t) * arc) / sinArc)
+          .addScaledVector(db, Math.sin(t * arc) / sinArc);
+        const [ra, dec] = raDecOf(d);
+        const [rawX, y] = xy(ra, dec);
+        let x = rawX;
+        if (prevX !== null) {
+          if (x - prevX > W / 2) x -= W;
+          else if (x - prevX < -W / 2) x += W;
+        }
+        pts.push([x, y]);
+        prevX = x;
+      }
       for (const ox of [-W, 0, W]) {
-        g.moveTo(pa[0] + ox, pa[1]);
-        g.lineTo(bx + ox, pb[1]);
+        pts.forEach(([x, y], i) => {
+          if (i === 0) g.moveTo(x + ox, y);
+          else g.lineTo(x + ox, y);
+        });
       }
     }
     g.stroke();
@@ -1844,8 +1878,8 @@ interface BodyNode {
 /** An active orbit capture: the shuttle circles `node`, riding its motion. */
 interface Capture {
   node: BodyNode;
-  radial: THREE.Vector3; // unit, ship -> outward at capture time
-  tangent: THREE.Vector3; // unit, prograde direction of travel
+  radial: THREE.Vector3; // unit, centre -> the orbit slot the capture starts from
+  tangent: THREE.Vector3; // unit, direction of travel from the slot
   axis: THREE.Vector3; // unit, radial × tangent
   angle: number;
   orbitR: number;
@@ -3483,68 +3517,109 @@ export class ExplorerEngine {
     const radial = this.shipPos.clone().sub(center);
     if (radial.lengthSq() < 0.01) radial.set(0, 0, 1);
     radial.normalize();
-    // The orbit plane. The circle starts at `radial` and travels
-    // along `tangent`; the plane is the one containing both, and
-    // `axis` (radial × tangent) is its normal — choosing the plane
-    // is choosing between the two directions perpendicular to
-    // radial: MERIDIAN (the spin axis +Y projected perpendicular to
-    // radial — "north" along the surface from where the ship sits)
-    // and PROGRADE (+Y × radial, the flat circling direction).
-    //   flat:   travel along prograde — the flattest circle through
-    //           the ship's position (a true equatorial circle when
-    //           the ship is over the equator).
-    //   polar:  travel along meridian — the plane contains radial
-    //           AND the spin axis itself, so the circle runs
-    //           straight over both poles: down one meridian and up
-    //           the opposite one, a true great circle.
-    //   tilted: the normal leans 45° from flat's toward polar's —
-    //           from an equatorial approach, a true 45° inclination.
-    // Every plane still passes through where the ship actually is,
-    // so the burn-in below only has to close the radius, never
-    // swing the ship around to a different side of the world. With
-    // no tilt picked, the plane is the approach's own — the flat
-    // construction, which is what an in-plane approach always
-    // produced anyway.
+    // The orbit plane, and the slot on its circle the capture
+    // starts from: `entry`, a unit direction from the centre. The
+    // circle travels from the slot along `tangent`, and `axis`
+    // (entry × tangent) is the plane's normal.
+    //
+    // A tilt the player PICKED is a promise about the plane itself,
+    // so a picked plane is built from the body's spin axis (+Y —
+    // the axis every construction here uses), never from wherever
+    // the ship happens to be sitting:
+    //   flat:   the equatorial plane itself (normal +Y) — a true
+    //           equatorial circle from ANY approach.
+    //   polar:  the meridian plane through the ship's own
+    //           longitude — it contains the spin axis, so the
+    //           circle runs straight over both poles: down one
+    //           meridian and up the opposite one.
+    //   tilted: the normal leans 45° from +Y toward that meridian
+    //           plane's normal — a true 45° inclination.
+    // The slot is the point of the picked circle nearest the ship
+    // (the ship's direction projected into the plane), so the
+    // burn-in below closes only the plane change, never a swing
+    // around to the far side of the world. This matters most
+    // right after a release from a POLAR orbit: the ship is still
+    // up on the polar circle, and the old construction — the
+    // flattest circle THROUGH the ship's position — answered a
+    // FLAT pick there with a circle inclined by the ship's whole
+    // latitude, and from over the pole with another polar circle
+    // outright: picking equatorial just put you back in a
+    // polar-style orbit. From an equatorial approach the picked
+    // planes below reduce to exactly the circles the old
+    // construction flew, so nothing changes there.
+    //
+    // With NO tilt picked (the keyboard shortcut) the plane still
+    // comes from the approach, as it always did: the flattest
+    // circle through the ship's position, built from MERIDIAN
+    // (the spin axis +Y projected perpendicular to radial —
+    // "north" along the surface from where the ship sits) and
+    // PROGRADE (+Y × radial, the flat circling direction).
     const UP = new THREE.Vector3(0, 1, 0);
-    const meridian = UP.clone().addScaledVector(radial, -radial.y);
-    const prograde = new THREE.Vector3().crossVectors(UP, radial);
     let axis: THREE.Vector3;
     let tangent: THREE.Vector3;
-    if (meridian.lengthSq() < 0.01) {
-      // The ship sits on the spin axis itself: meridian and
-      // prograde both collapse, and every great circle through here
-      // is a meridian circle anyway. Take a fixed travel direction;
-      // the tilt choice has nothing left to lean on.
-      tangent = new THREE.Vector3(1, 0, 0);
-      axis = new THREE.Vector3().crossVectors(radial, tangent).normalize();
-    } else {
-      meridian.normalize();
-      prograde.normalize();
-      if (!tilt || tilt === "flat") {
-        axis = meridian.clone();
-        tangent = prograde.clone();
+    let entry = radial;
+    if (tilt) {
+      // The ship's longitude direction — its bearing around the
+      // spin axis — anchors every picked plane. Over a pole there
+      // is no longitude of its own; borrow the travel direction's
+      // bearing, then world +X as the last resort.
+      let azimuth = radial.clone().addScaledVector(UP, -radial.y);
+      if (azimuth.lengthSq() < 1e-6) {
+        const relVel = this.vel.clone().sub(cand.vel);
+        azimuth = relVel.addScaledVector(UP, -relVel.y);
+      }
+      if (azimuth.lengthSq() < 1e-6) azimuth.set(1, 0, 0);
+      azimuth.normalize();
+      // The meridian plane through the ship's longitude has this
+      // horizontal normal; it is also the direction flat's normal
+      // leans toward for the tilted plane.
+      const meridianNormal = new THREE.Vector3()
+        .crossVectors(azimuth, UP)
+        .normalize();
+      if (tilt === "flat") {
+        axis = UP.clone();
       } else if (tilt === "polar") {
-        tangent = meridian.clone();
+        axis = meridianNormal.clone();
+      } else {
+        axis = UP.clone()
+          .multiplyScalar(Math.SQRT1_2)
+          .addScaledVector(meridianNormal, Math.SQRT1_2)
+          .normalize();
+      }
+      // The slot: the ship's direction projected into the picked
+      // plane and normalised back onto the circle. For polar the
+      // ship's direction already lies in its own meridian plane,
+      // so the slot is the ship's direction itself, as before.
+      entry = radial.clone().addScaledVector(axis, -radial.dot(axis));
+      if (entry.lengthSq() < 1e-6) {
+        // The ship sits on the picked plane's axis itself (over
+        // the pole, picking flat): enter at its own longitude.
+        entry = azimuth.clone();
+      }
+      entry.normalize();
+      tangent = new THREE.Vector3().crossVectors(axis, entry).normalize();
+    } else {
+      const meridian = UP.clone().addScaledVector(radial, -radial.y);
+      const prograde = new THREE.Vector3().crossVectors(UP, radial);
+      if (meridian.lengthSq() < 0.01) {
+        // The ship sits on the spin axis itself: meridian and
+        // prograde both collapse, and every great circle through
+        // here is a meridian circle anyway. Take a fixed travel
+        // direction; the approach has nothing left to lean on.
+        tangent = new THREE.Vector3(1, 0, 0);
         axis = new THREE.Vector3().crossVectors(radial, tangent).normalize();
       } else {
-        // The polar plane's normal is radial × meridian; lean
-        // flat's normal (meridian) 45° toward it.
-        const polarNormal = new THREE.Vector3()
-          .crossVectors(radial, meridian)
-          .normalize();
-        axis = meridian
-          .clone()
-          .multiplyScalar(Math.SQRT1_2)
-          .addScaledVector(polarNormal, Math.SQRT1_2)
-          .normalize();
-        tangent = new THREE.Vector3().crossVectors(axis, radial).normalize();
+        meridian.normalize();
+        prograde.normalize();
+        axis = meridian.clone();
+        tangent = prograde.clone();
       }
     }
     const r = displayRadius(cand.def);
     // Inside landing / scan range, clear of the surface — and, for
     // Saturn, clear of the rings, which reach out to 2.4 radii.
     const orbitR = cand.def.id === "saturn" ? r * 2.55 + 6 : r * 1.9 + 1.5;
-    const orbitPos = center.clone().addScaledVector(radial, orbitR);
+    const orbitPos = center.clone().addScaledVector(entry, orbitR);
     const residual = this.shipPos.clone().sub(orbitPos);
     // The burn-in: capture is a burn, not a teleport. How long the
     // intercept takes scales with how far off the orbit slot you
@@ -3556,7 +3631,7 @@ export class ExplorerEngine {
     const burnSecs = THREE.MathUtils.clamp(residual.length() / 8000, 1.5, 8);
     this.capture = {
       node: cand,
-      radial,
+      radial: entry,
       tangent,
       axis,
       angle: 0,
