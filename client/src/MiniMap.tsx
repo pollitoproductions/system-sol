@@ -158,9 +158,33 @@ export function MiniMap({
       renderer.render(scene, cam);
     };
     loop();
+    // The mini-map owns a second WebGL context, exposed to the same
+    // iOS loss as the main engine's (see recoverAfterReturn there):
+    // WebKit drops contexts while the app is backgrounded and does
+    // not always restore them on return, leaving this canvas black.
+    // Ask for it back on every return signal; on a real restore,
+    // re-assert the fixed buffer size so the first frame is whole.
+    const recoverContext = () => {
+      if (document.hidden) return;
+      try {
+        if (renderer.getContext().isContextLost()) {
+          renderer.forceContextRestore();
+        }
+      } catch {
+        // No extension to ask with: the map stays dark until the
+        // browser restores the context on its own.
+      }
+    };
+    const onRestored = () => renderer.setSize(132, 132, false);
+    canvas.addEventListener("webglcontextrestored", onRestored);
+    document.addEventListener("visibilitychange", recoverContext);
+    window.addEventListener("pageshow", recoverContext);
     return () => {
       disposed = true;
       cancelAnimationFrame(raf);
+      canvas.removeEventListener("webglcontextrestored", onRestored);
+      document.removeEventListener("visibilitychange", recoverContext);
+      window.removeEventListener("pageshow", recoverContext);
       renderer.dispose();
     };
   }, [engineRef, targetId]);

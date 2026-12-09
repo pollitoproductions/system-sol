@@ -1650,7 +1650,26 @@ export class ExplorerEngine {
   /** This frame's burn level for the sound update: the flight thrust,
    *  the capture intercept burn, or full during takeoff. */
   private soundThrust = 0;
-  private onVisibility = () => this.audio.setSuspended(document.hidden);
+  private onVisibility = () => {
+    this.audio.setSuspended(document.hidden);
+    if (!document.hidden) this.recoverAfterReturn();
+  };
+  private onPageShow = () => this.recoverAfterReturn();
+
+  // WebGL context loss (see recoverAfterReturn). Our own flag is
+  // the fallback for the one getContext() probe in contextIsLost;
+  // the restored handler refits our hand-sized render target after
+  // three.js re-initialises its GL state.
+  private contextLost = false;
+  private recoverTimers: number[] = [];
+  private onContextLost = () => {
+    this.contextLost = true;
+  };
+  private onContextRestored = () => {
+    this.contextLost = false;
+    this.clearRecoverTimers();
+    this.resize();
+  };
 
   // The CSS size the render buffer was last fitted to. The render
   // loop compares the canvas's live size against these every frame:
@@ -4075,6 +4094,17 @@ export class ExplorerEngine {
     window.visualViewport?.addEventListener("resize", this.onResize);
     // The hum must not drone on in a background tab.
     document.addEventListener("visibilitychange", this.onVisibility);
+    // Return signals for the context recovery (see
+    // recoverAfterReturn): a WebView foregrounding does not always
+    // deliver visibilitychange, so pageshow (which also covers a
+    // bfcache restore) and focus carry the same check.
+    window.addEventListener("pageshow", this.onPageShow);
+    window.addEventListener("focus", this.onPageShow);
+    this.canvas.addEventListener("webglcontextlost", this.onContextLost);
+    this.canvas.addEventListener(
+      "webglcontextrestored",
+      this.onContextRestored,
+    );
   }
 
   private pickAt(clientX: number, clientY: number) {
@@ -4216,6 +4246,87 @@ export class ExplorerEngine {
     this.surface?.setAspect(w / h);
   }
 
+  /**
+   * Coming back to the screen. iOS purges the GPU process while an
+   * app is backgrounded, which drops the WebGL context — and in the
+   * iPhone app's WebView the browser then frequently never fires
+   * webglcontextrestored when the player returns. three.js recovers
+   * only on that event; without it every render silently no-ops and
+   * the canvas stays black for good (the player's "use the screen,
+   * come back to it, it's just black"). So every return signal runs
+   * this check and actively asks for the context back. If two asks
+   * don't revive it, reload the page once: the discovery log lives
+   * on the server, so a fresh page costs only the current flight,
+   * and the timestamp guard keeps a genuinely dead GPU from
+   * looping the reload.
+   */
+  private recoverAfterReturn() {
+    if (this.disposed) return;
+    if (this.contextIsLost()) {
+      this.restoreWithRetries();
+    } else {
+      // The purge can also land a beat after the return signal;
+      // one deferred re-check catches a loss that arrives late.
+      this.armRecoverTimer(600, () => {
+        if (this.contextIsLost()) this.restoreWithRetries();
+      });
+    }
+  }
+
+  private restoreWithRetries() {
+    this.clearRecoverTimers();
+    this.tryRestoreContext();
+    this.armRecoverTimer(1200, () => {
+      if (!this.contextIsLost()) return;
+      this.tryRestoreContext();
+      this.armRecoverTimer(2500, () => {
+        if (this.contextIsLost()) this.reloadOnce();
+      });
+    });
+  }
+
+  private contextIsLost(): boolean {
+    try {
+      return this.renderer.getContext().isContextLost();
+    } catch {
+      return this.contextLost;
+    }
+  }
+
+  private tryRestoreContext() {
+    try {
+      this.renderer.forceContextRestore();
+    } catch {
+      // No WEBGL_lose_context extension to ask with; the reload
+      // fallback in restoreWithRetries is the remaining way back.
+    }
+  }
+
+  private armRecoverTimer(ms: number, fn: () => void) {
+    const id = window.setTimeout(() => {
+      this.recoverTimers = this.recoverTimers.filter((t) => t !== id);
+      fn();
+    }, ms);
+    this.recoverTimers.push(id);
+  }
+
+  private clearRecoverTimers() {
+    for (const id of this.recoverTimers) window.clearTimeout(id);
+    this.recoverTimers = [];
+  }
+
+  private reloadOnce() {
+    const KEY = "sol-context-reload-at";
+    try {
+      const last = Number(sessionStorage.getItem(KEY) ?? 0);
+      if (Date.now() - last < 60_000) return;
+      sessionStorage.setItem(KEY, String(Date.now()));
+    } catch {
+      return; // no storage → never risk a reload loop
+    }
+    window.location.reload();
+  }
+
   dispose() {
     this.disposed = true;
     cancelAnimationFrame(this.raf);
@@ -4223,6 +4334,14 @@ export class ExplorerEngine {
     window.removeEventListener("orientationchange", this.onOrientation);
     window.visualViewport?.removeEventListener("resize", this.onResize);
     document.removeEventListener("visibilitychange", this.onVisibility);
+    window.removeEventListener("pageshow", this.onPageShow);
+    window.removeEventListener("focus", this.onPageShow);
+    this.canvas.removeEventListener("webglcontextlost", this.onContextLost);
+    this.canvas.removeEventListener(
+      "webglcontextrestored",
+      this.onContextRestored,
+    );
+    this.clearRecoverTimers();
     this.audio.dispose();
     this.controls.dispose();
     this.renderTarget.dispose();
