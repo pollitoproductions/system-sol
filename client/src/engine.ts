@@ -1322,6 +1322,23 @@ function skyTexture(withFigures: boolean): THREE.Texture {
     g.drawImage(patch.c, -pw / 2, -ph / 2);
     g.restore();
     t.needsUpdate = true;
+    // The dispose matters as much as the needsUpdate. Three.js
+    // renders an equirect scene background from a cube render
+    // target it converts ONCE from this canvas and caches against
+    // the texture object, with no version check (WebGLEnvironments
+    // .getCube): the figured painting becomes the background at
+    // startup, so its conversion snapshots the canvas BEFORE this
+    // photograph has decoded and composited in, and the bumped
+    // version alone never refreshes that snapshot — the galaxy
+    // stayed missing from the figured sky (labels on) while the
+    // bare painting, first converted only when the player toggled
+    // the constellations off — by then its canvas already held the
+    // photo — showed it. Disposing releases the texture's GPU copy
+    // and makes three drop the cached cubemap (its dispose
+    // listener), so the next frame re-converts from the finished
+    // canvas, photograph included. The texture object and canvas
+    // stay valid and re-upload on next use.
+    t.dispose();
   };
   m31Photo.src = ANDROMEDA_TEXTURE;
   return t;
@@ -1334,9 +1351,9 @@ function skyTexture(withFigures: boolean): THREE.Texture {
 // few degrees clear of the figure so the word sits beside the stars,
 // not on them). One label names no stick figure: the Andromeda
 // Galaxy, whose photograph is composited into the same sky — it
-// carries its own RA/Dec instead of a star list. The labels are map dressing only, like the range
-// rings and the worlds' halos: updateMapMarkers switches them on in
-// map mode and off everywhere else, so flight keeps the clean sky.
+// carries its own RA/Dec instead of a star list. The labels are map dressing only, like the worlds'
+// halos: updateMapMarkers switches them on in map mode and off
+// everywhere else, so flight keeps the clean sky.
 //
 // A label rides at a fixed distance from the MAP CAMERA along its
 // constellation's direction, not at a fixed point in the system: the
@@ -2167,10 +2184,6 @@ export class ExplorerEngine {
   private mapShipMark = new THREE.Group();
   private mapCourseLine!: THREE.Line;
   private mapCoursePos!: THREE.BufferAttribute;
-  /** The map's holographic floor (map mode only): concentric range
-   *  rings in the system's plane — no radial spokes — built in
-   *  buildScene and switched by updateMapMarkers. */
-  private mapGrid!: THREE.LineSegments;
   /** Constellation name labels for the map's starfield (map mode
    *  only): one sprite per named figure in the painted sky, each
    *  with its direction from the Sun. updateMapMarkers rides them
@@ -2668,50 +2681,11 @@ export class ExplorerEngine {
       scene.add(line);
     }
 
-    // The map's holographic floor: concentric range rings lying in
-    // the system's plane, reaching just past Pluto's aphelion, map
-    // mode only (updateMapMarkers switches it). It gives the free
-    // map a floor to read distances against — the star-chart feel —
-    // while flight keeps the clean real sky with no floor under it.
-    // The rings are built by hand rather than with PolarGridHelper:
-    // the helper also draws radial spokes out of the Sun, and the
-    // player asked for those gone — rings only. The geometry copies
-    // the helper's ring half exactly (same radii, same 96 divisions,
-    // same alternating colours), so the circles are unchanged.
-    const gridRadius = 30400000;
-    const gridRings = 8;
-    const gridDivisions = 96;
-    const gridColors = [new THREE.Color(0x2e6b8a), new THREE.Color(0x17384f)];
-    const gridVertices: number[] = [];
-    const gridColorValues: number[] = [];
-    for (let i = 0; i < gridRings; i++) {
-      const color = gridColors[i & 1 ? 0 : 1]!;
-      const r = gridRadius - (gridRadius / gridRings) * i;
-      for (let j = 0; j < gridDivisions; j++) {
-        const v1 = (j / gridDivisions) * Math.PI * 2;
-        const v2 = ((j + 1) / gridDivisions) * Math.PI * 2;
-        gridVertices.push(Math.sin(v1) * r, 0, Math.cos(v1) * r);
-        gridColorValues.push(color.r, color.g, color.b);
-        gridVertices.push(Math.sin(v2) * r, 0, Math.cos(v2) * r);
-        gridColorValues.push(color.r, color.g, color.b);
-      }
-    }
-    const gridGeo = new THREE.BufferGeometry();
-    gridGeo.setAttribute("position", new THREE.Float32BufferAttribute(gridVertices, 3));
-    gridGeo.setAttribute("color", new THREE.Float32BufferAttribute(gridColorValues, 3));
-    const grid = new THREE.LineSegments(
-      gridGeo,
-      new THREE.LineBasicMaterial({ vertexColors: true, toneMapped: false }),
-    );
-    const gridMat = grid.material as THREE.LineBasicMaterial;
-    gridMat.transparent = true;
-    gridMat.opacity = 0.34;
-    gridMat.depthWrite = false;
-    grid.visible = false;
-    grid.frustumCulled = false;
-    grid.renderOrder = 1;
-    scene.add(grid);
-    this.mapGrid = grid;
+    // No range-ring floor under the map: the player asked for any
+    // ring that is not an orbit to go — the concentric distance
+    // circles read as orbits with no world on them — so the only
+    // rings left in the system are the orbit paths above, each one
+    // with its world riding it.
 
     // Asteroid belt between Mars and Jupiter: thousands of tumbling rocks.
     {
@@ -4066,10 +4040,9 @@ export class ExplorerEngine {
    */
   private updateMapMarkers() {
     const inMap = this.mode === "map";
-    // The holographic floor and the worlds' halos are map dressing:
-    // on in map mode, off everywhere else, sized like the other
-    // marks so a world reads as a glowing node at any zoom.
-    this.mapGrid.visible = inMap;
+    // The worlds' halos are map dressing: on in map mode, off
+    // everywhere else, sized like the other marks so a world reads
+    // as a glowing node at any zoom.
     // The constellations themselves: map only, and only while the
     // player's toggle is on. The names are sprites (below), but the
     // stick figures are painted INTO the sky texture, so hiding the
