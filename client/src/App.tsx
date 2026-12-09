@@ -257,7 +257,7 @@ const CREDIT_GROUPS: {
   {
     source: "WIKIMEDIA COMMONS",
     intro:
-      "Four of the seven new worlds wear maps shared through Wikimedia Commons — public-domain mission imagery, hosted where anyone may use it. The Commons servers send the permission headers the game's loader needs, so three of these load straight from upload.wikimedia.org; the fourth, Iapetus, is so large that only a thumbnail of it travels, through the same image cache as the older worlds.",
+      "Four of the seven new worlds wear maps shared through Wikimedia Commons — public-domain mission imagery, hosted where anyone may use it. The Commons servers send the permission headers the game's loader needs, so three of these load straight from upload.wikimedia.org; the fourth, Iapetus, is so large that only a thumbnail of it travels, through the same image cache as the older worlds. A fifth Commons picture hangs in the sky itself — the Andromeda Galaxy, below.",
     items: [
       {
         name: "Vesta",
@@ -274,6 +274,10 @@ const CREDIT_GROUPS: {
       {
         name: "Bennu",
         text: "The sharpest map ever made of any world: 2,155 OSIRIS-REx photographs stitched into one global mosaic at 5 cm per pixel. It is the very map the team used to choose Nightingale crater as the sampling site (Osprey was the backup) — and the images behind it counted more than 170,000 boulders on a rubble pile only about 500 metres wide.",
+      },
+      {
+        name: "The Andromeda Galaxy",
+        text: "Not a world in the game but a photograph in its sky: Adam Evans's picture of M31 (CC BY 2.0), a Wikimedia Commons featured picture, composited among the painted stars at the galaxy's real place — RA 0h 42m 44s, Dec +41° 16′ — with its bright core, its dust lanes, and both companion galaxies, M32 close under the core and M110 out to the north-west. Andromeda is the nearest big galaxy to our own, some 2.5 million light-years away, and the farthest thing the naked eye can see; open the map and look toward the Andromeda constellation to find its name beside it.",
       },
     ],
   },

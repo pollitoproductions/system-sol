@@ -445,12 +445,14 @@ function discTexture(inner: string, outer: string): THREE.Texture {
 // The sky: a painted equirectangular star texture — the constellations
 // that are actually around us, kept quiet. Not a JWST wall of nebula:
 // a near-black sky, a few thousand field stars, the bright stars of
-// the familiar constellations at their real RA/Dec (standard published
-// bright-star positions, encoded in SKY_STARS below), hairline stick
-// figures so the shapes read, the Pleiades as a tight little cluster,
-// and the Milky Way as a faint band along the real galactic plane
-// (north galactic pole RA 192.86°, Dec +27.13°). Generated once on a
-// canvas at startup; no image files, no downloads.
+// all 88 official constellations at their real RA/Dec (standard
+// published bright-star positions, encoded in SKY_STARS below),
+// hairline stick figures so the shapes read, the Pleiades as a tight
+// little cluster, and the Milky Way as a faint band along the real
+// galactic plane (north galactic pole RA 192.86°, Dec +27.13°). One
+// thing in the sky is not painted: the Andromeda Galaxy is a real
+// photograph, composited in at its true place when it loads (see the
+// end of skyTexture). Generated once on a canvas at startup.
 //
 // Canvas mapping (matches three.js equirect sampling of a direction
 // d = (cosDec·cosRA, sinDec, −cosDec·sinRA)): x = (0.5 − RA/360°)·W,
@@ -584,6 +586,237 @@ const SKY_STARS: Record<string, SkyStar> = {
   avior: [8.375, -59.51, 2], aspidiske: [9.287, -59.27, 2],
   // Piscis Austrinus (the southern fish; Fomalhaut is above)
   epspsa: [22.676, -27.04, 1.5], delpsa: [22.921, -32.53, 1.5],
+  // --- The rest of the 88, added at the player's ask: every official
+  // constellation now has its bright stars and stick figure. Same
+  // source as above — standard published bright-star positions.
+  // Aquarius (the water carrier)
+  epsaqr: [20.792, -9.5, 2], betaqr: [21.526, -5.57, 2.5],
+  alpaqr: [22.096, -0.32, 2.5], etaaqr: [22.337, -0.12, 1.5],
+  gamaqr: [22.36, -1.39, 1.5], zetaqr: [22.477, -0.02, 1.5],
+  piaqr: [22.425, 1.38, 1.5], lamaqr: [22.881, -7.58, 2],
+  delaqr: [22.903, -15.82, 2], phiaqr: [23.238, -6.04, 1.5],
+  // Capricornus (the sea goat)
+  alpcap: [20.3, -12.54, 2], betcap: [20.35, -14.78, 2],
+  psicap: [20.77, -25.27, 1.5], omecap: [20.85, -26.92, 1.5],
+  thecap: [21.1, -17.23, 1.5], zetcap: [21.44, -22.41, 1.5],
+  epscap: [21.62, -19.46, 1.5], gamcap: [21.67, -16.66, 2],
+  delcap: [21.783, -16.13, 2.5],
+  // Pisces (the two fish and their cord)
+  gampsc: [23.284, 3.28, 1.5], thepsc: [23.46, 6.38, 1.2],
+  iotpsc: [23.667, 5.62, 1.2], omepsc: [23.989, 6.86, 1.5],
+  delpsc: [0.81, 7.59, 1.2], epspsc: [1.05, 7.89, 1.2],
+  etapsc: [1.522, 15.35, 2], alppsc: [2.036, 2.76, 2],
+  // Cetus (the sea monster)
+  iotcet: [0.32, -8.82, 1.5], betcet: [0.726, -17.99, 2.5],
+  etacet: [1.147, -10.18, 2], thecet: [1.403, -8.18, 2],
+  taucet: [1.734, -15.94, 2], zetcet: [1.86, -10.34, 1.5],
+  omicet: [2.32, -2.98, 1.5], epscet: [2.652, -11.77, 1.2],
+  delcet: [2.654, 0.33, 2], gamcet: [2.72, 3.24, 2],
+  mucet: [2.743, 10.1, 1.5], lamcet: [2.987, 8.9, 1.5],
+  alpcet: [3.037, 4.09, 2.5],
+  // Triangulum
+  alptri: [1.884, 29.58, 2], bettri: [2.16, 34.99, 2],
+  gamtri: [2.285, 33.85, 1.5],
+  // Eridanus (the river, from Cursa by Orion's foot to Achernar)
+  beteri: [5.131, -5.09, 2.5], zeteri: [3.257, -8.82, 1.2],
+  etaeri: [2.955, -8.9, 1.5], epseri: [3.552, -9.46, 2],
+  deleri: [3.72, -9.76, 2], gameri: [3.97, -13.51, 2.5],
+  tau4eri: [3.557, -19.18, 1.5], tau2eri: [2.859, -21.0, 1.5],
+  ups2eri: [2.59, -30.56, 1.2], ioteri: [2.683, -39.26, 1.5],
+  theeri: [2.97, -40.3, 2.5], phieri: [2.27, -51.5, 1.2],
+  alperi: [1.629, -57.24, 3],
+  // Lepus (the hare, under Orion's feet)
+  epslep: [5.09, -22.37, 2], mulep: [5.21, -16.2, 2],
+  betlep: [5.47, -20.76, 2.5], alplep: [5.545, -17.82, 2.5],
+  gamlep: [5.738, -22.37, 1.5], dellep: [5.863, -20.87, 1.5],
+  // Cancer (the crab; the Praesepe cluster rides between γ and δ)
+  betcnc: [8.377, 9.18, 2], gamcnc: [8.72, 21.47, 1.5],
+  delcnc: [8.745, 18.15, 2], iotcnc: [8.782, 28.76, 2],
+  alpcnc: [8.975, 11.86, 1.5],
+  // Hydra (the water snake — the longest figure in the sky)
+  delhyd: [8.624, 5.7, 1.5], etahyd: [8.72, 3.4, 1.2],
+  epshyd: [8.779, 6.42, 2], zethyd: [8.925, 5.95, 2],
+  thehyd: [9.238, 2.31, 1.5], alphyd: [9.459, -8.66, 2.5],
+  iothyd: [9.663, -1.15, 1.5], lamhyd: [10.18, -12.35, 2],
+  muhyd: [10.433, -16.83, 1.5], nuhyd: [10.827, -16.2, 2],
+  xihyd: [11.559, -31.86, 2], bethyd: [11.881, -33.9, 1.5],
+  psihyd: [13.15, -23.27, 1.2], gamhyd: [13.315, -23.17, 2.5],
+  pihyd: [14.105, -26.68, 2],
+  // Sextans
+  alpsex: [10.13, -0.38, 1.5], gamsex: [10.29, -8.1, 1.2],
+  betsex: [10.5, -0.64, 1.2],
+  // Leo Minor
+  lmi21: [10.12, 35.0, 1.2], betlmi: [10.46, 36.7, 1.5],
+  lmi46: [10.89, 34.09, 2],
+  // Crater (the cup on Hydra's back)
+  alpcrt: [10.995, -18.3, 1.5], betcrt: [11.2, -22.83, 1.5],
+  delcrt: [11.32, -14.78, 2], epscrt: [11.41, -10.52, 1.2],
+  gamcrt: [11.415, -17.69, 1.5], zetcrt: [11.745, -18.35, 1.2],
+  // Corvus (the crow)
+  alpcrv: [12.14, -24.72, 1.5], epscrv: [12.171, -22.62, 2],
+  gamcrv: [12.265, -17.54, 2.5], delcrv: [12.495, -16.52, 2],
+  betcrv: [12.57, -23.4, 2.5],
+  // Coma Berenices (Berenice's hair)
+  betcom: [11.896, 27.88, 2], gamcom: [12.447, 28.27, 1.5],
+  alpcom: [12.519, 17.53, 1.5],
+  // Canes Venatici (the hunting dogs; Cor Caroli is the bright one)
+  betcvn: [12.56, 41.36, 1.5], alpcvn: [12.933, 38.32, 2.5],
+  // Lynx (a chain of faint stars — "eyes of a lynx" to see it)
+  lyn31: [8.377, 43.19, 1.5], lyn36: [9.226, 43.22, 1.2],
+  lyn38: [9.313, 36.81, 1.5], alplyn: [9.35, 34.59, 2],
+  // Camelopardalis (the giraffe)
+  gamcam: [3.845, 71.33, 1.5], alpcam: [4.916, 66.34, 1.5],
+  betcam: [5.061, 60.44, 2],
+  // Ophiuchus (the serpent bearer)
+  deloph: [16.238, -3.69, 2.5], epsoph: [16.313, -4.69, 2],
+  lamoph: [16.515, 1.98, 1.5], zetoph: [16.62, -10.57, 2.5],
+  kapoph: [16.964, 9.39, 2], etaoph: [17.173, -15.72, 2.5],
+  nuoph: [17.318, -9.77, 2], xioph: [17.35, -21.11, 1.2],
+  theoph: [17.37, -24.99, 2], alpoph: [17.588, 12.56, 2.5],
+  betoph: [17.724, 4.57, 2.5], gamoph: [17.79, 2.71, 1.5],
+  // Serpens (the serpent Ophiuchus holds — head west, tail east)
+  delser: [15.578, 10.54, 1.5], alpser: [15.739, 6.43, 2.5],
+  betser: [15.77, 15.42, 2], epsser: [15.845, 4.47, 1.5],
+  kapser: [15.876, 19.36, 1.5], gamser: [15.94, 15.77, 1.5],
+  nuser: [18.339, 6.78, 1.2], etaser: [18.357, -2.89, 2],
+  xiser: [18.354, -15.4, 1.5], theser: [18.939, 4.2, 1.5],
+  // Scutum (the shield)
+  zetsct: [18.393, -8.83, 1.2], gamsct: [18.493, -14.56, 1.2],
+  alpsct: [18.585, -8.24, 2], betsct: [18.788, -4.73, 1.5],
+  // Sagitta (the little arrow)
+  alpsge: [19.671, 18.01, 1.2], betsge: [19.686, 17.47, 1.2],
+  delsge: [19.78, 18.53, 1.5], gamsge: [19.975, 19.49, 2],
+  // Vulpecula (the fox; the Dumbbell Nebula rides in it, unpainted)
+  alpvul: [19.485, 24.66, 1.5], vul23: [20.26, 27.8, 1.2],
+  // Delphinus (the dolphin)
+  epsdel: [20.55, 11.3, 1.5], betdel: [20.62, 14.6, 2],
+  alpdel: [20.66, 15.91, 2], deldel: [20.72, 15.07, 1.5],
+  gamdel: [20.775, 16.12, 1.5],
+  // Equuleus (the little horse)
+  gamequ: [21.17, 10.13, 1.2], delequ: [21.242, 10.0, 1.5],
+  alpequ: [21.264, 5.24, 2], betequ: [21.38, 6.81, 1.5],
+  // Lacerta (the lizard's zigzag)
+  lac1: [22.266, 37.75, 1.5], betlac: [22.393, 52.23, 1.5],
+  alplac: [22.525, 50.28, 2],
+  // Monoceros (the unicorn, faint between the two dogs)
+  gammon: [6.244, -6.27, 1.5], epsmon: [6.395, 4.59, 1.5],
+  betmon: [6.486, -7.0, 2], delmon: [7.19, -0.49, 1.5],
+  alpmon: [7.686, -9.55, 1.5],
+  // Columba (the dove)
+  epscol: [5.52, -43.8, 1.2], alpcol: [5.665, -34.07, 2.5],
+  betcol: [5.847, -35.76, 2], gamcol: [5.89, -32.39, 1.5],
+  delcol: [6.368, -33.43, 1.5],
+  // Puppis (the stern of the old Argo)
+  nupup: [6.628, -43.2, 2], taupup: [6.83, -50.61, 2],
+  pipup: [7.285, -37.1, 2.5], sigpup: [7.49, -43.3, 2],
+  xipup: [7.82, -24.85, 2], zetpup: [8.059, -40.0, 2.5],
+  rhopup: [8.126, -24.3, 2.5],
+  // Vela (the sails of the Argo)
+  gamvel: [8.16, -47.34, 3], delvel: [8.744, -54.7, 3],
+  lamvel: [9.13, -43.43, 2.5], kapvel: [9.37, -55.01, 2.5],
+  phivel: [9.947, -54.57, 1.5], muvel: [10.776, -49.42, 2.5],
+  // Pyxis (the compass, beside the mast)
+  betpyx: [8.67, -35.31, 1.5], alppyx: [8.72, -33.19, 2],
+  gampyx: [8.84, -27.84, 1.5],
+  // Antlia (the air pump)
+  epsant: [9.967, -35.57, 1.5], alpant: [10.453, -31.07, 1.5],
+  etaant: [10.496, -35.57, 1.5], iotant: [10.937, -37.14, 1.2],
+  // Lupus (the wolf)
+  alplup: [14.697, -47.39, 2.5], betlup: [14.98, -43.13, 2.5],
+  zetlup: [15.2, -52.32, 1.5], dellup: [15.354, -40.65, 2],
+  epslup: [15.37, -44.68, 1.5], gamlup: [15.58, -41.17, 2.5],
+  etalup: [16.0, -38.39, 1.5],
+  // Ara (the altar)
+  etaara: [16.826, -49.23, 2], zetara: [16.977, -55.99, 1.5],
+  epsara: [17.066, -53.16, 1.5], betara: [17.421, -55.53, 2.5],
+  gamara: [17.423, -56.37, 2], alpara: [17.529, -49.88, 2.5],
+  // Norma (the carpenter's square)
+  etanor: [16.06, -49.65, 1.2], iotnor: [16.06, -57.77, 1.2],
+  delnor: [16.11, -45.17, 1.2], gamnor: [16.32, -50.16, 1.5],
+  epsnor: [16.45, -47.55, 1.2],
+  // Corona Australis (the southern crown, an arc under Sagittarius)
+  epscra: [18.98, -37.22, 1.2], gamcra: [19.107, -37.06, 1.5],
+  alpcra: [19.16, -37.9, 1.5], betcra: [19.166, -39.33, 1.5],
+  delcra: [19.42, -36.49, 1.2],
+  // Telescopium
+  epstel: [18.187, -53.03, 1.2], alptel: [18.45, -45.97, 2],
+  zettel: [18.485, -49.07, 1.5],
+  // Grus (the crane)
+  gamgru: [21.89, -37.36, 2], lamgru: [22.11, -39.54, 1.2],
+  alpgru: [22.137, -46.96, 3], mugru: [22.25, -41.35, 1.2],
+  delgru: [22.48, -43.45, 1.5], zetgru: [22.455, -52.37, 1.2],
+  epsgru: [22.49, -51.5, 1.5], betgru: [22.72, -46.88, 2.5],
+  // Phoenix (the firebird)
+  epsphe: [0.0, -45.74, 1.2], kapphe: [0.26, -43.2, 1.2],
+  alpphe: [0.438, -42.31, 2.5], betphe: [1.102, -46.72, 2],
+  zetphe: [1.14, -55.72, 1.5], gamphe: [1.476, -43.32, 2],
+  // Sculptor
+  gamscl: [23.307, -32.52, 1.2], delscl: [23.81, -28.13, 1.2],
+  betscl: [0.185, -37.82, 1.2], alpscl: [0.98, -29.36, 1.5],
+  // Fornax (the furnace)
+  nufor: [2.589, -29.57, 1.2], betfor: [2.828, -32.4, 1.5],
+  alpfor: [3.202, -28.99, 2],
+  // Caelum (the chisel)
+  delcae: [4.512, -44.81, 1.2], alpcae: [4.679, -41.87, 1.5],
+  betcae: [4.703, -37.14, 1.5], gamcae: [5.079, -35.48, 1.5],
+  // Horologium (the pendulum clock)
+  iothor: [2.708, -50.8, 1.2], rhor: [2.89, -49.78, 1.2],
+  delhor: [4.17, -41.7, 1.2], alphor: [4.234, -42.29, 2],
+  // Reticulum (the reticle)
+  zetret: [3.302, -62.36, 1.2], betret: [3.733, -64.8, 1.5],
+  alpret: [4.235, -62.47, 2], epsret: [4.28, -59.31, 1.2],
+  // Dorado (the goldfish; the Large Magellanic Cloud rides in it)
+  gamdor: [4.27, -51.49, 1.5], alpdor: [4.566, -55.05, 2],
+  zetdor: [5.09, -57.47, 1.2], betdor: [5.557, -62.48, 2],
+  // Pictor (the easel)
+  betpic: [5.783, -51.06, 1.5], gampic: [5.826, -56.17, 1.2],
+  alppic: [6.806, -61.94, 2],
+  // Mensa (Table Mountain; the LMC overlaps its edge too)
+  betmen: [5.51, -81.04, 1.2], gammen: [5.526, -76.34, 1.2],
+  alpmen: [6.17, -80.54, 1.2],
+  // Volans (the flying fish)
+  gamvol: [7.14, -70.5, 1.5], delvol: [7.282, -67.9, 1.5],
+  zetvol: [7.686, -72.61, 1.5], epsvol: [8.126, -68.5, 1.2],
+  betvol: [8.42, -66.13, 1.5], alpvol: [9.045, -66.4, 1.5],
+  // Musca (the fly, under the Southern Cross)
+  lammus: [11.755, -66.73, 1.5], epsmus: [12.296, -67.96, 1.2],
+  gammus: [12.587, -72.81, 1.5], alpmus: [12.62, -69.14, 2.5],
+  betmus: [12.774, -68.1, 2], delmus: [13.037, -71.54, 1.5],
+  // Circinus (the compasses)
+  alpcir: [14.712, -63.03, 2], delcir: [15.28, -60.96, 1.2],
+  betcir: [15.295, -58.8, 1.5], gamcir: [15.39, -59.32, 1.5],
+  // Triangulum Australe (the southern triangle)
+  gamtra: [15.308, -68.68, 2.5], bettra: [15.917, -63.43, 2.5],
+  alptra: [16.814, -69.03, 3],
+  // Apus (the bird of paradise)
+  alpaps: [14.798, -79.03, 2], delaps: [16.34, -78.32, 1.5],
+  gamaps: [16.563, -78.89, 2], betaps: [16.717, -77.51, 1.5],
+  // Chamaeleon
+  alpcha: [8.305, -76.92, 1.5], delcha: [10.447, -80.23, 1.5],
+  gamcha: [10.59, -78.61, 1.5], epscha: [11.99, -78.22, 1.2],
+  betcha: [12.302, -79.31, 1.5],
+  // Hydrus (the little water snake, by the south pole)
+  bethyi: [0.424, -77.25, 2.5], epshyi: [1.909, -82.09, 1.2],
+  alphyi: [1.978, -61.57, 2.5], delhyi: [2.353, -68.65, 1.5],
+  gamhyi: [3.791, -74.65, 2],
+  // Octans (the octant; σ Octantis is the dim south pole star)
+  deloct: [14.44, -83.67, 1.2], sigoct: [21.482, -88.96, 1.2],
+  nuoct: [21.69, -77.39, 2], betoct: [22.77, -81.37, 1.5],
+  // Indus (the Indian)
+  alpind: [20.63, -47.29, 2], betind: [20.912, -58.45, 2],
+  theind: [21.33, -53.83, 1.2], delind: [21.95, -54.99, 1.5],
+  epsind: [22.06, -56.78, 1.2],
+  // Pavo (the peacock)
+  etapav: [17.75, -64.72, 1.5], epspav: [20.0, -72.25, 1.2],
+  delpav: [20.14, -66.18, 2], alppav: [20.427, -56.74, 3],
+  betpav: [20.743, -66.2, 2], gampav: [21.43, -65.37, 1.5],
+  // Tucana (the toucan; the Small Magellanic Cloud rides in it)
+  deltuc: [22.455, -64.61, 1.2], alptuc: [22.31, -60.26, 2.5],
+  gamtuc: [23.283, -58.23, 1.5], epstuc: [23.973, -65.93, 1.2],
+  zettuc: [0.34, -64.87, 1.2], bettuc: [0.528, -62.96, 1.5],
+  // Microscopium
+  alpmic: [20.83, -33.77, 1.2], gammic: [21.017, -32.34, 1.5],
+  epsmic: [21.256, -32.17, 1.2], themic: [21.935, -40.8, 1.2],
 };
 
 const SKY_LINES: [string, string][] = [
@@ -680,7 +913,180 @@ const SKY_LINES: [string, string][] = [
   ["aspidiske", "miaplacidus"], ["miaplacidus", "avior"],
   // Piscis Austrinus
   ["fomalhaut", "epspsa"], ["fomalhaut", "delpsa"],
+  // --- The rest of the 88 (see SKY_STARS) ---
+  // Aquarius
+  ["epsaqr", "betaqr"], ["betaqr", "alpaqr"], ["alpaqr", "etaaqr"],
+  ["etaaqr", "zetaqr"], ["zetaqr", "gamaqr"], ["gamaqr", "piaqr"],
+  ["zetaqr", "delaqr"], ["delaqr", "lamaqr"], ["lamaqr", "phiaqr"],
+  // Capricornus
+  ["alpcap", "betcap"], ["betcap", "thecap"], ["betcap", "psicap"],
+  ["psicap", "omecap"], ["thecap", "zetcap"], ["zetcap", "epscap"],
+  ["epscap", "gamcap"], ["gamcap", "delcap"],
+  // Pisces
+  ["gampsc", "thepsc"], ["thepsc", "iotpsc"], ["iotpsc", "omepsc"],
+  ["omepsc", "delpsc"], ["delpsc", "epspsc"], ["epspsc", "alppsc"],
+  ["alppsc", "etapsc"],
+  // Cetus
+  ["lamcet", "alpcet"], ["alpcet", "mucet"], ["mucet", "gamcet"],
+  ["gamcet", "delcet"], ["delcet", "alpcet"], ["delcet", "omicet"],
+  ["omicet", "epscet"], ["epscet", "zetcet"], ["zetcet", "thecet"],
+  ["thecet", "etacet"], ["etacet", "iotcet"], ["iotcet", "betcet"],
+  ["epscet", "taucet"], ["taucet", "betcet"],
+  // Triangulum
+  ["alptri", "bettri"], ["bettri", "gamtri"], ["gamtri", "alptri"],
+  // Eridanus
+  ["beteri", "zeteri"], ["zeteri", "etaeri"], ["zeteri", "epseri"],
+  ["epseri", "deleri"], ["deleri", "gameri"], ["etaeri", "tau4eri"],
+  ["tau4eri", "tau2eri"], ["tau2eri", "ups2eri"], ["ups2eri", "ioteri"],
+  ["ioteri", "theeri"], ["theeri", "phieri"], ["phieri", "alperi"],
+  // Lepus
+  ["mulep", "alplep"], ["alplep", "betlep"], ["betlep", "epslep"],
+  ["mulep", "epslep"], ["betlep", "gamlep"], ["gamlep", "dellep"],
+  // Cancer
+  ["iotcnc", "gamcnc"], ["gamcnc", "delcnc"], ["delcnc", "alpcnc"],
+  ["delcnc", "betcnc"],
+  // Hydra
+  ["delhyd", "epshyd"], ["epshyd", "zethyd"], ["zethyd", "etahyd"],
+  ["etahyd", "delhyd"], ["zethyd", "thehyd"], ["thehyd", "iothyd"],
+  ["iothyd", "alphyd"], ["alphyd", "lamhyd"], ["lamhyd", "muhyd"],
+  ["muhyd", "nuhyd"], ["nuhyd", "xihyd"], ["xihyd", "bethyd"],
+  ["bethyd", "psihyd"], ["psihyd", "gamhyd"], ["gamhyd", "pihyd"],
+  // Sextans
+  ["alpsex", "betsex"], ["alpsex", "gamsex"],
+  // Leo Minor
+  ["lmi21", "betlmi"], ["betlmi", "lmi46"],
+  // Crater
+  ["alpcrt", "delcrt"], ["delcrt", "gamcrt"], ["gamcrt", "epscrt"],
+  ["delcrt", "betcrt"], ["gamcrt", "zetcrt"],
+  // Corvus
+  ["epscrv", "gamcrv"], ["gamcrv", "delcrv"], ["delcrv", "betcrv"],
+  ["betcrv", "alpcrv"], ["alpcrv", "epscrv"],
+  // Coma Berenices
+  ["betcom", "gamcom"], ["gamcom", "alpcom"],
+  // Canes Venatici
+  ["betcvn", "alpcvn"],
+  // Lynx
+  ["lyn31", "lyn36"], ["lyn36", "lyn38"], ["lyn38", "alplyn"],
+  // Camelopardalis
+  ["gamcam", "alpcam"], ["alpcam", "betcam"],
+  // Ophiuchus
+  ["deloph", "epsoph"], ["epsoph", "lamoph"], ["lamoph", "kapoph"],
+  ["kapoph", "alpoph"], ["alpoph", "betoph"], ["betoph", "gamoph"],
+  ["deloph", "zetoph"], ["zetoph", "etaoph"], ["etaoph", "nuoph"],
+  ["nuoph", "xioph"], ["xioph", "theoph"],
+  // Serpens (head, then tail — Ophiuchus stands between them)
+  ["kapser", "gamser"], ["gamser", "betser"], ["betser", "delser"],
+  ["delser", "alpser"], ["alpser", "epsser"], ["nuser", "etaser"],
+  ["etaser", "theser"], ["etaser", "xiser"],
+  // Scutum
+  ["zetsct", "alpsct"], ["alpsct", "betsct"], ["alpsct", "gamsct"],
+  // Sagitta
+  ["betsge", "alpsge"], ["alpsge", "delsge"], ["delsge", "gamsge"],
+  // Vulpecula
+  ["alpvul", "vul23"],
+  // Delphinus
+  ["alpdel", "betdel"], ["betdel", "deldel"], ["deldel", "gamdel"],
+  ["gamdel", "alpdel"], ["deldel", "epsdel"],
+  // Equuleus
+  ["alpequ", "betequ"], ["alpequ", "delequ"], ["delequ", "gamequ"],
+  // Lacerta
+  ["alplac", "betlac"], ["alplac", "lac1"],
+  // Monoceros
+  ["gammon", "betmon"], ["betmon", "epsmon"], ["betmon", "delmon"],
+  ["delmon", "alpmon"],
+  // Columba
+  ["gamcol", "betcol"], ["betcol", "alpcol"], ["alpcol", "epscol"],
+  ["betcol", "delcol"],
+  // Puppis
+  ["nupup", "taupup"], ["taupup", "sigpup"], ["sigpup", "pipup"],
+  ["pipup", "zetpup"], ["sigpup", "zetpup"], ["zetpup", "xipup"],
+  ["xipup", "rhopup"],
+  // Vela
+  ["gamvel", "delvel"], ["delvel", "lamvel"], ["lamvel", "muvel"],
+  ["delvel", "kapvel"], ["kapvel", "phivel"], ["phivel", "muvel"],
+  // Pyxis
+  ["gampyx", "alppyx"], ["alppyx", "betpyx"],
+  // Antlia
+  ["epsant", "alpant"], ["alpant", "etaant"], ["etaant", "iotant"],
+  // Lupus
+  ["zetlup", "epslup"], ["epslup", "betlup"], ["betlup", "alplup"],
+  ["alplup", "zetlup"], ["epslup", "dellup"], ["dellup", "gamlup"],
+  ["gamlup", "etalup"],
+  // Ara
+  ["etaara", "zetara"], ["zetara", "epsara"], ["epsara", "betara"],
+  ["betara", "gamara"], ["epsara", "alpara"],
+  // Norma
+  ["delnor", "epsnor"], ["epsnor", "gamnor"], ["gamnor", "etanor"],
+  ["etanor", "iotnor"],
+  // Corona Australis
+  ["epscra", "gamcra"], ["gamcra", "alpcra"], ["alpcra", "betcra"],
+  ["alpcra", "delcra"],
+  // Telescopium
+  ["epstel", "alptel"], ["alptel", "zettel"],
+  // Grus
+  ["gamgru", "lamgru"], ["lamgru", "mugru"], ["mugru", "delgru"],
+  ["delgru", "alpgru"], ["delgru", "betgru"], ["alpgru", "epsgru"],
+  ["epsgru", "zetgru"],
+  // Phoenix
+  ["epsphe", "kapphe"], ["kapphe", "alpphe"], ["alpphe", "betphe"],
+  ["betphe", "gamphe"], ["betphe", "zetphe"],
+  // Sculptor
+  ["gamscl", "delscl"], ["delscl", "alpscl"], ["alpscl", "betscl"],
+  // Fornax
+  ["nufor", "betfor"], ["betfor", "alpfor"],
+  // Caelum
+  ["delcae", "alpcae"], ["alpcae", "betcae"], ["betcae", "gamcae"],
+  // Horologium
+  ["iothor", "rhor"], ["rhor", "delhor"], ["delhor", "alphor"],
+  // Reticulum
+  ["zetret", "betret"], ["betret", "alpret"], ["alpret", "epsret"],
+  // Dorado
+  ["gamdor", "alpdor"], ["alpdor", "zetdor"], ["zetdor", "betdor"],
+  // Pictor
+  ["betpic", "gampic"], ["gampic", "alppic"],
+  // Mensa
+  ["gammen", "betmen"], ["betmen", "alpmen"],
+  // Volans
+  ["gamvol", "delvol"], ["delvol", "zetvol"], ["delvol", "epsvol"],
+  ["epsvol", "betvol"], ["betvol", "alpvol"],
+  // Musca
+  ["lammus", "epsmus"], ["epsmus", "alpmus"], ["alpmus", "betmus"],
+  ["betmus", "delmus"], ["alpmus", "gammus"],
+  // Circinus
+  ["alpcir", "delcir"], ["delcir", "betcir"], ["betcir", "gamcir"],
+  // Triangulum Australe
+  ["alptra", "bettra"], ["bettra", "gamtra"], ["gamtra", "alptra"],
+  // Apus
+  ["delaps", "gamaps"], ["gamaps", "alpaps"], ["gamaps", "betaps"],
+  // Chamaeleon
+  ["alpcha", "delcha"], ["delcha", "gamcha"], ["gamcha", "epscha"],
+  ["epscha", "betcha"],
+  // Hydrus
+  ["bethyi", "delhyi"], ["delhyi", "alphyi"], ["bethyi", "epshyi"],
+  ["delhyi", "gamhyi"],
+  // Octans
+  ["deloct", "betoct"], ["betoct", "nuoct"], ["betoct", "sigoct"],
+  // Indus
+  ["alpind", "betind"], ["alpind", "theind"], ["theind", "delind"],
+  ["delind", "epsind"],
+  // Pavo
+  ["alppav", "betpav"], ["betpav", "gampav"], ["alppav", "delpav"],
+  ["delpav", "epspav"], ["etapav", "delpav"],
+  // Tucana
+  ["gamtuc", "epstuc"], ["epstuc", "bettuc"], ["bettuc", "zettuc"],
+  ["zettuc", "deltuc"], ["deltuc", "alptuc"],
+  // Microscopium
+  ["alpmic", "gammic"], ["gammic", "epsmic"], ["epsmic", "themic"],
 ];
+
+/** The Andromeda Galaxy's photograph: Adam Evans's picture of M31
+ *  (Wikimedia Commons, CC BY 2.0 — a Commons featured picture),
+ *  served as a 960px thumbnail straight from thumb.wikimedia.org,
+ *  which sends the CORS header the canvas needs itself. Composited
+ *  into the sky by skyTexture below; credited on the PHOTO CREDITS
+ *  page. See DATA-PLAN.md. */
+const ANDROMEDA_PHOTO_URL =
+  "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/Andromeda_Galaxy_%28with_h-alpha%29.jpg/960px-Andromeda_Galaxy_%28with_h-alpha%29.jpg";
 
 function skyTexture(): THREE.Texture {
   const W = 4096;
@@ -841,6 +1247,49 @@ function skyTexture(): THREE.Texture {
   t.mapping = THREE.EquirectangularReflectionMapping;
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
+
+  // The Andromeda Galaxy (M31): a real photograph, not a painted
+  // glow. It loads from the web like the worlds' photo maps and is
+  // composited onto this canvas at the galaxy's true place —
+  // RA 0h 42m 44s, Dec +41° 16′ — the moment it arrives; if it
+  // never arrives, the sky simply keeps its painted stars. The
+  // published photo sits turned ≈ 180° from the sky view (its
+  // companion M110 lies below-left of the core in the frame; on
+  // the real sky M110 rides up and to the right) and framed
+  // ≈ 24° off the galaxy's true position angle of 38°, so it is
+  // drawn rotated 204° to set both right. A soft elliptical mask
+  // fades the patch's edges so the photograph's rectangular frame
+  // never shows, and the patch spans ≈ 9.7° of sky, putting the
+  // galaxy at about twice its true ~3° length — the same licence
+  // the bright stars above take with their glow sprites.
+  const m31Photo = new Image();
+  m31Photo.crossOrigin = "anonymous";
+  m31Photo.onload = () => {
+    const pw = 110;
+    const ph = Math.round((pw * m31Photo.height) / m31Photo.width);
+    const patch = makeCanvas(pw, ph);
+    patch.g.drawImage(m31Photo, 0, 0, pw, ph);
+    patch.g.globalCompositeOperation = "destination-in";
+    patch.g.save();
+    patch.g.translate(pw / 2, ph / 2);
+    patch.g.scale(1, ph / pw);
+    const mask = patch.g.createRadialGradient(0, 0, 0, 0, 0, pw / 2);
+    mask.addColorStop(0, "rgba(0,0,0,1)");
+    mask.addColorStop(0.55, "rgba(0,0,0,0.92)");
+    mask.addColorStop(1, "rgba(0,0,0,0)");
+    patch.g.fillStyle = mask;
+    patch.g.fillRect(-pw / 2, -pw / 2, pw, pw);
+    patch.g.restore();
+    const [mx, my] = xy(10.679, 41.269);
+    g.save();
+    g.translate(mx, my);
+    g.rotate((204 * Math.PI) / 180);
+    g.globalAlpha = 0.95;
+    g.drawImage(patch.c, -pw / 2, -ph / 2);
+    g.restore();
+    t.needsUpdate = true;
+  };
+  m31Photo.src = ANDROMEDA_PHOTO_URL;
   return t;
 }
 
@@ -849,7 +1298,9 @@ function skyTexture(): THREE.Texture {
 // one of the stick figures painted into the sky texture above, placed
 // at the figure's own RA/Dec (the member stars' centroid, nudged a
 // few degrees clear of the figure so the word sits beside the stars,
-// not on them). The labels are map dressing only, like the range
+// not on them). One label names no stick figure: the Andromeda
+// Galaxy, whose photograph is composited into the same sky — it
+// carries its own RA/Dec instead of a star list. The labels are map dressing only, like the range
 // rings and the worlds' halos: updateMapMarkers switches them on in
 // map mode and off everywhere else, so flight keeps the clean sky.
 //
@@ -865,6 +1316,10 @@ const CONSTELLATION_LABELS: {
   stars: string[];
   dRaDeg: number;
   dDecDeg: number;
+  /** Bare-direction labels: no stick figure to centroid (the
+   *  Andromeda Galaxy), so the label rides this RA/Dec instead. */
+  raDeg?: number;
+  decDeg?: number;
 }[] = [
   { name: "ORION", stars: ["betelgeuse", "bellatrix", "alnitak", "alnilam", "mintaka", "saiph", "rigel"], dRaDeg: 0, dDecDeg: -9 },
   { name: "URSA MAJOR", stars: ["dubhe", "merak", "phecda", "megrez", "alioth", "mizar", "alkaid"], dRaDeg: 0, dDecDeg: 7 },
@@ -878,12 +1333,13 @@ const CONSTELLATION_LABELS: {
   { name: "LEO", stars: ["regulus", "etaleo", "algieba", "zosma", "chertan", "denebola"], dRaDeg: 0, dDecDeg: -7 },
   { name: "CRUX", stars: ["acrux", "mimosa", "gacrux", "imai"], dRaDeg: 0, dDecDeg: -6 },
   { name: "GEMINI", stars: ["castor", "pollux"], dRaDeg: 0, dDecDeg: 5 },
-  // The rest of the well-known figures, added at the player's ask
-  // (there are 88 official constellations; these are the other
-  // recognizable ones — the faint and sprawling rest stay
-  // unlabelled so the sky doesn't turn into a word chart). Several
-  // reuse a bright single painted above (Polaris, Capella, Altair,
-  // Arcturus, Spica, Procyon, Fomalhaut) as their anchor star.
+  // The rest of the well-known figures. Several reuse a bright
+  // single painted above (Polaris, Capella, Altair, Arcturus,
+  // Spica, Procyon, Fomalhaut) as their anchor star. The remaining
+  // 58 official constellations follow below, added at the player's
+  // ask — with them, and the galaxy at the end, the set is
+  // complete: all 88, every one with its stars, stick figure and
+  // name in the sky.
   { name: "URSA MINOR", stars: ["polaris", "yildun", "epsumi", "zetumi", "etaumi", "kochab", "pherkad"], dRaDeg: 0, dDecDeg: -9 },
   { name: "PERSEUS", stars: ["mirfak", "gamper", "delper", "epsper", "algol", "rhoper"], dRaDeg: 0, dDecDeg: -8 },
   { name: "ANDROMEDA", stars: ["alpheratz", "deland", "mirach", "almach"], dRaDeg: 0, dDecDeg: -8 },
@@ -903,6 +1359,69 @@ const CONSTELLATION_LABELS: {
   { name: "CENTAURUS", stars: ["alphacen", "hadar", "menkent", "epscen", "etacen"], dRaDeg: 0, dDecDeg: -8 },
   { name: "CARINA", stars: ["canopus", "miaplacidus", "avior", "aspidiske"], dRaDeg: 0, dDecDeg: 8 },
   { name: "PISCIS AUSTRINUS", stars: ["fomalhaut", "epspsa", "delpsa"], dRaDeg: 0, dDecDeg: -7 },
+  // --- The remaining 58, completing the official 88 ---
+  { name: "AQUARIUS", stars: ["epsaqr", "betaqr", "alpaqr", "zetaqr", "delaqr", "phiaqr"], dRaDeg: 0, dDecDeg: -7 },
+  { name: "CAPRICORNUS", stars: ["alpcap", "betcap", "thecap", "zetcap", "delcap"], dRaDeg: 0, dDecDeg: -6 },
+  { name: "PISCES", stars: ["etapsc", "alppsc", "gampsc", "omepsc"], dRaDeg: 0, dDecDeg: 7 },
+  { name: "CETUS", stars: ["alpcet", "betcet", "gamcet", "omicet", "taucet"], dRaDeg: 0, dDecDeg: 6 },
+  { name: "TRIANGULUM", stars: ["alptri", "bettri", "gamtri"], dRaDeg: 0, dDecDeg: 5 },
+  { name: "ERIDANUS", stars: ["alperi", "beteri", "gameri", "theeri", "zeteri", "tau2eri"], dRaDeg: 0, dDecDeg: 6 },
+  { name: "LEPUS", stars: ["alplep", "betlep", "gamlep", "epslep"], dRaDeg: 0, dDecDeg: -6 },
+  { name: "CANCER", stars: ["iotcnc", "gamcnc", "delcnc", "alpcnc", "betcnc"], dRaDeg: 0, dDecDeg: -6 },
+  { name: "HYDRA", stars: ["alphyd", "lamhyd", "nuhyd", "xihyd", "gamhyd"], dRaDeg: 0, dDecDeg: 6 },
+  { name: "SEXTANS", stars: ["alpsex", "betsex", "gamsex"], dRaDeg: 0, dDecDeg: 5 },
+  { name: "LEO MINOR", stars: ["lmi46", "betlmi", "lmi21"], dRaDeg: 0, dDecDeg: -5 },
+  { name: "CRATER", stars: ["delcrt", "gamcrt", "alpcrt", "betcrt"], dRaDeg: 0, dDecDeg: 5 },
+  { name: "CORVUS", stars: ["gamcrv", "betcrv", "delcrv", "epscrv", "alpcrv"], dRaDeg: 0, dDecDeg: 6 },
+  { name: "COMA BERENICES", stars: ["betcom", "gamcom", "alpcom"], dRaDeg: 0, dDecDeg: -6 },
+  { name: "CANES VENATICI", stars: ["alpcvn", "betcvn"], dRaDeg: 0, dDecDeg: 5 },
+  { name: "LYNX", stars: ["alplyn", "lyn31", "lyn38"], dRaDeg: 0, dDecDeg: 5 },
+  { name: "CAMELOPARDALIS", stars: ["gamcam", "alpcam", "betcam"], dRaDeg: 0, dDecDeg: -7 },
+  { name: "OPHIUCHUS", stars: ["alpoph", "betoph", "deloph", "zetoph", "etaoph"], dRaDeg: 0, dDecDeg: 7 },
+  { name: "SERPENS", stars: ["alpser", "betser", "gamser", "etaser", "theser"], dRaDeg: -14, dDecDeg: 8 },
+  { name: "SCUTUM", stars: ["alpsct", "betsct", "zetsct"], dRaDeg: 0, dDecDeg: -5 },
+  { name: "SAGITTA", stars: ["gamsge", "delsge", "alpsge"], dRaDeg: 0, dDecDeg: 6 },
+  { name: "VULPECULA", stars: ["alpvul", "vul23"], dRaDeg: 5, dDecDeg: -8 },
+  { name: "DELPHINUS", stars: ["alpdel", "betdel", "gamdel", "epsdel"], dRaDeg: 0, dDecDeg: 5 },
+  { name: "EQUULEUS", stars: ["alpequ", "betequ", "delequ"], dRaDeg: 0, dDecDeg: -5 },
+  { name: "LACERTA", stars: ["alplac", "betlac", "lac1"], dRaDeg: 0, dDecDeg: -6 },
+  { name: "MONOCEROS", stars: ["betmon", "delmon", "alpmon", "gammon"], dRaDeg: 0, dDecDeg: -6 },
+  { name: "COLUMBA", stars: ["alpcol", "betcol", "gamcol", "delcol"], dRaDeg: 0, dDecDeg: -6 },
+  { name: "PUPPIS", stars: ["zetpup", "pipup", "rhopup", "sigpup"], dRaDeg: 0, dDecDeg: 6 },
+  { name: "VELA", stars: ["gamvel", "delvel", "lamvel", "muvel"], dRaDeg: 0, dDecDeg: 6 },
+  { name: "PYXIS", stars: ["alppyx", "betpyx", "gampyx"], dRaDeg: 0, dDecDeg: 5 },
+  { name: "ANTLIA", stars: ["epsant", "alpant", "etaant", "iotant"], dRaDeg: 0, dDecDeg: -6 },
+  { name: "LUPUS", stars: ["alplup", "betlup", "gamlup", "epslup"], dRaDeg: 0, dDecDeg: 5 },
+  { name: "ARA", stars: ["etaara", "zetara", "epsara", "betara", "gamara", "alpara"], dRaDeg: 0, dDecDeg: 5 },
+  { name: "NORMA", stars: ["gamnor", "epsnor", "delnor"], dRaDeg: 0, dDecDeg: 5 },
+  { name: "CORONA AUSTRALIS", stars: ["epscra", "gamcra", "alpcra", "betcra", "delcra"], dRaDeg: 0, dDecDeg: -6 },
+  { name: "TELESCOPIUM", stars: ["alptel", "zettel", "epstel"], dRaDeg: 0, dDecDeg: -6 },
+  { name: "GRUS", stars: ["alpgru", "betgru", "gamgru", "delgru"], dRaDeg: 0, dDecDeg: 4 },
+  { name: "PHOENIX", stars: ["alpphe", "betphe", "gamphe"], dRaDeg: 0, dDecDeg: 5 },
+  { name: "SCULPTOR", stars: ["alpscl", "betscl", "gamscl"], dRaDeg: 0, dDecDeg: -6 },
+  { name: "FORNAX", stars: ["alpfor", "betfor", "nufor"], dRaDeg: 0, dDecDeg: -5 },
+  { name: "CAELUM", stars: ["delcae", "alpcae", "betcae", "gamcae"], dRaDeg: 0, dDecDeg: -6 },
+  { name: "HOROLOGIUM", stars: ["alphor", "rhor", "iothor"], dRaDeg: 0, dDecDeg: -6 },
+  { name: "RETICULUM", stars: ["alpret", "betret", "zetret"], dRaDeg: 0, dDecDeg: -5 },
+  { name: "DORADO", stars: ["alpdor", "betdor", "gamdor"], dRaDeg: 0, dDecDeg: -6 },
+  { name: "PICTOR", stars: ["alppic", "betpic", "gampic"], dRaDeg: 4, dDecDeg: -6 },
+  { name: "MENSA", stars: ["alpmen", "betmen", "gammen"], dRaDeg: 0, dDecDeg: 5 },
+  { name: "VOLANS", stars: ["betvol", "gamvol", "delvol"], dRaDeg: 0, dDecDeg: 5 },
+  { name: "MUSCA", stars: ["alpmus", "betmus", "gammus", "lammus"], dRaDeg: 0, dDecDeg: -5 },
+  { name: "CIRCINUS", stars: ["alpcir", "betcir", "gamcir"], dRaDeg: 0, dDecDeg: 5 },
+  { name: "TRIANGULUM AUSTRALE", stars: ["alptra", "bettra", "gamtra"], dRaDeg: 0, dDecDeg: 5 },
+  { name: "APUS", stars: ["alpaps", "betaps", "gamaps", "delaps"], dRaDeg: 0, dDecDeg: -5 },
+  { name: "CHAMAELEON", stars: ["alpcha", "delcha", "gamcha", "betcha"], dRaDeg: 0, dDecDeg: 5 },
+  { name: "HYDRUS", stars: ["bethyi", "alphyi", "gamhyi"], dRaDeg: 0, dDecDeg: 5 },
+  { name: "OCTANS", stars: ["nuoct", "betoct", "sigoct"], dRaDeg: 0, dDecDeg: 6 },
+  { name: "INDUS", stars: ["alpind", "betind", "delind"], dRaDeg: 0, dDecDeg: 5 },
+  { name: "PAVO", stars: ["alppav", "betpav", "delpav"], dRaDeg: 0, dDecDeg: 6 },
+  { name: "TUCANA", stars: ["alptuc", "bettuc", "gamtuc"], dRaDeg: 0, dDecDeg: 5 },
+  { name: "MICROSCOPIUM", stars: ["gammic", "alpmic", "epsmic"], dRaDeg: 0, dDecDeg: -5 },
+  // The Andromeda Galaxy: no stick figure — the label rides the
+  // galaxy's own RA/Dec (0h 42m 44s, +41° 16′), set just south of
+  // the photograph composited into the sky at that direction.
+  { name: "ANDROMEDA GALAXY", stars: [], raDeg: 10.679, decDeg: 41.269, dRaDeg: 0, dDecDeg: -6 },
 ];
 
 /** Unit direction for an RA/Dec, in the same frame skyTexture paints
@@ -1924,20 +2443,30 @@ export class ExplorerEngine {
     // direction and nudged clear of its stars. Hidden until map
     // mode; updateMapMarkers positions them each frame.
     for (const label of CONSTELLATION_LABELS) {
-      const centroid = new THREE.Vector3();
-      for (const key of label.stars) {
-        const star = SKY_STARS[key];
-        if (star) centroid.add(skyDirection(star[0] * 15, star[1]));
+      // A label with named stars rides their centroid; a bare
+      // RA/Dec label (the Andromeda Galaxy) rides that direction.
+      let dir: THREE.Vector3;
+      if (label.raDeg !== undefined && label.decDeg !== undefined) {
+        dir = skyDirection(
+          label.raDeg + label.dRaDeg,
+          label.decDeg + label.dDecDeg,
+        );
+      } else {
+        const centroid = new THREE.Vector3();
+        for (const key of label.stars) {
+          const star = SKY_STARS[key];
+          if (star) centroid.add(skyDirection(star[0] * 15, star[1]));
+        }
+        if (centroid.lengthSq() < 0.01) continue;
+        centroid.normalize();
+        const dec = Math.asin(THREE.MathUtils.clamp(centroid.y, -1, 1));
+        let ra = Math.atan2(-centroid.z, centroid.x);
+        if (ra < 0) ra += Math.PI * 2;
+        dir = skyDirection(
+          (ra * 180) / Math.PI + label.dRaDeg,
+          (dec * 180) / Math.PI + label.dDecDeg,
+        );
       }
-      if (centroid.lengthSq() < 0.01) continue;
-      centroid.normalize();
-      const dec = Math.asin(THREE.MathUtils.clamp(centroid.y, -1, 1));
-      let ra = Math.atan2(-centroid.z, centroid.x);
-      if (ra < 0) ra += Math.PI * 2;
-      const dir = skyDirection(
-        (ra * 180) / Math.PI + label.dRaDeg,
-        (dec * 180) / Math.PI + label.dDecDeg,
-      );
       const { sprite, aspect } = constellationLabelSprite(label.name);
       // Constant on-screen size: the labels ride 80M from the camera
       // (see updateMapMarkers), so this scale is set once — the word
