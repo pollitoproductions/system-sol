@@ -452,7 +452,11 @@ function discTexture(inner: string, outer: string): THREE.Texture {
 // galactic plane (north galactic pole RA 192.86°, Dec +27.13°). One
 // thing in the sky is not painted: the Andromeda Galaxy is a real
 // photograph, composited in at its true place when it loads (see the
-// end of skyTexture). Generated once on a canvas at startup.
+// end of skyTexture). Painted on a canvas at startup — twice, in
+// fact: once with the stick figures and once without, so the map's
+// constellations toggle can swap the whole figures (lines and name
+// labels together) off and on; a fixed-seed RNG inside skyTexture
+// keeps the two paintings otherwise pixel-identical.
 //
 // Canvas mapping (matches three.js equirect sampling of a direction
 // d = (cosDec·cosRA, sinDec, −cosDec·sinRA)): x = (0.5 − RA/360°)·W,
@@ -1088,10 +1092,23 @@ const SKY_LINES: [string, string][] = [
 const ANDROMEDA_PHOTO_URL =
   "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/Andromeda_Galaxy_%28with_h-alpha%29.jpg/960px-Andromeda_Galaxy_%28with_h-alpha%29.jpg";
 
-function skyTexture(): THREE.Texture {
+function skyTexture(withFigures: boolean): THREE.Texture {
   const W = 4096;
   const H = 2048;
   const { c, g } = makeCanvas(W, H);
+  // A fixed-seed RNG stands in for Math.random throughout: the sky
+  // is painted twice at startup — once with the constellation stick
+  // figures, once without, for the map's constellations toggle —
+  // and the two paintings must differ ONLY in the figures: same
+  // Milky Way, same field stars, same bright-star tints, so
+  // flipping the toggle never reshuffles the sky itself. The
+  // figure pass below draws no random numbers, so skipping it
+  // leaves every later draw at the same place in the sequence.
+  let rngState = 0x9e3779b9;
+  const random = () => {
+    rngState = (rngState * 1664525 + 1013904223) >>> 0;
+    return rngState / 4294967296;
+  };
   // Near-black deep-space base, a whisper of blue at the equator.
   const base = g.createLinearGradient(0, 0, 0, H);
   base.addColorStop(0, "#010208");
@@ -1150,23 +1167,30 @@ function skyTexture(): THREE.Texture {
   // plus a few very soft glow blobs along it. Deliberately faint.
   const ngp = dirOf(192.86, 27.13);
   const gauss = () =>
-    (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+    (random() + random() + random() - 1.5) / 1.5;
   let placed = 0;
   let guard = 0;
   const v = new THREE.Vector3();
   while (placed < 6500 && guard++ < 60000) {
-    v.randomDirection();
+    // A uniform random direction from the seeded RNG, NOT
+    // v.randomDirection(): three.js draws that from Math.random,
+    // which would leave the Milky Way speckle different between
+    // the figured and bare paintings.
+    const vz = random() * 2 - 1;
+    const vPhi = random() * Math.PI * 2;
+    const vRad = Math.sqrt(Math.max(0, 1 - vz * vz));
+    v.set(vRad * Math.cos(vPhi), vz, vRad * Math.sin(vPhi));
     const b = Math.asin(THREE.MathUtils.clamp(v.dot(ngp), -1, 1));
-    if (Math.random() > Math.exp(-((b / 0.13) ** 2))) continue;
+    if (random() > Math.exp(-((b / 0.13) ** 2))) continue;
     const [ra, dec] = raDecOf(v);
     const [x, y] = xy(ra, dec);
-    drawStar(x, y, 2 + Math.random() * 3, 0.03 + Math.random() * 0.05, Math.random() < 0.7 ? 1 : 2);
+    drawStar(x, y, 2 + random() * 3, 0.03 + random() * 0.05, random() < 0.7 ? 1 : 2);
     placed++;
   }
   const uAxis = new THREE.Vector3().crossVectors(ngp, new THREE.Vector3(0, 1, 0)).normalize();
   const vAxis = new THREE.Vector3().crossVectors(ngp, uAxis).normalize();
   for (let i = 0; i < 16; i++) {
-    const l = Math.random() * Math.PI * 2;
+    const l = random() * Math.PI * 2;
     const d = uAxis
       .clone()
       .multiplyScalar(Math.cos(l))
@@ -1175,8 +1199,8 @@ function skyTexture(): THREE.Texture {
       .normalize();
     const [ra, dec] = raDecOf(d);
     const [x, y] = xy(ra, dec);
-    const r = 110 + Math.random() * 170;
-    const warm = Math.random() < 0.4;
+    const r = 110 + random() * 170;
+    const warm = random() < 0.4;
     for (const ox of [-W, 0, W]) {
       const grad = g.createRadialGradient(x + ox, y, 0, x + ox, y, r);
       grad.addColorStop(
@@ -1191,49 +1215,57 @@ function skyTexture(): THREE.Texture {
 
   // Field stars: uniform over the sphere, mostly faint.
   for (let i = 0; i < 4200; i++) {
-    const ra = Math.random() * 360;
-    const dec = (Math.asin(Math.random() * 2 - 1) * 180) / Math.PI;
+    const ra = random() * 360;
+    const dec = (Math.asin(random() * 2 - 1) * 180) / Math.PI;
     const [x, y] = xy(ra, dec);
-    const r = Math.random();
+    const r = random();
     const px = r < 0.88 ? 3 : r < 0.98 ? 5 : 8;
-    const alpha = 0.25 + Math.random() * 0.55;
-    const tint = Math.random() < 0.55 ? 0 : Math.random() < 0.6 ? 1 : 2;
+    const alpha = 0.25 + random() * 0.55;
+    const tint = random() < 0.55 ? 0 : random() < 0.6 ? 1 : 2;
     drawStar(x, y, px, alpha, tint);
   }
 
   // Constellation stick figures: hairlines under the bright stars.
-  const pos = new Map<string, [number, number]>();
-  for (const [key, star] of Object.entries(SKY_STARS)) {
-    pos.set(key, xy(star[0] * 15, star[1]));
-  }
-  g.strokeStyle = "rgba(155,190,235,0.16)";
-  g.lineWidth = 2;
-  g.beginPath();
-  for (const [a, b] of SKY_LINES) {
-    const pa = pos.get(a);
-    const pb = pos.get(b);
-    if (!pa || !pb) continue;
-    // Take the short way around the cylinder: a segment whose ends sit
-    // on opposite sides of the RA seam (the Big Dipper's bowl corner,
-    // Megrez, sits just past it) must step across the edge, not streak
-    // the full width of the texture — a full-width line wraps the
-    // whole sky and reads as a phantom orbit ring hanging off the
-    // ecliptic. Unwrap the far end next to the near one; the ±W
-    // copies below keep the segment visible at the texture's edges.
-    let bx = pb[0];
-    if (bx - pa[0] > W / 2) bx -= W;
-    else if (bx - pa[0] < -W / 2) bx += W;
-    for (const ox of [-W, 0, W]) {
-      g.moveTo(pa[0] + ox, pa[1]);
-      g.lineTo(bx + ox, pb[1]);
+  // Only the withFigures painting gets them: in the bare painting
+  // the figures are gone along with the name labels, so the map's
+  // constellations toggle off leaves a plain starfield. The bright
+  // stars themselves are painted either way (next pass) — they are
+  // stars, and the sky keeps them with or without the lines that
+  // join them into figures.
+  if (withFigures) {
+    const pos = new Map<string, [number, number]>();
+    for (const [key, star] of Object.entries(SKY_STARS)) {
+      pos.set(key, xy(star[0] * 15, star[1]));
     }
+    g.strokeStyle = "rgba(155,190,235,0.16)";
+    g.lineWidth = 2;
+    g.beginPath();
+    for (const [a, b] of SKY_LINES) {
+      const pa = pos.get(a);
+      const pb = pos.get(b);
+      if (!pa || !pb) continue;
+      // Take the short way around the cylinder: a segment whose ends sit
+      // on opposite sides of the RA seam (the Big Dipper's bowl corner,
+      // Megrez, sits just past it) must step across the edge, not streak
+      // the full width of the texture — a full-width line wraps the
+      // whole sky and reads as a phantom orbit ring hanging off the
+      // ecliptic. Unwrap the far end next to the near one; the ±W
+      // copies below keep the segment visible at the texture's edges.
+      let bx = pb[0];
+      if (bx - pa[0] > W / 2) bx -= W;
+      else if (bx - pa[0] < -W / 2) bx += W;
+      for (const ox of [-W, 0, W]) {
+        g.moveTo(pa[0] + ox, pa[1]);
+        g.lineTo(bx + ox, pb[1]);
+      }
+    }
+    g.stroke();
   }
-  g.stroke();
 
   // The bright stars themselves: glow sprite + a hard little core.
   for (const star of Object.values(SKY_STARS)) {
     const [x, y] = xy(star[0] * 15, star[1]);
-    const tint = star[0] === 6.752 ? 1 : Math.random() < 0.6 ? 0 : Math.random() < 0.55 ? 1 : 2;
+    const tint = star[0] === 6.752 ? 1 : random() < 0.6 ? 0 : random() < 0.55 ? 1 : 2;
     drawStar(x, y, 12 + star[2] * 9, 0.95, tint);
     g.fillStyle = "rgba(255,255,255,0.95)";
     for (const ox of [-W, 0, W]) {
@@ -2143,6 +2175,20 @@ export class ExplorerEngine {
    *  at a fixed distance from the map camera along that direction,
    *  so a name stays on its stars wherever the camera roams. */
   private mapConstellationLabels: { sprite: THREE.Sprite; dir: THREE.Vector3 }[] = [];
+  /** Whether the map shows the constellations at all: the player's
+   *  toggle in the SYSTEM MAP panel (on by default). It governs the
+   *  whole figures, not just their names: updateMapMarkers honours
+   *  it alongside map mode, hiding the label sprites AND swapping
+   *  the background to the figureless sky painting, so turning it
+   *  off leaves the map's sky a plain starfield until it's back
+   *  on. Outside the map the figured sky always shows. */
+  private showConstellations = true;
+  /** The two sky paintings (see skyTexture): with the stick
+   *  figures and bare. buildScene paints both and starts on the
+   *  figured one; updateMapMarkers swaps the scene background
+   *  between them as the map and the toggle demand. */
+  private skyWithFigures!: THREE.Texture;
+  private skyBare!: THREE.Texture;
   /** A soft glow halo riding each world, map mode only: at system
    *  range it makes every world a findable glowing node, up close
    *  it sits as a halo just wider than the world itself. Sized per
@@ -2435,8 +2481,13 @@ export class ExplorerEngine {
     // The sky: a painted star texture — the real constellations at
     // their real places, a faint Milky Way, thousands of field stars
     // (see skyTexture). It replaces the old points shells, which were
-    // so small at this scale the sky read as plain black.
-    scene.background = skyTexture();
+    // so small at this scale the sky read as plain black. Painted
+    // twice — figured and bare — so the map's constellations toggle
+    // can hide the stick figures as well as the names (the swap
+    // itself happens per frame in updateMapMarkers).
+    this.skyWithFigures = skyTexture(true);
+    this.skyBare = skyTexture(false);
+    scene.background = this.skyWithFigures;
 
     // Constellation name labels for the map (see CONSTELLATION_LABELS
     // above): one sprite per figure, aimed at the figure's centroid
@@ -4017,6 +4068,18 @@ export class ExplorerEngine {
     // on in map mode, off everywhere else, sized like the other
     // marks so a world reads as a glowing node at any zoom.
     this.mapGrid.visible = inMap;
+    // The constellations themselves: map only, and only while the
+    // player's toggle is on. The names are sprites (below), but the
+    // stick figures are painted INTO the sky texture, so hiding the
+    // whole figures means swapping the background to the bare
+    // painting — same stars, no lines. Flight always gets the
+    // figured sky, whatever the toggle says: the toggle lives in
+    // the map panel and governs the map.
+    const skyWanted =
+      inMap && !this.showConstellations ? this.skyBare : this.skyWithFigures;
+    if (this.scene.background !== skyWanted) {
+      this.scene.background = skyWanted;
+    }
     // Constellation names: map only, ridden at a fixed 80M from the
     // camera along each figure's direction so they stay registered
     // on the painted sky (a background texture has no parallax to
@@ -4024,8 +4087,8 @@ export class ExplorerEngine {
     // camera's 112M far plane yet beyond everything in the system,
     // so the names read as sky, behind the worlds.
     for (const { sprite, dir } of this.mapConstellationLabels) {
-      sprite.visible = inMap;
-      if (inMap) {
+      sprite.visible = inMap && this.showConstellations;
+      if (sprite.visible) {
         sprite.position.copy(this.mapCam.position).addScaledVector(dir, 80000000);
       }
     }
@@ -4347,6 +4410,14 @@ export class ExplorerEngine {
    * controls' own distance limits, so a step at the closest floor
    * or at whole-system range is a no-op rather than a jump.
    */
+  /** The SYSTEM MAP panel's constellation toggle: show or hide the
+   *  whole constellations in the map — the stick figures (by way of
+   *  the background swap) as well as the name labels. Takes effect
+   *  on the next frame's updateMapMarkers. */
+  setShowConstellations(on: boolean) {
+    this.showConstellations = on;
+  }
+
   zoomMapStep(dir: "in" | "out") {
     if (this.mode !== "map") return;
     const offset = this.mapCam.position.clone().sub(this.controls.target);

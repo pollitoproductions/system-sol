@@ -337,6 +337,7 @@ export function App() {
 
   const [started, setStarted] = useState(false);
   const [mode, setMode] = useState<UiMode>("flight");
+  const [constellationsOn, setConstellationsOn] = useState(true);
   const [proximity, setProximity] = useState<ProximityInfo | null>(null);
   const [orbitInfo, setOrbitInfo] = useState<{ available: BodyDef | null; captured: BodyDef | null }>({
     available: null,
@@ -1462,6 +1463,23 @@ export function App() {
                   className="min-h-8 border border-[#22314d] px-2.5 py-1 font-mono text-[12px] font-bold tracking-widest text-[#c6d2e4]"
                 >
                   ⌖ RECENTER
+                </button>
+                <button
+                  type="button"
+                  aria-label="Toggle constellations on the map"
+                  aria-pressed={constellationsOn}
+                  onClick={() => {
+                    const next = !constellationsOn;
+                    setConstellationsOn(next);
+                    eng()?.setShowConstellations(next);
+                  }}
+                  className={`min-h-8 border px-2.5 py-1 font-mono text-[12px] font-bold tracking-widest ${
+                    constellationsOn
+                      ? "border-[#6fd8e7] text-[#6fd8e7]"
+                      : "border-[#22314d] text-[#8fa3bf]"
+                  }`}
+                >
+                  ✦ CONSTELLATIONS {constellationsOn ? "ON" : "OFF"}
                 </button>
               </div>
             </div>
