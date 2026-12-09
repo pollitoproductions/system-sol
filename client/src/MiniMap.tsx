@@ -44,6 +44,7 @@ export function MiniMap({
     scene.add(sun);
 
     const dots = new Map<string, THREE.Mesh>();
+    const dotRadius = new Map<string, number>();
     const ringMat = new THREE.LineBasicMaterial({ color: 0x2c4a66, transparent: true, opacity: 0.6 });
     for (const def of BODIES) {
       if (!def.parent) {
@@ -59,12 +60,27 @@ export function MiniMap({
         }
         scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), ringMat));
       }
+      const radius = Math.max(88000, 88000 * Math.pow(def.radiusEarth, 0.62)) * (def.sizeScale ?? 1);
       const dot = new THREE.Mesh(
-        new THREE.SphereGeometry(Math.max(88000, 88000 * Math.pow(def.radiusEarth, 0.62)) * (def.sizeScale ?? 1), 12, 10),
+        new THREE.SphereGeometry(radius, 12, 10),
         new THREE.MeshBasicMaterial({ color: def.color }),
       );
       scene.add(dot);
       dots.set(def.id, dot);
+      dotRadius.set(def.id, radius);
+    }
+    // Moon families, innermost first: the frame loop below fans
+    // each family out beside its planet so no moon dot hides
+    // inside its planet's much bigger dot.
+    const moonFamilies = new Map<string, typeof BODIES>();
+    for (const def of BODIES) {
+      if (!def.parent) continue;
+      const list = moonFamilies.get(def.parent) ?? [];
+      list.push(def);
+      moonFamilies.set(def.parent, list);
+    }
+    for (const list of moonFamilies.values()) {
+      list.sort((a, b) => a.au - b.au);
     }
     // Your blip is the ship itself — the real shuttle model, flattened
     // (shipModel.buildShipMapMark) — not a dot and not the plain cone
@@ -124,6 +140,40 @@ export function MiniMap({
           const dot = dots.get(def.id);
           if (p && dot) dot.position.copy(p);
         }
+        // Give every moon a little room beside its planet, the
+        // same treatment as the full map (spreadMapMoons in the
+        // engine): the dots are drawn far bigger than true scale,
+        // so at true separations the small moons sit INSIDE their
+        // planet's dot — Saturn's dot alone is wider than Mimas's
+        // whole orbit. Each moon is nudged out along its own
+        // bearing from the planet, innermost first, until its dot
+        // clears the planet's edge (and the moon inside it) with a
+        // small gap to spare. Dots are re-placed from the engine
+        // every frame, so the nudge never accumulates.
+        for (const [parentId, moons] of moonFamilies) {
+          const parentDot = dots.get(parentId);
+          if (!parentDot) continue;
+          let edge = dotRadius.get(parentId) ?? 0;
+          for (const moonDef of moons) {
+            const dot = dots.get(moonDef.id);
+            if (!dot) continue;
+            const mr = dotRadius.get(moonDef.id) ?? 0;
+            const dx = dot.position.x - parentDot.position.x;
+            const dy = dot.position.y - parentDot.position.y;
+            const dz = dot.position.z - parentDot.position.z;
+            const d = Math.hypot(dx, dy, dz);
+            if (d < 1e-3) continue;
+            const sep = Math.max(d, edge + mr * 0.5 + mr);
+            if (sep > d) {
+              dot.position.set(
+                parentDot.position.x + (dx / d) * sep,
+                parentDot.position.y + (dy / d) * sep,
+                parentDot.position.z + (dz / d) * sep,
+              );
+            }
+            edge = sep + mr;
+          }
+        }
         const sp = engine.shipPosition();
         shipMark.position.copy(sp);
         // Point the ship along the horizontal direction of travel.
@@ -140,7 +190,9 @@ export function MiniMap({
         // glance among eleven still dots.
         shipMark.scale.setScalar(1 + 0.18 * Math.sin(performance.now() / 280));
         if (targetId) {
-          const tp = engine.bodyPosition(targetId);
+          // The ring circles the dot as DRAWN — a targeted moon's
+          // dot may have been nudged out beside its planet above.
+          const tp = dots.get(targetId)?.position ?? engine.bodyPosition(targetId);
           if (tp) {
             targetRing.position.copy(tp);
             targetRing.visible = true;

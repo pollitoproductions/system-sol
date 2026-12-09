@@ -4144,6 +4144,72 @@ export class ExplorerEngine {
   }
 
   /**
+   * Give every moon room beside its planet on the map. The map
+   * exaggerates the planets (mapBodyRadius) but leaves the moons
+   * riding at their true separations, so at system range the drawn
+   * planet outgrows the gap: Saturn's disc — and its rings, which
+   * reach 2.4 drawn radii — swallows even Titan whole, and Mars's
+   * disc touches Phobos. So on the map only, each moon is drawn at
+   * the greater of its true separation and the distance that clears
+   * its planet's drawn edge (rings included for Saturn), its own
+   * drawn radius, and a small breathing gap — just enough that no
+   * moon is swallowed or touching, no more: the map is a chart, not
+   * a scale model, and the player asked for a little space, not a
+   * respaced system. Moons of one planet are placed innermost
+   * first, each also clearing the moon inside it, so a family fans
+   * out in its true order instead of piling onto one ring. The
+   * nudge is along the moon's own direction from its planet, so it
+   * stays on its own bearing; and it lives only in the map —
+   * placeBodies re-derives every position from the orbital angles
+   * each frame, so flight never sees it.
+   */
+  private spreadMapMoons() {
+    const drawn = new Map<string, number>();
+    for (const node of this.nodes.values()) {
+      drawn.set(
+        node.def.id,
+        this.mapBodyRadius(node, this.mapCam.position.distanceTo(node.group.position)),
+      );
+    }
+    const byParent = new Map<string, BodyNode[]>();
+    for (const node of this.nodes.values()) {
+      if (!node.parentNode) continue;
+      const list = byParent.get(node.parentNode.def.id) ?? [];
+      list.push(node);
+      byParent.set(node.parentNode.def.id, list);
+    }
+    const dir = new THREE.Vector3();
+    for (const [parentId, moons] of byParent) {
+      const parent = this.nodes.get(parentId);
+      if (!parent) continue;
+      // The edge a moon must clear: the planet's drawn disc, and
+      // for Saturn the rings too — they are drawn geometry at
+      // 2.4 radii (buildScene), and a moon inside them is hidden
+      // behind the ring strip even where the disc itself ends.
+      let edge = (drawn.get(parentId) ?? displayRadius(parent.def)) * (parentId === "saturn" ? 2.4 : 1);
+      moons.sort((a, b) => a.orbitR - b.orbitR);
+      for (const moon of moons) {
+        const moonR = drawn.get(moon.def.id) ?? displayRadius(moon.def);
+        const camDist = this.mapCam.position.distanceTo(moon.group.position);
+        // A little space, not a lot: half the moon's own drawn
+        // radius, or a couple of pixels of view height, whichever
+        // is bigger — enough to read as a gap at any zoom.
+        const gap = Math.max(moonR * 0.5, camDist * 0.0016);
+        dir.copy(moon.group.position).sub(parent.group.position);
+        const trueSep = dir.length();
+        if (trueSep < 1e-6) continue;
+        const sep = Math.max(trueSep, edge + gap + moonR);
+        if (sep > trueSep) {
+          moon.group.position
+            .copy(parent.group.position)
+            .addScaledVector(dir.normalize(), sep);
+        }
+        edge = sep + moonR;
+      }
+    }
+  }
+
+  /**
    * Feed the full-map markers (built in buildScene): the blinking
    * ring on the targeted world, the course line, and your ship's
    * mark. Map mode only — every other mode hides all three, so the
@@ -4183,6 +4249,11 @@ export class ExplorerEngine {
         sprite.position.copy(this.mapCam.position).addScaledVector(dir, 80000000);
       }
     }
+    // Moons get their breathing room first (map only), so the
+    // scaling below — and the target ring and picking, which read
+    // the same group positions — all work from the places the
+    // moons are actually drawn at.
+    if (inMap) this.spreadMapMoons();
     for (const node of this.nodes.values()) {
       const halo = this.mapHalos.get(node.def.id);
       if (!halo) continue;
