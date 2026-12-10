@@ -5,16 +5,17 @@
 // beside the page: the texture package Brant uploaded to the repo's
 // docs/textures/ folder (package gathered Dec 9, 2026; per-file
 // provenance and sources are in the package MANIFEST and in
-// DATA-PLAN.md). The files are NOT imported by the code: an import
-// would make the bundler rename each one with a content hash into
-// assets/, and the game would look for those hashed names instead
-// of the textures/ folder that is already uploaded. Instead the
-// source images live in client/textures/ and client/build.mjs
-// copies that folder into the built site verbatim — same filenames,
-// no hashing — so the built page and the repo's docs/ folder hold
-// exactly the same textures/ folder. Nothing is fetched from the
-// web at runtime: no Solar System Scope / Omnilude / Björn Jónsson
-// hosts, no images.weserv.nl cache, no Wikimedia hotlinks.
+// DATA-PLAN.md). The source images live in client/textures/ and
+// client/build.mjs copies that folder into the built site verbatim
+// — same filenames, no hashing — so the built page and the repo's
+// docs/ folder hold exactly the same textures/ folder, and the
+// stable path is what the game asks for first. (Each file is also
+// imported further down, purely as a fallback for a host that
+// cannot serve the folder — see the preview-fallback note there;
+// the hashed bundled names never replace the stable paths.)
+// Nothing is fetched from the web at runtime: no Solar System
+// Scope / Omnilude / Björn Jónsson hosts, no images.weserv.nl
+// cache, no Wikimedia hotlinks.
 //
 // Two exceptions, both deliberate:
 //   - ICE_TEXTURE still ships packed below as a base64 data URI:
@@ -27,6 +28,138 @@
 //     h-alpha version (andromeda-h-alpha-3000.jpg), but that swap
 //     is Brant's call and still open, so it stays out — it is not
 //     in client/textures/ and nothing here points at it.
+
+// Preview fallback (Dec 10, 2026): the Muse artifact preview only
+// serves files the bundler itself emits — its manifest covers
+// index.html and assets/*, never the textures/ folder build.mjs
+// copies into dist/ afterwards — so there every textures/* request
+// is blocked client-side (net::ERR_BLOCKED_BY_CLIENT) and the
+// planets fall back to their flat painted colours, while the same
+// build on the GitHub live site (which serves the whole docs/
+// folder) loads the photographs fine. To make the preview show the
+// photos too, each file is ALSO imported below: an import makes the
+// bundler emit its own copy under assets/ with a content hash in
+// the name, and that copy IS in the preview's manifest. The stable
+// textures/<filename> path stays the primary source everywhere —
+// the live site loads exactly as before — and the loaders (see
+// loadPhotoTexture, and the Andromeda <img> in engine.ts) retry
+// with the bundled copy only when the stable path errors. The
+// bundled copies are the same bytes; nothing is fetched from the
+// web either way.
+
+import * as THREE from "three";
+
+import andromedaBundled from "../textures/andromeda.jpg";
+import barkBundled from "../textures/ground-bark.jpg";
+import bennuBundled from "../textures/bennu.jpg";
+import callistoBundled from "../textures/callisto.jpg";
+import ceresBundled from "../textures/ceres.jpg";
+import charonBundled from "../textures/charon.jpg";
+import deimosBundled from "../textures/deimos.jpg";
+import earthBundled from "../textures/earth-day.jpg";
+import earthCloudsBundled from "../textures/earth-clouds.jpg";
+import enceladusBundled from "../textures/enceladus.jpg";
+import erosBundled from "../textures/eros.jpg";
+import europaBundled from "../textures/europa.jpg";
+import foliageBundled from "../textures/ground-foliage.jpg";
+import ganymedeBundled from "../textures/ganymede.jpg";
+import grassBundled from "../textures/ground-grass.jpg";
+import iapetusBundled from "../textures/iapetus.jpg";
+import ioBundled from "../textures/io.jpg";
+import jupiterBundled from "../textures/jupiter.jpg";
+import marsBundled from "../textures/mars.jpg";
+import mercuryBundled from "../textures/mercury.jpg";
+import mimasBundled from "../textures/mimas.jpg";
+import moonBundled from "../textures/moon.jpg";
+import neptuneBundled from "../textures/neptune.jpg";
+import phobosBundled from "../textures/phobos.jpg";
+import plutoBundled from "../textures/pluto.jpg";
+import rockBundled from "../textures/ground-rock.jpg";
+import ryuguBundled from "../textures/ryugu.jpg";
+import saturnBundled from "../textures/saturn.jpg";
+import saturnRingsBundled from "../textures/saturn-rings.png";
+import shipRockBundled from "../textures/rock-generation-ship.jpg";
+import sunBundled from "../textures/sun.jpg";
+import titanBundled from "../textures/titan.jpg";
+import tritonBundled from "../textures/triton.jpg";
+import uranusBundled from "../textures/uranus.jpg";
+import venusBundled from "../textures/venus.jpg";
+import vestaBundled from "../textures/vesta.jpg";
+import waterBundled from "../textures/ground-water.jpg";
+
+/** Bundled-copy URL for each stable texture path (see the preview
+ *  fallback note above), keyed by the path itself. */
+const BUNDLED_TEXTURE_URLS: Record<string, string> = {
+  "textures/andromeda.jpg": andromedaBundled,
+  "textures/bennu.jpg": bennuBundled,
+  "textures/callisto.jpg": callistoBundled,
+  "textures/ceres.jpg": ceresBundled,
+  "textures/charon.jpg": charonBundled,
+  "textures/deimos.jpg": deimosBundled,
+  "textures/earth-clouds.jpg": earthCloudsBundled,
+  "textures/earth-day.jpg": earthBundled,
+  "textures/enceladus.jpg": enceladusBundled,
+  "textures/eros.jpg": erosBundled,
+  "textures/europa.jpg": europaBundled,
+  "textures/ganymede.jpg": ganymedeBundled,
+  "textures/ground-bark.jpg": barkBundled,
+  "textures/ground-foliage.jpg": foliageBundled,
+  "textures/ground-grass.jpg": grassBundled,
+  "textures/ground-rock.jpg": rockBundled,
+  "textures/ground-water.jpg": waterBundled,
+  "textures/iapetus.jpg": iapetusBundled,
+  "textures/io.jpg": ioBundled,
+  "textures/jupiter.jpg": jupiterBundled,
+  "textures/mars.jpg": marsBundled,
+  "textures/mercury.jpg": mercuryBundled,
+  "textures/mimas.jpg": mimasBundled,
+  "textures/moon.jpg": moonBundled,
+  "textures/neptune.jpg": neptuneBundled,
+  "textures/phobos.jpg": phobosBundled,
+  "textures/pluto.jpg": plutoBundled,
+  "textures/rock-generation-ship.jpg": shipRockBundled,
+  "textures/ryugu.jpg": ryuguBundled,
+  "textures/saturn-rings.png": saturnRingsBundled,
+  "textures/saturn.jpg": saturnBundled,
+  "textures/sun.jpg": sunBundled,
+  "textures/titan.jpg": titanBundled,
+  "textures/triton.jpg": tritonBundled,
+  "textures/uranus.jpg": uranusBundled,
+  "textures/venus.jpg": venusBundled,
+  "textures/vesta.jpg": vestaBundled,
+};
+
+/** The bundled copy of a stable texture path, for hosts that cannot
+ *  serve the textures/ folder (the Muse preview). Undefined for
+ *  anything that is not a folder photograph (e.g. ICE_TEXTURE's
+ *  data URI, which needs no fallback). */
+export function bundledTextureUrl(stablePath: string): string | undefined {
+  return BUNDLED_TEXTURE_URLS[stablePath];
+}
+
+/** Load a photograph texture by its stable path; if that load
+ *  errors — the Muse preview blocking textures/* — retry with the
+ *  bundled copy and swap its image into the returned texture, so
+ *  callers that configure or cache the texture object (surface
+ *  ground tiles, belt rocks) still end up with the photograph.
+ *  `onLoad` fires exactly once, with the returned texture, whichever
+ *  source delivered the image. */
+export function loadPhotoTexture(
+  url: string,
+  onLoad?: (tex: THREE.Texture) => void,
+): THREE.Texture {
+  const loader = new THREE.TextureLoader();
+  const tex = loader.load(url, onLoad, undefined, () => {
+    const bundled = BUNDLED_TEXTURE_URLS[url];
+    if (!bundled) return;
+    loader.load(bundled, (fallbackTex) => {
+      tex.image = fallbackTex.image;
+      tex.needsUpdate = true;
+      onLoad?.(tex);
+    });
+  });
+  return tex;
+}
 
 // Sphere photo maps (flight view), keyed by the names engine.ts uses.
 export const SUN_TEXTURE: string = "textures/sun.jpg";
