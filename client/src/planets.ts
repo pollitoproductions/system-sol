@@ -41,7 +41,9 @@ export interface BodyDef {
   /** Real shape for the bodies that aren't round: the engine
    *  deforms the drawn sphere into the body's true figure (see
    *  bodyGeometry in engine.ts) while the photo texture stays
-   *  wrapped on it. "eros" = the elongated peanut, "top" = the
+   *  wrapped on it. "eros" = the bent, lopsided figure NEAR
+   *  photographed (fat lobe, off-centre waist, tapering canoe end),
+   *  "top" = the
    *  spinning-top asteroids with an equatorial ridge (Bennu,
    *  Ryugu), "phobos" / "deimos" = the lumpy potatoes, "iapetus" =
    *  the walnut with its equatorial ridge, "vesta" = oblate with
@@ -261,7 +263,7 @@ export const BODIES: BodyDef[] = [
     shape: "eros",
     landable: true,
     startAngle: 2.2,
-    blurb: "The first asteroid ever orbited — a peanut of rock 34 km long, mapped end to end by NEAR Shoemaker.",
+    blurb: "The first asteroid ever orbited — a bent, lopsided rock 34 km long, one end fat and cratered, the other drawn out like a canoe, mapped end to end by NEAR Shoemaker.",
     discoveries: [
       {
         title: "First orbit, first landing",
@@ -269,7 +271,7 @@ export const BODIES: BodyDef[] = [
       },
       {
         title: "Himeros, the great saddle",
-        text: "Eros's largest feature is a vast depression about 10 km wide — a scoop taken out of the little world's side, on a body only 34 by 11 by 11 km in all.",
+        text: "Eros's largest feature is a vast depression about 10 km wide — a scoop taken out of the little world's arched side, on a body only 34 by 11 by 11 km in all. On the opposite face of the fat end sits Psyche, a crater 5.3 km wide — the largest true crater on the body, with smaller craters strung along its rim like a paw print.",
       },
     ],
   },

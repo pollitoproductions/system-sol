@@ -352,9 +352,11 @@ const displayRadius = (def: BodyDef) =>
  * sphere's vertices pushed into the body's real figure. The UVs
  * never move, so the real photo map stays wrapped on the new
  * shape. The figures, from the real dimensions:
- *  - eros: stretched toward its 34×11×11 km length, with a waist
- *    pinched into the middle and a fuller lobe at each end — the
- *    peanut figure, not a smooth ellipsoid.
+ *  - eros: the real NEAR figure, not a symmetric peanut — a short
+ *    fat lobe at one end, an off-centre waist, a long tapering
+ *    "canoe" at the other end, the whole axis bent like a banana,
+ *    with the Himeros saddle, the Psyche crater and Shoemaker
+ *    dented into their real faces.
  *  - top (Bennu, Ryugu): poles drawn in, a raised ridge around
  *    the equator — the spinning-top figure both rubble piles wear.
  *  - phobos: the 27×22×18 km triaxial potato, lumpy.
@@ -379,25 +381,129 @@ function bodyGeometry(def: BodyDef, r: number): THREE.BufferGeometry {
       (0.55 * Math.sin(2.7 * dx + 1.3) * Math.sin(2.2 * dy + 0.4) +
         0.45 * Math.sin(3.4 * dy + 2.1) * Math.sin(2.6 * dz + 0.9) +
         0.5 * Math.sin(3.1 * dz + 0.2) * Math.sin(2.4 * dx + 2.8));
+  // Eros, from the NEAR photographs (research notes, Dec 10): the
+  // silhouette's half-width as a fraction of the 11 km maximum,
+  // sampled along the long axis (t = −1 at the fat tip, +1 at the
+  // canoe tip). Fat lobe at full width for the first third, waist
+  // pinched to ~0.68 at t ≈ −0.36, then the long canoe tapering
+  // steadily to about half width at its tip.
+  const EROS_PROF_T = [-1, -0.92, -0.8, -0.68, -0.55, -0.44, -0.36, -0.28, -0.15, 0, 0.25, 0.5, 0.75, 0.9, 1];
+  const EROS_PROF_W = [0.3, 0.78, 0.95, 1, 0.965, 0.82, 0.685, 0.7, 0.83, 0.885, 0.815, 0.7, 0.565, 0.47, 0.3];
+  const erosProfile = (t: number): number => {
+    for (let j = 0; j < EROS_PROF_T.length - 1; j++) {
+      const t0 = EROS_PROF_T[j] ?? -1;
+      const t1 = EROS_PROF_T[j + 1] ?? 1;
+      if (t <= t1 || j === EROS_PROF_T.length - 2) {
+        const q = THREE.MathUtils.clamp((t - t0) / (t1 - t0), 0, 1);
+        const s = q * q * (3 - 2 * q);
+        const w0 = EROS_PROF_W[j] ?? 1;
+        const w1 = EROS_PROF_W[j + 1] ?? 1;
+        return w0 + (w1 - w0) * s;
+      }
+    }
+    return 1;
+  };
+  // A bowl crater with a raised rim, centred on unit direction c:
+  // the radial displacement (as a fraction of r) for a vertex whose
+  // unit direction is d, from the angular distance between them.
+  const craterDisp = (
+    d: THREE.Vector3,
+    c: THREE.Vector3,
+    angR: number,
+    depth: number,
+    rim: number,
+  ): number => {
+    const theta = Math.acos(THREE.MathUtils.clamp(d.dot(c), -1, 1));
+    if (theta > angR * 1.7) return 0;
+    let disp = 0;
+    if (theta < angR) {
+      disp -= depth * (0.5 + 0.5 * Math.cos(Math.PI * (theta / angR)));
+    }
+    const rimQ = (theta - angR) / (0.3 * angR);
+    disp += rim * Math.exp(-(rimQ * rimQ));
+    return disp;
+  };
+  // Eros feature centres as unit directions on the base sphere (the
+  // shaping is monotonic in direction, so a feature centred on a
+  // direction lands on the matching patch of the shaped body). The
+  // long axis is x — fat lobe at −x, canoe tapering to +x — and the
+  // banana bend below bows the middle toward +z, which makes +z the
+  // convex (arched) face and −z the concave face.
+  const erosFeatures =
+    def.shape === "eros"
+      ? {
+          // Himeros: the saddle, on the convex face at the waist.
+          saddle: new THREE.Vector3(-0.3, 0, 1).normalize(),
+          // Psyche: on the concave face of the fat lobe.
+          psyche: new THREE.Vector3(-0.6, 0.18, -0.78).normalize(),
+          psycheSisterA: new THREE.Vector3(-0.28, 0.38, -0.88).normalize(),
+          psycheSisterB: new THREE.Vector3(-0.3, -0.22, -0.92).normalize(),
+          // Shoemaker: convex face, just south of the saddle.
+          shoemaker: new THREE.Vector3(-0.1, -0.44, 0.89).normalize(),
+        }
+      : null;
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i);
     const d = v.clone().divideScalar(r); // unit direction
     const lat = Math.asin(THREE.MathUtils.clamp(d.y, -1, 1));
     switch (def.shape) {
       case "eros": {
-        // The peanut: stretch to the real 34×11×11 proportions,
-        // then pinch a waist into the middle of the long axis and
-        // fatten the lobes either side of it, so the silhouette
-        // reads as two lobes joined at the Himeros saddle instead
-        // of a smooth egg. The pinch narrows only the cross-section
-        // (y/z) — the length stays the full stretch — and one lobe
-        // runs a touch fuller than the other, as on the real body.
+        // The real figure, from the NEAR photographs — NOT a
+        // symmetric peanut. The −x third is a short, fat, blunt
+        // lobe at the full 11 km width; the waist pinches to about
+        // two thirds of that a third of the way along (t ≈ −0.36);
+        // and the +x two thirds is a long "canoe" tapering steadily
+        // to a rounded tip about half as wide. The profile table
+        // above carries that silhouette: dividing it by the
+        // sphere's own cross-section profile gives the y/z scale
+        // that bends the sphere into it.
         const t = d.x; // −1…1 along the long axis
-        const waist = 1 - 0.34 * Math.exp(-((t / 0.28) ** 2));
-        const lobes =
-          1 + 0.07 * Math.exp(-(((Math.abs(t) - 0.55) / 0.32) ** 2));
-        const s = waist * lobes * (1 + 0.05 * t);
-        v.set(v.x * 1.55, v.y * 0.55 * s, v.z * 0.55 * s);
+        const sphereProfile = Math.sqrt(Math.max(1 - t * t, 0.0004));
+        const k =
+          THREE.MathUtils.clamp(erosProfile(t) / sphereProfile, 0.45, 2.0) *
+          lumps(d.x, d.y, d.z, 0.02);
+        const sy = 0.55 * k * 0.94; // cross-section slightly flattened, as the end-on NEAR view shows
+        const sz = 0.55 * k;
+        v.set(v.x * 1.55, v.y * sy, v.z * sz);
+        // The banana bend: bow the centreline toward +z (making +z
+        // the convex face, −z the concave one), and hook the canoe
+        // tip a touch back toward the concave side.
+        const hook = Math.max(0, (t - 0.35) / 0.65);
+        v.z += r * (0.2 * (1 - t * t) - 0.1 * hook * hook);
+        if (erosFeatures) {
+          // Outward direction of the shaped surface (the ellipsoid
+          // gradient), so the dents push straight into the body
+          // rather than along the sphere's radius.
+          const n = new THREE.Vector3(d.x / 1.55, d.y / sy, d.z / sz).normalize();
+          let disp = 0;
+          // Himeros: the 10 km saddle scooped into the convex face
+          // at the waist — broad and shallow, with no rim.
+          const thetaS = Math.acos(
+            THREE.MathUtils.clamp(d.dot(erosFeatures.saddle), -1, 1),
+          );
+          disp -= 0.11 * Math.exp(-((thetaS / 0.72) ** 2));
+          // Psyche: the 5.3 km crater on the concave face of the
+          // fat lobe — half the lobe's width — with two small
+          // sister craters strung along its rim toward the waist.
+          disp += craterDisp(d, erosFeatures.psyche, 0.42, 0.06, 0.022);
+          disp += craterDisp(d, erosFeatures.psycheSisterA, 0.15, 0.024, 0.008);
+          disp += craterDisp(d, erosFeatures.psycheSisterB, 0.15, 0.024, 0.008);
+          // Shoemaker: the 7.6 km crater just south of the saddle,
+          // biting into the saddle's southern rim.
+          disp += craterDisp(d, erosFeatures.shoemaker, 0.5, 0.052, 0.018);
+          // Hinks Dorsum: a low ridge winding diagonally across
+          // the waist between Psyche and Himeros.
+          if (t > -0.6 && t < 0.1) {
+            const phi = Math.atan2(d.y, d.z);
+            const ridgePhi = 2.6 - 1.6 * (t + 0.6);
+            const dPhi = Math.atan2(
+              Math.sin(phi - ridgePhi),
+              Math.cos(phi - ridgePhi),
+            );
+            disp += 0.016 * Math.exp(-((dPhi / 0.28) ** 2));
+          }
+          v.addScaledVector(n, disp * r);
+        }
         break;
       }
       case "top": {
