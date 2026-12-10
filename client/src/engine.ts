@@ -352,7 +352,9 @@ const displayRadius = (def: BodyDef) =>
  * sphere's vertices pushed into the body's real figure. The UVs
  * never move, so the real photo map stays wrapped on the new
  * shape. The figures, from the real dimensions:
- *  - eros: stretched toward its 34×11×11 km peanut proportions.
+ *  - eros: stretched toward its 34×11×11 km length, with a waist
+ *    pinched into the middle and a fuller lobe at each end — the
+ *    peanut figure, not a smooth ellipsoid.
  *  - top (Bennu, Ryugu): poles drawn in, a raised ridge around
  *    the equator — the spinning-top figure both rubble piles wear.
  *  - phobos: the 27×22×18 km triaxial potato, lumpy.
@@ -382,9 +384,22 @@ function bodyGeometry(def: BodyDef, r: number): THREE.BufferGeometry {
     const d = v.clone().divideScalar(r); // unit direction
     const lat = Math.asin(THREE.MathUtils.clamp(d.y, -1, 1));
     switch (def.shape) {
-      case "eros":
-        v.set(v.x * 1.5, v.y * 0.55, v.z * 0.55);
+      case "eros": {
+        // The peanut: stretch to the real 34×11×11 proportions,
+        // then pinch a waist into the middle of the long axis and
+        // fatten the lobes either side of it, so the silhouette
+        // reads as two lobes joined at the Himeros saddle instead
+        // of a smooth egg. The pinch narrows only the cross-section
+        // (y/z) — the length stays the full stretch — and one lobe
+        // runs a touch fuller than the other, as on the real body.
+        const t = d.x; // −1…1 along the long axis
+        const waist = 1 - 0.34 * Math.exp(-((t / 0.28) ** 2));
+        const lobes =
+          1 + 0.07 * Math.exp(-(((Math.abs(t) - 0.55) / 0.32) ** 2));
+        const s = waist * lobes * (1 + 0.05 * t);
+        v.set(v.x * 1.55, v.y * 0.55 * s, v.z * 0.55 * s);
         break;
+      }
       case "top": {
         const ridge = 1 + 0.13 * Math.exp(-((lat / 0.19) ** 2));
         v.set(v.x * ridge, v.y * 0.86, v.z * ridge);

@@ -74,7 +74,11 @@ export function MiniMap({
     // 19.6M–28.6M). Dots, never a stroked ring: a ring here would
     // read as an orbit with no world on it, which is exactly what
     // the player had removed from the full map. Fixed pixel size,
-    // so the dusting reads at this map's one fixed zoom.
+    // so the dusting reads at this map's one fixed zoom. Kept
+    // deliberately thin (player's call, Dec 10): at this scale the
+    // asteroid belt's annulus is only a few pixels wide, so a few
+    // hundred dots at full strength filled it in solid — fewer,
+    // smaller, fainter dots leave it a dusting with gaps.
     const beltDots = (inner: number, outer: number, count: number, color: number) => {
       const pos = new Float32Array(count * 3);
       for (let i = 0; i < count; i++) {
@@ -89,14 +93,14 @@ export function MiniMap({
       const points = new THREE.Points(
         geo,
         new THREE.PointsMaterial({
-          color, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0.55, depthWrite: false,
+          color, size: 1.3, sizeAttenuation: false, transparent: true, opacity: 0.38, depthWrite: false,
         }),
       );
       points.frustumCulled = false;
       scene.add(points);
     };
-    beltDots(2720000, 4320000, 420, 0xcfc4ae);
-    beltDots(19600000, 28600000, 420, 0xafc6d8);
+    beltDots(2720000, 4320000, 210, 0xcfc4ae);
+    beltDots(19600000, 28600000, 230, 0xafc6d8);
     // Moon families, innermost first: the frame loop below fans
     // each family out beside its planet so no moon dot hides
     // inside its planet's much bigger dot.
