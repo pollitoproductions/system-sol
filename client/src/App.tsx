@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BODIES, BODY_BY_ID, type BodyDef } from "./planets";
 import { clearLog, loadLog, saveDiscovery } from "./logStore";
-import { ExplorerEngine, type OrbitTilt, type ProximityInfo, type VelocityInfo, type ViewMode } from "./engine";
+import { ExplorerEngine, type OrbitTilt, type ProximityInfo, type StartLocation, type VelocityInfo, type ViewMode } from "./engine";
 import { MiniMap } from "./MiniMap";
 
 type UiMode = "flight" | "map" | "landing" | "surface" | "takeoff";
@@ -336,6 +336,14 @@ export function App() {
   const queryClient = useQueryClient();
 
   const [started, setStarted] = useState(false);
+  // The start card's two choices, applied by START EXPLORING via
+  // the engine's applyStartOptions: the camera (first-person
+  // cockpit / third-person chase) and the starting place (already
+  // in orbit around Earth / the Earth–Moon observation point).
+  // The defaults are the game's long-standing open — cockpit,
+  // in orbit — so a player who just taps START gets that.
+  const [startView, setStartView] = useState<ViewMode>("first");
+  const [startLocation, setStartLocation] = useState<StartLocation>("orbit");
   const [mode, setMode] = useState<UiMode>("flight");
   const [constellationsOn, setConstellationsOn] = useState(true);
   const [proximity, setProximity] = useState<ProximityInfo | null>(null);
@@ -1408,11 +1416,88 @@ export function App() {
             <p className="mt-3 font-mono text-[11px] leading-relaxed tracking-wider text-[#8fa3bf]">
               THE CONTROLS & THE FULL BRIEFING LIVE IN THE ☰ MENU (TOP RIGHT).
             </p>
+            {/* The two starting choices: camera and starting
+                place. Each is a pair of buttons; the picked one
+                fills cyan, the way the menu's toggles do. START
+                EXPLORING below applies both at once. */}
+            <div className="mt-4">
+              <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">CAMERA</div>
+              <div className="mt-1.5 grid grid-cols-2 gap-1.5" role="group" aria-label="Choose first or third person">
+                <button
+                  type="button"
+                  aria-label="First person — cockpit view"
+                  aria-pressed={startView === "first"}
+                  onClick={() => setStartView("first")}
+                  className={`border px-3 py-2.5 font-mono text-[12px] font-bold tracking-widest ${
+                    startView === "first"
+                      ? "border-[#6fd8e7] bg-[#6fd8e7] text-[#04060d]"
+                      : "border-[#22314d] text-[#c6d2e4]"
+                  }`}
+                >
+                  1ST PERSON
+                  <span className="mt-0.5 block text-[10px] font-normal tracking-wider">COCKPIT VIEW</span>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Third person — chase view"
+                  aria-pressed={startView === "third"}
+                  onClick={() => setStartView("third")}
+                  className={`border px-3 py-2.5 font-mono text-[12px] font-bold tracking-widest ${
+                    startView === "third"
+                      ? "border-[#6fd8e7] bg-[#6fd8e7] text-[#04060d]"
+                      : "border-[#22314d] text-[#c6d2e4]"
+                  }`}
+                >
+                  3RD PERSON
+                  <span className="mt-0.5 block text-[10px] font-normal tracking-wider">CHASE VIEW</span>
+                </button>
+              </div>
+            </div>
+            <div className="mt-3">
+              <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">STARTING PLACE</div>
+              <div className="mt-1.5 grid grid-cols-2 gap-1.5" role="group" aria-label="Choose starting place">
+                <button
+                  type="button"
+                  aria-label="Start in orbit around Earth"
+                  aria-pressed={startLocation === "orbit"}
+                  onClick={() => setStartLocation("orbit")}
+                  className={`border px-3 py-2.5 font-mono text-[12px] font-bold tracking-widest ${
+                    startLocation === "orbit"
+                      ? "border-[#6fd8e7] bg-[#6fd8e7] text-[#04060d]"
+                      : "border-[#22314d] text-[#c6d2e4]"
+                  }`}
+                >
+                  ◎ IN ORBIT
+                  <span className="mt-0.5 block text-[10px] font-normal tracking-wider">AROUND EARTH</span>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Start at the observation point for Earth and the Moon"
+                  aria-pressed={startLocation === "observation"}
+                  onClick={() => setStartLocation("observation")}
+                  className={`border px-3 py-2.5 font-mono text-[12px] font-bold tracking-widest ${
+                    startLocation === "observation"
+                      ? "border-[#6fd8e7] bg-[#6fd8e7] text-[#04060d]"
+                      : "border-[#22314d] text-[#c6d2e4]"
+                  }`}
+                >
+                  ◉ OBSERVATION POINT
+                  <span className="mt-0.5 block text-[10px] font-normal tracking-wider">EARTH & THE MOON</span>
+                </button>
+              </div>
+              <p className="mt-1.5 text-[12px] leading-relaxed text-[#8fa3bf]" role="status">
+                {startLocation === "orbit"
+                  ? "You begin already circling Earth — the orbit holds you, and you fly a lap of home before heading out."
+                  : "You begin hanging back from Earth and the Moon, both in view together — no orbit holding you, free to look around and fly."}
+              </p>
+            </div>
             <button
               type="button"
               aria-label="Start exploring"
               onClick={() => {
                 eng()?.unlockAudio();
+                eng()?.applyStartOptions(startView, startLocation);
+                setViewMode(startView);
                 setStarted(true);
               }}
               className="mt-4 w-full bg-[#f2b544] px-4 py-3.5 font-mono text-sm font-bold tracking-widest text-[#04060d]"

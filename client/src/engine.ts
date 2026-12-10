@@ -315,6 +315,16 @@ export type OrbitTilt = "flat" | "tilted" | "polar" | "approach";
 
 export type ViewMode = "third" | "first";
 
+/** Where a new flight begins, picked on the start card:
+ *  "orbit" is the game's long-standing open — already captured
+ *  in a flat equatorial orbit around Earth. "observation" is a
+ *  free-flight observation point for the Earth–Moon pair: the
+ *  shuttle hangs back far enough that Earth and the Moon are in
+ *  the frame together, nose on the midpoint between them,
+ *  travelling with the pair but NOT orbit-captured — nothing
+ *  holds the shuttle, so the player looks, then flies. */
+export type StartLocation = "orbit" | "observation";
+
 export interface EngineEvents {
   onProximity: (info: ProximityInfo | null) => void;
   onTarget: (body: BodyDef | null, distance: number) => void;
@@ -4052,6 +4062,118 @@ export class ExplorerEngine {
 
   toggleViewMode() {
     this.setViewMode(this.viewMode === "third" ? "first" : "third");
+  }
+
+  /**
+   * Apply the start card's two choices — camera (first / third
+   * person) and starting place (in orbit / observation point) —
+   * and put the shuttle on the chosen berth. Called once, from
+   * the START EXPLORING tap, while the engine is still in its
+   * opening flight state.
+   *
+   * ORBIT re-runs the buildScene spawn exactly: the shuttle sits
+   * on engageOrbit's capture slot for Earth, on the sunward side
+   * in the equatorial plane, with Earth's own orbital velocity,
+   * and a flat capture engages — the only difference from the
+   * old fixed open is that the camera is the one picked.
+   *
+   * OBSERVATION hangs the shuttle back from the Earth–Moon pair
+   * so BOTH worlds are in the frame together. The viewpoint sits
+   * off the pair's midpoint along a direction with no component
+   * along the Earth→Moon axis (so the pair's full separation
+   * reads across the view, never foreshortened into an overlap),
+   * lifted above the plane and swung sunward so both faces are
+   * lit. The distance is 1.75× the pair's current separation
+   * (~196,000 units at the Moon's 112,000-unit circuit): at the
+   * flight camera's field of view the two worlds hang well
+   * inside the frame with sky around them. The shuttle is NOT
+   * captured — it arrives travelling with the pair (Earth's
+   * velocity plus half the Moon's motion around Earth, the
+   * midpoint's own velocity), nose on the midpoint, in STEER
+   * mode, free to fly the moment the card lifts.
+   */
+  applyStartOptions(viewMode: ViewMode, startLocation: StartLocation) {
+    const earth = this.nodes.get("earth");
+    if (!earth || this.mode !== "flight") return;
+    if (startLocation === "orbit") {
+      this.capture = null;
+      const p = earth.group.position;
+      const sunward = p.clone().normalize().multiplyScalar(-1);
+      const orbitR = displayRadius(earth.def) * 1.9 + 1.5;
+      this.shipPos.copy(p).addScaledVector(sunward, orbitR);
+      this.shipYaw = 0;
+      this.shipPitch = 0;
+      this.shipRoll = 0;
+      this.rotateShuttle(0, 0);
+      this.ship.position.copy(this.shipPos);
+      this.camPos.copy(this.shipPos);
+      const speed =
+        (Math.PI * 2 * earth.orbitR) / periodSeconds(earth.def.periodYears);
+      this.vel
+        .set(-Math.sin(earth.angle), 0, Math.cos(earth.angle))
+        .multiplyScalar(speed);
+      this.setViewMode(viewMode);
+      this.engageOrbit("earth", "flat");
+      return;
+    }
+    // Observation point — the Earth–Moon pair together.
+    const moon = this.nodes.get("moon");
+    this.capture = null;
+    this.flame.visible = false;
+    this.camYaw = 0;
+    this.camPitch = 0;
+    if (this.lookSteer !== "steer") {
+      this.lookSteer = "steer";
+      this.events.onLookSteerChange("steer");
+    }
+    const earthPos = earth.group.position.clone();
+    const moonPos = moon ? moon.group.position.clone() : earthPos.clone();
+    const mid = earthPos.clone().add(moonPos).multiplyScalar(0.5);
+    const axis = moonPos.clone().sub(earthPos);
+    const separation = Math.max(axis.length(), 1);
+    axis.normalize();
+    const up = new THREE.Vector3(0, 1, 0);
+    // Sunward in the plane (the Sun sits at the origin).
+    const sunward = mid.clone();
+    sunward.y = 0;
+    if (sunward.lengthSq() < 0.001) sunward.set(-1, 0, 0);
+    sunward.normalize();
+    // Horizontal direction perpendicular to the Earth→Moon axis.
+    const perp = new THREE.Vector3().crossVectors(up, axis);
+    if (perp.lengthSq() < 0.001) perp.set(1, 0, 0);
+    perp.normalize();
+    const viewpointDir = perp
+      .multiplyScalar(0.62)
+      .addScaledVector(sunward, 0.55)
+      .addScaledVector(up, 0.55)
+      .normalize();
+    const dist = separation * 1.75;
+    this.shipPos.copy(mid).addScaledVector(viewpointDir, dist);
+    this.ship.position.copy(this.shipPos);
+    this.camPos.copy(this.shipPos);
+    // Travel with the pair: Earth's velocity plus half the
+    // Moon's motion around it is the midpoint's velocity. Node
+    // velocities are live by the time a player can tap START;
+    // if one reads zero (a tap on the very first frame), fall
+    // back to Earth's analytic orbital velocity alone — the pair
+    // still stays in frame while the player gets their bearings.
+    if (earth.vel.lengthSq() > 1 && moon) {
+      this.vel.copy(earth.vel).add(moon.vel).multiplyScalar(0.5);
+    } else {
+      const speed =
+        (Math.PI * 2 * earth.orbitR) / periodSeconds(earth.def.periodYears);
+      this.vel
+        .set(-Math.sin(earth.angle), 0, Math.cos(earth.angle))
+        .multiplyScalar(speed);
+    }
+    const to = mid.clone().sub(this.shipPos);
+    this.shipYaw = Math.atan2(to.x, to.z);
+    this.shipPitch = Math.asin(
+      THREE.MathUtils.clamp(-to.y / Math.max(to.length(), 1), -1, 1),
+    );
+    this.shipRoll = 0;
+    this.rotateShuttle(0, 0);
+    this.setViewMode(viewMode);
   }
 
   setTimeWarp(w: number) {
