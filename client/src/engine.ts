@@ -189,6 +189,8 @@ import {
   URANUS_TEXTURE,
   VENUS_TEXTURE,
   VESTA_TEXTURE,
+  bundledTextureUrl,
+  loadPhotoTexture,
 } from "./textures";
 import { buildShipModel, buildShipMapMark } from "./shipModel";
 import { ShipAudio } from "./sound";
@@ -246,7 +248,7 @@ function swapInPhoto(
   url: string,
   untint = false,
 ) {
-  new THREE.TextureLoader().load(url, (tex) => {
+  loadPhotoTexture(url, (tex) => {
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
     const old = mat.map;
@@ -1402,6 +1404,16 @@ function skyTexture(withFigures: boolean): THREE.Texture {
     // canvas, photograph included. The texture object and canvas
     // stay valid and re-upload on next use.
     t.dispose();
+  };
+  // If the stable path cannot be served (the Muse preview blocks
+  // textures/*), retry once with the bundled copy — same photograph,
+  // served from assets/ (see textures.ts).
+  let m31TriedBundled = false;
+  m31Photo.onerror = () => {
+    if (m31TriedBundled) return;
+    m31TriedBundled = true;
+    const bundled = bundledTextureUrl(ANDROMEDA_TEXTURE);
+    if (bundled) m31Photo.src = bundled;
   };
   m31Photo.src = ANDROMEDA_TEXTURE;
   return t;
@@ -2676,7 +2688,7 @@ export class ExplorerEngine {
         // Real satellite cloud cover: the photo is white clouds on
         // black, so it drives the alpha of a plain white shell.
         const clouds = this.clouds;
-        new THREE.TextureLoader().load(PHOTO_TEXTURES.earthClouds!, (tex) => {
+        loadPhotoTexture(PHOTO_TEXTURES.earthClouds!, (tex) => {
           tex.colorSpace = THREE.SRGBColorSpace;
           tex.anisotropy = 4;
           const m = clouds.material as THREE.MeshStandardMaterial;
@@ -2910,7 +2922,7 @@ export class ExplorerEngine {
     const group = new THREE.Group();
     const mid = (opts.inner + opts.outer) / 2;
 
-    const rockTex = new THREE.TextureLoader().load(BELT_ROCK_TEXTURE, (tex) => {
+    const rockTex = loadPhotoTexture(BELT_ROCK_TEXTURE, (tex) => {
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;

@@ -19,6 +19,7 @@ import {
   ICE_TEXTURE,
   ROCK_TEXTURE,
   WATER_TEXTURE,
+  loadPhotoTexture,
 } from "./textures";
 
 // ---------------------------------------------------------------------
@@ -55,7 +56,7 @@ function groundTexture(url: string, rx: number, ry: number): THREE.Texture {
   const key = `${url}|${rx}|${ry}`;
   const hit = textureCache.get(key);
   if (hit) return hit;
-  const tex = new THREE.TextureLoader().load(url);
+  const tex = loadPhotoTexture(url);
   tex.wrapS = THREE.MirroredRepeatWrapping;
   tex.wrapT = THREE.MirroredRepeatWrapping;
   tex.repeat.set(rx, ry);
