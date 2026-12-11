@@ -43,10 +43,24 @@ export function MiniMap({
     cam.position.set(0, 60000000, 0.001);
     cam.lookAt(0, 0, 0);
 
+    // The Sun here is sized against Jupiter's DOT, not the flight
+    // Sun: the dots below exaggerate (Jupiter's works out to
+    // ≈788,000), and at the old 280,000 the Sun read at barely a
+    // third of Jupiter on this map — the player called it. The
+    // camera rides straight overhead, so every world sits at
+    // nearly the same range and the drawn ratio IS the apparent
+    // one: 3,620,000 is ≈4.6× Jupiter's dot, the margin the full
+    // map keeps (SUN_MAP_FACTOR in engine.ts). Like the full
+    // map's Sun it paints first and writes no depth: Mercury's
+    // whole orbit (≈808,000) fits inside this disc, so the inner
+    // worlds' dots draw over its face instead of vanishing
+    // inside it — on a schematic map a world crossing the Sun
+    // stays findable.
     const sun = new THREE.Mesh(
-      new THREE.SphereGeometry(280000, 16, 12),
-      new THREE.MeshBasicMaterial({ color: 0xffd98a }),
+      new THREE.SphereGeometry(3620000, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xffd98a, depthWrite: false }),
     );
+    sun.renderOrder = -1;
     scene.add(sun);
 
     const dots = new Map<string, THREE.Mesh>();

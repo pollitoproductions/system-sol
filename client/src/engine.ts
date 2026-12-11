@@ -548,17 +548,31 @@ const periodSeconds = (years: number) => 1440 * Math.pow(years, 0.55);
 
 // The Sun sized against Jupiter (player's call, Dec 10): Jupiter
 // draws at displayRadius ≈ 71,594 (8000 × 11.21^0.62 × its sizeScale
-// 2), and the player asked for the Sun at three to four times
-// Jupiter's diameter — a stylised step up, not real proportions.
-// Radius 250,600 is 3.5× Jupiter's drawn radius, mid-band. (Before
-// this it was 217,600 — the Dec 5 four-times-original size — which
-// worked out to only ≈3.0× Jupiter.) Mercury's orbit (~808,000
-// since the Dec 8 doubling) still clears the surface by ~557,000
-// units, so no orbit had to move. Everything else that keys off
-// the Sun — the glow halo (3.53 radii), the tap-to-target pick
-// range (3 radii), the point light at its centre — scales from
-// this one constant.
-const SUN_R = 250600;
+// 2), and the player asked for the Sun at least four times Jupiter's
+// diameter — a stylised step up, not real proportions. Radius
+// 322,200 is 4.5× Jupiter's drawn radius: the extra half-step past
+// four is margin, because the two are usually seen from different
+// ranges and perspective eats into the ratio. (The first attempt,
+// 250,600, was only 3.5× and the player called it still short of
+// four; before that, 217,600 worked out to ≈3.0×.) Mercury's orbit
+// (~807,700 since the Dec 8 doubling) still clears the surface by
+// ~485,000 units, so no orbit had to move. Everything else that
+// keys off the Sun — the glow halo (3.53 radii), the point light
+// at its centre — scales from this one constant, and the map's
+// zoom guard reads sunDrawnR, which flight keeps equal to SUN_R.
+// The MAPS draw the Sun bigger again — see SUN_MAP_FACTOR below:
+// their exaggerated Jupiter (≈743,000 on the full map's opening
+// framing, ≈788,000 as a corner-map dot) made even this Sun read
+// smaller than Jupiter there.
+const SUN_R = 322200;
+// How many times Jupiter's drawn radius the Sun is drawn at on the
+// maps (updateMapMarkers on the full map, a fixed sphere on the
+// corner map). A touch above the flight ratio: on the full map
+// Jupiter's drawn radius is figured at Jupiter's own range while
+// the Sun's is figured at the Sun's, and the nearer of the two
+// looms larger, so the margin keeps the apparent ratio at or past
+// four wherever both are in frame together.
+const SUN_MAP_FACTOR = 4.6;
 const LANDABLE_APPROACH = 3.2; // multiples of body radius
 const SCAN_APPROACH = 4.2;
 const WORLD_LIMIT = 34400000; // soft wall, past even Pluto's aphelion (~28184000 on its ellipse)
@@ -2313,6 +2327,13 @@ export class ExplorerEngine {
   /** Orbit path rings: faint while flying, full strength on the map. */
   private orbitLines: THREE.Line[] = [];
   private sun!: THREE.Mesh;
+  private sunGlow!: THREE.Sprite;
+  /** The Sun's radius as currently DRAWN: SUN_R in flight, the
+   *  map's enlarged size in map mode (updateMapMarkers sets it
+   *  every frame). The map's zoom guard reads this, so a dolly
+   *  toward the map Sun stops at the disc the player actually
+   *  sees, not the smaller flight one underneath it. */
+  private sunDrawnR = SUN_R;
   private clouds?: THREE.Mesh;
   /** Wind drift accumulated on top of Earth's spin (radians): the
    *  cloud shell copies the land's rotation every frame and adds only
@@ -2646,6 +2667,7 @@ export class ExplorerEngine {
     // Halo keeps its old proportion to the Sun (~3.53 radii across).
     glow.scale.setScalar(SUN_R * 3.53);
     scene.add(glow);
+    this.sunGlow = glow;
 
     // No marker is drawn around the nav target in the flight view:
     // a ring or glow halo around a world reads as an aura hanging on
@@ -4704,6 +4726,47 @@ export class ExplorerEngine {
     // the same group positions — all work from the places the
     // moons are actually drawn at.
     if (inMap) this.spreadMapMoons();
+    // The Sun on the map, drawn against Jupiter AS THE MAP DRAWS
+    // IT: the square-root exaggeration swells Jupiter to ≈743,000
+    // at the opening framing, against which even the enlarged
+    // flight Sun (322,200) read at barely half Jupiter's size —
+    // the player opened the map and found the Sun the smaller
+    // disc. So in map mode the Sun's drawn radius is
+    // SUN_MAP_FACTOR × Jupiter's map radius figured at the Sun's
+    // own range from the camera (the equal-range comparison), and
+    // it breathes with the zoom exactly as Jupiter's does, the
+    // ratio holding at every stop. The glow keeps its flight
+    // proportion to the drawn disc. Flight restores the true
+    // SUN_R the moment the map closes, like the worlds below.
+    // One cheat the size forces: at the opening framing the disc's
+    // radius is ≈3.4M — over four times Mercury's whole orbit
+    // radius (≈808,000) — so the inner worlds orbit INSIDE the
+    // drawn sphere and plain depth would hide them for good. On the map
+    // the Sun therefore paints first and writes no depth — every
+    // world, ring and halo draws over its face instead of
+    // vanishing inside it. The map is a chart, not a scale model:
+    // a world crossing the Sun's face stays findable, which is
+    // the map's whole job. (Picking never raycast the Sun — it is
+    // not in pickMeshes — and the zoom guard reads sunDrawnR, so
+    // both follow the drawn size on their own.)
+    const sunMat = this.sun.material as THREE.MeshBasicMaterial;
+    if (inMap) {
+      const camDist = this.mapCam.position.length(); // the Sun sits at the origin
+      const jupiter = this.nodes.get("jupiter");
+      const jupiterR = jupiter ? this.mapBodyRadius(jupiter, camDist) : 0;
+      const drawn = Math.max(SUN_R, SUN_MAP_FACTOR * jupiterR);
+      this.sunDrawnR = drawn;
+      this.sun.scale.setScalar(drawn / SUN_R);
+      this.sunGlow.scale.setScalar(drawn * 3.53);
+      sunMat.depthWrite = false;
+      this.sun.renderOrder = -10;
+    } else if (this.sunDrawnR !== SUN_R) {
+      this.sunDrawnR = SUN_R;
+      this.sun.scale.setScalar(1);
+      this.sunGlow.scale.setScalar(SUN_R * 3.53);
+      sunMat.depthWrite = true;
+      this.sun.renderOrder = 0;
+    }
     for (const node of this.nodes.values()) {
       const halo = this.mapHalos.get(node.def.id);
       if (!halo) continue;
@@ -4944,9 +5007,9 @@ export class ExplorerEngine {
       }
     }
     const sunD = aim.length();
-    if (sunD < SUN_R * 3 && sunD < best) {
+    if (sunD < this.sunDrawnR * 3 && sunD < best) {
       centre = new THREE.Vector3(0, 0, 0);
-      radius = SUN_R;
+      radius = this.sunDrawnR;
     }
     if (!centre) return null;
     const floor = radius * 1.3;
