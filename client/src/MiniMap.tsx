@@ -45,19 +45,24 @@ export function MiniMap({
 
     // The Sun here is sized against Jupiter's DOT, not the flight
     // Sun: the dots below exaggerate (Jupiter's works out to
-    // ≈788,000), and at the old 280,000 the Sun read at barely a
-    // third of Jupiter on this map — the player called it. The
-    // camera rides straight overhead, so every world sits at
-    // nearly the same range and the drawn ratio IS the apparent
-    // one: 3,620,000 is ≈4.6× Jupiter's dot, the margin the full
-    // map keeps (SUN_MAP_FACTOR in engine.ts). Like the full
-    // map's Sun it paints first and writes no depth: Mercury's
-    // whole orbit (≈808,000) fits inside this disc, so the inner
-    // worlds' dots draw over its face instead of vanishing
-    // inside it — on a schematic map a world crossing the Sun
-    // stays findable.
+    // ≈788,000), so a Sun at its flight radius would read at a
+    // tenth of Jupiter on this map. The player's Dec 11 call —
+    // the Sun the same size as Jupiter — holds here too, so the
+    // Sun's sphere takes Jupiter's dot radius itself, figured by
+    // the same formula the dots use. The camera rides straight
+    // overhead, so every world sits at nearly the same range and
+    // the drawn match IS the apparent one. Like the full map's
+    // Sun it paints first and writes no depth: this disc's radius
+    // (≈788,000) sits just inside Mercury's whole orbit
+    // (≈808,000) and Mercury's dot reaches back across its edge,
+    // so the inner worlds' dots draw over its face instead of
+    // vanishing inside it — on a schematic map a world crossing
+    // the Sun stays findable.
+    const dotRadiusFor = (def: (typeof BODIES)[number]) =>
+      Math.max(88000, 88000 * Math.pow(def.radiusEarth, 0.62)) * (def.sizeScale ?? 1);
+    const jupiterDef = BODIES.find((def) => def.id === "jupiter");
     const sun = new THREE.Mesh(
-      new THREE.SphereGeometry(3620000, 16, 12),
+      new THREE.SphereGeometry(jupiterDef ? dotRadiusFor(jupiterDef) : 787532, 16, 12),
       new THREE.MeshBasicMaterial({ color: 0xffd98a, depthWrite: false }),
     );
     sun.renderOrder = -1;
@@ -80,7 +85,7 @@ export function MiniMap({
         }
         scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), ringMat));
       }
-      const radius = Math.max(88000, 88000 * Math.pow(def.radiusEarth, 0.62)) * (def.sizeScale ?? 1);
+      const radius = dotRadiusFor(def);
       const dot = new THREE.Mesh(
         new THREE.SphereGeometry(radius, 12, 10),
         new THREE.MeshBasicMaterial({ color: def.color }),

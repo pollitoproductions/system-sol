@@ -546,33 +546,34 @@ function bodyGeometry(def: BodyDef, r: number): THREE.BufferGeometry {
 const EARTH_RADIUS_KM = 6371;
 const periodSeconds = (years: number) => 1440 * Math.pow(years, 0.55);
 
-// The Sun sized against Jupiter (player's call, Dec 10): Jupiter
-// draws at displayRadius ≈ 71,594 (8000 × 11.21^0.62 × its sizeScale
-// 2), and the player asked for the Sun at least four times Jupiter's
-// diameter — a stylised step up, not real proportions. Radius
-// 322,200 is 4.5× Jupiter's drawn radius: the extra half-step past
-// four is margin, because the two are usually seen from different
-// ranges and perspective eats into the ratio. (The first attempt,
-// 250,600, was only 3.5× and the player called it still short of
-// four; before that, 217,600 worked out to ≈3.0×.) Mercury's orbit
-// (~807,700 since the Dec 8 doubling) still clears the surface by
-// ~485,000 units, so no orbit had to move. Everything else that
-// keys off the Sun — the glow halo (3.53 radii), the point light
-// at its centre — scales from this one constant, and the map's
-// zoom guard reads sunDrawnR, which flight keeps equal to SUN_R.
-// The MAPS draw the Sun bigger again — see SUN_MAP_FACTOR below:
-// their exaggerated Jupiter (≈743,000 on the full map's opening
-// framing, ≈788,000 as a corner-map dot) made even this Sun read
-// smaller than Jupiter there.
-const SUN_R = 322200;
+// The Sun sized against Jupiter (player's call, Dec 11): the same
+// size as Jupiter, exactly. Jupiter draws at displayRadius
+// ≈ 71,594 (8000 × 11.21^0.62 × its sizeScale 2), and SUN_R is
+// derived from Jupiter's own definition rather than rounded to a
+// nearby number, so the two spheres are the same radius by
+// construction. (Dec 10 ran the other way — the player asked for
+// three or four times Jupiter, then at least four, landing at
+// 322,200 = 4.5× — and then reversed it: "Never mind make it the
+// same size as Jupiter.") Mercury's orbit (~807,700 since the
+// Dec 8 doubling) clears the surface by ~736,000 units, so no
+// orbit had to move. Everything else that keys off the Sun — the
+// glow halo (3.53 radii), the point light at its centre — scales
+// from this one constant, and the map's zoom guard reads
+// sunDrawnR, which flight keeps equal to SUN_R. The MAPS draw
+// Jupiter exaggerated (≈743,000 on the full map's opening
+// framing, ≈788,000 as a corner-map dot), so the Sun is matched
+// to Jupiter AS EACH MAP DRAWS IT — see SUN_MAP_FACTOR below and
+// the corner map's own sphere in MiniMap.tsx — keeping the
+// same-size rule true in every view, not just in flight.
+const JUPITER_DEF = BODIES.find((def) => def.id === "jupiter");
+const SUN_R = JUPITER_DEF ? displayRadius(JUPITER_DEF) : 71594;
 // How many times Jupiter's drawn radius the Sun is drawn at on the
 // maps (updateMapMarkers on the full map, a fixed sphere on the
-// corner map). A touch above the flight ratio: on the full map
-// Jupiter's drawn radius is figured at Jupiter's own range while
-// the Sun's is figured at the Sun's, and the nearer of the two
-// looms larger, so the margin keeps the apparent ratio at or past
-// four wherever both are in frame together.
-const SUN_MAP_FACTOR = 4.6;
+// corner map): one — the same size, per the Dec 11 call above. On
+// the full map Jupiter's drawn radius is figured at the Sun's own
+// range from the camera (the equal-range comparison), so the two
+// discs match wherever the zoom sits.
+const SUN_MAP_FACTOR = 1;
 const LANDABLE_APPROACH = 3.2; // multiples of body radius
 const SCAN_APPROACH = 4.2;
 const WORLD_LIMIT = 34400000; // soft wall, past even Pluto's aphelion (~28184000 on its ellipse)
@@ -2329,8 +2330,8 @@ export class ExplorerEngine {
   private sun!: THREE.Mesh;
   private sunGlow!: THREE.Sprite;
   /** The Sun's radius as currently DRAWN: SUN_R in flight, the
-   *  map's enlarged size in map mode (updateMapMarkers sets it
-   *  every frame). The map's zoom guard reads this, so a dolly
+   *  map's Jupiter-matched size in map mode (updateMapMarkers sets
+   *  it every frame). The map's zoom guard reads this, so a dolly
    *  toward the map Sun stops at the disc the player actually
    *  sees, not the smaller flight one underneath it. */
   private sunDrawnR = SUN_R;
@@ -4728,27 +4729,29 @@ export class ExplorerEngine {
     if (inMap) this.spreadMapMoons();
     // The Sun on the map, drawn against Jupiter AS THE MAP DRAWS
     // IT: the square-root exaggeration swells Jupiter to ≈743,000
-    // at the opening framing, against which even the enlarged
-    // flight Sun (322,200) read at barely half Jupiter's size —
-    // the player opened the map and found the Sun the smaller
-    // disc. So in map mode the Sun's drawn radius is
-    // SUN_MAP_FACTOR × Jupiter's map radius figured at the Sun's
-    // own range from the camera (the equal-range comparison), and
-    // it breathes with the zoom exactly as Jupiter's does, the
-    // ratio holding at every stop. The glow keeps its flight
-    // proportion to the drawn disc. Flight restores the true
-    // SUN_R the moment the map closes, like the worlds below.
-    // One cheat the size forces: at the opening framing the disc's
-    // radius is ≈3.4M — over four times Mercury's whole orbit
-    // radius (≈808,000) — so the inner worlds orbit INSIDE the
-    // drawn sphere and plain depth would hide them for good. On the map
-    // the Sun therefore paints first and writes no depth — every
-    // world, ring and halo draws over its face instead of
-    // vanishing inside it. The map is a chart, not a scale model:
-    // a world crossing the Sun's face stays findable, which is
-    // the map's whole job. (Picking never raycast the Sun — it is
-    // not in pickMeshes — and the zoom guard reads sunDrawnR, so
-    // both follow the drawn size on their own.)
+    // at the opening framing, so a Sun left at its flight radius
+    // (≈71,594, Jupiter's flight size) would read at a tenth of
+    // Jupiter here. The player's Dec 11 call — the Sun the same
+    // size as Jupiter — holds on the map too, so in map mode the
+    // Sun's drawn radius is SUN_MAP_FACTOR (1) × Jupiter's map
+    // radius figured at the Sun's own range from the camera (the
+    // equal-range comparison), and it breathes with the zoom
+    // exactly as Jupiter's does, the match holding at every stop.
+    // The glow keeps its flight proportion to the drawn disc.
+    // Flight restores the true SUN_R the moment the map closes,
+    // like the worlds below.
+    // One cheat the size still forces: at the opening framing the
+    // disc's radius is ≈743,000, just inside Mercury's whole orbit
+    // radius (≈808,000), and Mercury's own exaggerated disc
+    // reaches back across the Sun's edge — plain depth would clip
+    // the overlap. On the map the Sun therefore paints first and
+    // writes no depth — every world, ring and halo draws over its
+    // face instead of vanishing inside it. The map is a chart, not
+    // a scale model: a world crossing the Sun's face stays
+    // findable, which is the map's whole job. (Picking never
+    // raycast the Sun — it is not in pickMeshes — and the zoom
+    // guard reads sunDrawnR, so both follow the drawn size on
+    // their own.)
     const sunMat = this.sun.material as THREE.MeshBasicMaterial;
     if (inMap) {
       const camDist = this.mapCam.position.length(); // the Sun sits at the origin
