@@ -850,7 +850,7 @@ export function App() {
             can't steer the parked shuttle behind the card. Once the
             game starts the wrapper drops back to its plain stacking
             and nothing about the flight HUD changes. */}
-        <div className={`hud-minimap w-[104px] shrink-0 ${!started ? "relative z-30" : ""}`}>
+        <div className={`hud-minimap w-[104px] shrink-0 ${!started && !menuOpen ? "relative z-30" : ""}`}>
           {mode !== "map" && mode !== "surface" && (
             <>
               <MiniMap engineRef={engineRef} targetId={target?.body.id ?? null} onOpen={openMap} />
@@ -955,13 +955,20 @@ export function App() {
                 appeared — the button now stays full size alone
                 in the stack. Only a big portrait screen still
                 shows this copy. */}
-            <div className="hud-right-stack ml-auto flex shrink-0 flex-col items-end gap-1">
-              {/* No MENU button before the first START (the
-                  player's call, Dec 10): until START EXPLORING is
-                  tapped the game hasn't begun, and the button just
-                  crowded the start screen's corner. From the first
-                  flight on it is always here. */}
-              {started && mode !== "surface" && mode !== "map" && (
+            <div className={`hud-right-stack ml-auto flex shrink-0 flex-col items-end gap-1 ${!started && !menuOpen ? "relative z-30" : ""}`}>
+              {/* The MENU button is here from the very start (the
+                  player's call, Dec 10 — reversing an earlier
+                  hide-until-start): players can open the menu
+                  before START EXPLORING and set the volume, camera
+                  and everything else first. Before the first START
+                  the stack lifts itself above the start card's
+                  overlay (relative + z-30, the same trick the
+                  mini-map wrapper uses) so the button is actually
+                  tappable on the start screen; the lift stands
+                  down while the menu itself is open, so the menu
+                  covers the corner cleanly and closing it returns
+                  to the start screen untouched. */}
+              {mode !== "surface" && mode !== "map" && (
                 <button
                   type="button"
                   aria-label="Open menu"
@@ -1457,7 +1464,7 @@ export function App() {
               DISTANCES AND SIZES COMPRESSED SO THE WHOLE SYSTEM FITS ONE MAP.
             </p>
             <p className="mt-2 font-mono text-[11px] leading-relaxed tracking-wider text-[#8fa3bf] lg:mt-3">
-              CONTROLS & FULL BRIEFING: IN THE ☰ MENU, ONCE YOU'RE FLYING.
+              CONTROLS & FULL BRIEFING: IN THE ☰ MENU, TOP RIGHT.
             </p>
             {/* The two starting choices: camera and starting
                 place. Each is a pair of buttons; the picked one
@@ -1658,19 +1665,18 @@ export function App() {
                 {started ? "✕ FLY" : "✕ BACK"}
               </button>
               {/* The map panel's MENU button follows the same
-                  rule as the flight HUD's: hidden until the game
-                  has started, so the pre-start map (opened from
-                  the start screen) shows only ✕ BACK up here. */}
-              {started && (
-                <button
-                  type="button"
-                  aria-label="Open menu"
-                  onClick={() => setMenuOpen(true)}
-                  className="pointer-events-auto border border-[#22314d] bg-[#04060d]/80 px-3 py-2 font-mono text-[12px] tracking-widest text-[#eef2ff]"
-                >
-                  ☰ MENU
-                </button>
-              )}
+                  rule as the flight HUD's: here from the start,
+                  so the pre-start map (opened from the start
+                  screen) offers the menu too — volume and settings
+                  before the first flight. */}
+              <button
+                type="button"
+                aria-label="Open menu"
+                onClick={() => setMenuOpen(true)}
+                className="pointer-events-auto border border-[#22314d] bg-[#04060d]/80 px-3 py-2 font-mono text-[12px] tracking-widest text-[#eef2ff]"
+              >
+                ☰ MENU
+              </button>
             </div>
           </div>
           <div className="pointer-events-auto flex gap-1.5 overflow-x-auto px-3 pb-4 pb-safe pl-safe pr-safe">
