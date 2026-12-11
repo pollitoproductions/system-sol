@@ -2686,7 +2686,14 @@ export class ExplorerEngine {
     // size whatever the zoom. Geometry is unit-sized; the per-frame
     // scale does the sizing.
     this.mapTargetRingMat = new THREE.MeshBasicMaterial({
-      color: 0x6fd8e7, side: THREE.DoubleSide, transparent: true, depthTest: false,
+      // Depth-tested like everything else on the map (see the
+      // near-plane note in updateMapMarkers): the far arc of the
+      // ring passes behind its world and the world hides it —
+      // nothing on the map renders through a planet. depthWrite
+      // stays off so the mark never occludes the ship mark or
+      // course line drawn after it.
+      color: 0x6fd8e7, side: THREE.DoubleSide, transparent: true,
+      depthTest: true, depthWrite: false,
     });
     this.mapTargetRing = new THREE.Mesh(
       // A hairline band, not a hoop: the inner edge sits at 0.95 of
@@ -2723,7 +2730,10 @@ export class ExplorerEngine {
     this.mapCourseLine = new THREE.Line(
       courseGeo,
       new THREE.LineBasicMaterial({
-        color: 0x6fd8e7, transparent: true, opacity: 0.55, depthTest: false,
+        // Depth-tested: a planet crossing the thread hides the
+        // stretch behind it, same as the ship mark and ring.
+        color: 0x6fd8e7, transparent: true, opacity: 0.55,
+        depthTest: true, depthWrite: false,
       }),
     );
     this.mapCourseLine.renderOrder = 18;
@@ -2814,7 +2824,10 @@ export class ExplorerEngine {
       const halo = new THREE.Sprite(
         new THREE.SpriteMaterial({
           map: haloTex, transparent: true, opacity: 0.22,
-          depthWrite: false, depthTest: false,
+          // Depth-tested: the glow rings the world's limb instead
+          // of washing over its face, and a world in front hides
+          // the halo of one behind it.
+          depthWrite: false, depthTest: true,
           blending: THREE.AdditiveBlending,
         }),
       );
@@ -4732,6 +4745,48 @@ export class ExplorerEngine {
     // the same group positions — all work from the places the
     // moons are actually drawn at.
     if (inMap) this.spreadMapMoons();
+    // The map camera's near plane rides the zoom, and this is
+    // load-bearing for occlusion. The camera was built with the
+    // flight camera's near/far (0.5 / 112M) so the whole system
+    // fits one frustum, but a 24-bit depth buffer spread over
+    // that range quantises brutally at map distances: zoomed in
+    // on Saturn from ~1M units out, one depth step is ~100,000
+    // units — about the drawn planet's whole radius — so the
+    // rings, moons and orbit lines BEHIND the disc quantised to
+    // the same depth as its face and leaked through it in
+    // blocky patches (the player's Dec 11 screenshot: a ghost
+    // band of ring segments across Saturn). The worlds are
+    // opaque and depth-tested; the buffer just could not tell
+    // front from back. So the near plane sits at a thousandth
+    // of the distance to the controls target — at that ratio a
+    // depth step at the target is a few dozen units, far finer
+    // than any drawn radius, and a planet hides everything
+    // behind it: its far ring arc, its moons, the ship mark.
+    // The cap by half the nearest drawn surface keeps a world
+    // the camera is skimming (or one drifting through the
+    // foreground while the target sits far away) from being
+    // clipped open by its own near plane; skimming is the one
+    // moment precision at the far target can afford to give.
+    if (inMap) {
+      const targetDist = this.mapCam.position.distanceTo(this.controls.target);
+      let nearestSurface = this.mapCam.position.length() - this.sunDrawnR;
+      for (const node of this.nodes.values()) {
+        const camDist = this.mapCam.position.distanceTo(node.group.position);
+        nearestSurface = Math.min(
+          nearestSurface,
+          camDist - this.mapBodyRadius(node, camDist),
+        );
+      }
+      const near = THREE.MathUtils.clamp(
+        Math.min(targetDist * 0.001, nearestSurface * 0.5),
+        0.5,
+        60000,
+      );
+      if (Math.abs(near - this.mapCam.near) > this.mapCam.near * 0.02) {
+        this.mapCam.near = near;
+        this.mapCam.updateProjectionMatrix();
+      }
+    }
     // The Sun on the map, drawn against Jupiter AS THE MAP DRAWS
     // IT: the square-root exaggeration swells Jupiter to ≈743,000
     // at the opening framing, so a Sun left at its flight radius

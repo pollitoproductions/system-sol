@@ -372,8 +372,14 @@ export function buildShipModel(): ShipModel {
  * mini-map's scene has no lights, and a map mark should read as a
  * symbol, not a shaded model), laid over a slightly larger all-black
  * twin as an outline so the white hull reads against bright planet
- * dots and pale orbit rings alike. Everything renders with no depth
- * test, on top of the map. Nose leads along -Z, exactly like the
+ * dots and pale orbit rings alike. The mark is depth-tested like
+ * any real object on the maps: a planet between the map camera and
+ * the ship hides it (the player's Dec 11 call — nothing renders
+ * through a planet). That is safe now in a way it was not for the
+ * old round blip, which spawned inside Earth's dot and vanished:
+ * the shuttle mark is drawn far wider than any planet dot or disc
+ * it rides beside, so a world can only ever hide the part of it
+ * that is genuinely behind that world. Nose leads along -Z, exactly like the
  * flight model — and like the caret it replaces — so the existing
  * yaw math at both map sites points it unchanged. Thruster glows and
  * the flame stay hidden, as the model builds them.
@@ -391,7 +397,12 @@ export function buildShipMapMark(): THREE.Group {
   silhouette.traverse((o) => {
     if (o instanceof THREE.Mesh) {
       o.material = new THREE.MeshBasicMaterial({
-        color: 0x04060d, depthTest: false, transparent: true,
+        // Depth-tested against the worlds, but writes no depth:
+        // the twin is inflated toward the camera too, so if it
+        // wrote depth the hull drawn after it would fail the test
+        // against its own outline and the mark would render as a
+        // black blob.
+        color: 0x04060d, depthTest: true, depthWrite: false, transparent: true,
       });
       o.renderOrder = 19;
     }
@@ -405,7 +416,10 @@ export function buildShipMapMark(): THREE.Group {
       o.material = new THREE.MeshBasicMaterial({
         // Slightly translucent (0.88) for the same reason: the
         // mark sits ON the map rather than standing off it.
-        color: m.color, map: m.map ?? null, depthTest: false, transparent: true, opacity: 0.88,
+        // Depth-tested and depth-writing, so the hull occludes
+        // itself correctly and a planet in front hides it whole.
+        color: m.color, map: m.map ?? null, depthTest: true, depthWrite: true,
+        transparent: true, opacity: 0.88,
       });
       o.renderOrder = 20;
     }

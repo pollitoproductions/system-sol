@@ -32,7 +32,16 @@ export function MiniMap({
     // draws a step smaller.
     renderer.setSize(104, 104, false);
     const scene = new THREE.Scene();
-    const cam = new THREE.PerspectiveCamera(55, 1, 1, 112000000);
+    // Near/far hug the one fixed framing (camera 60M overhead,
+    // everything it draws 50M–70M away) instead of the flight
+    // camera's 0.5/112M: spread over that range the depth buffer
+    // quantised to steps of ~200M units up here, so nothing on
+    // this map could occlude anything — a planet dot could not
+    // hide the ship mark behind it, nor a moon behind its planet.
+    // At 2M/160M a depth step at the system plane is ~100 units,
+    // far finer than any dot, and occlusion is real. The far
+    // plane still leaves room for a ship flown well past Pluto.
+    const cam = new THREE.PerspectiveCamera(55, 1, 2000000, 160000000);
     // The camera sits higher than it used to (60M, was 30M, and
     // 22.4M before that): Pluto's real ellipse reaches a ~28.2M
     // aphelion since the Dec 8 doubling of every orbit radius,
@@ -143,9 +152,13 @@ export function MiniMap({
     // (shipModel.buildShipMapMark) — not a dot and not the plain cone
     // caret it replaces: it POINTS along your direction of travel, so
     // the map answers "which way am I going" as well as "where am I".
-    // It renders on top of everything (no depth test): the old round
-    // blip spawned inside Earth's much bigger dot and was swallowed
-    // by it, so your own mark was the one thing the map hid.
+    // It is depth-tested like everything else here (the player's
+    // Dec 11 call: a planet between the camera and the ship hides
+    // it — nothing renders through a planet). The old round blip
+    // spawned inside Earth's much bigger dot and was swallowed by
+    // it, but the shuttle mark below is drawn ~3.2M units long
+    // against Earth's ~176k-wide dot, so a world can only ever
+    // cover the part of the mark genuinely behind it.
     // SIZE IS LOAD-BEARING: the camera frames ~62 million units
     // across 104 px (~596k units per pixel), so a mark under ~3M
     // units long draws at a couple of pixels and is for all practical
@@ -165,7 +178,10 @@ export function MiniMap({
     scene.add(shipMark);
     let caretYaw = 0; // kept while nearly stopped, so the arrow holds its heading
     const targetRingMat = new THREE.MeshBasicMaterial({
-      color: 0x6fd8e7, side: THREE.DoubleSide, transparent: true, depthTest: false,
+      // Depth-tested (a planet dot hides the arc behind it),
+      // depth-write off so the ring never occludes the ship mark.
+      color: 0x6fd8e7, side: THREE.DoubleSide, transparent: true,
+      depthTest: true, depthWrite: false,
     });
     const targetRing = new THREE.Mesh(
       new THREE.RingGeometry(520000, 640000, 40),
@@ -183,7 +199,9 @@ export function MiniMap({
     courseGeo.setAttribute("position", coursePos);
     const courseLine = new THREE.Line(
       courseGeo,
-      new THREE.LineBasicMaterial({ color: 0x6fd8e7, transparent: true, opacity: 0.55 }),
+      new THREE.LineBasicMaterial({
+        color: 0x6fd8e7, transparent: true, opacity: 0.55, depthWrite: false,
+      }),
     );
     courseLine.visible = false;
     scene.add(courseLine);
