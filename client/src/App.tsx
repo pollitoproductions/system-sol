@@ -1426,93 +1426,108 @@ export function App() {
           `started` is still false. */}
       {!started && mode !== "map" && (
         <div className="absolute inset-0 overflow-y-auto bg-gradient-to-t from-[#04060d] via-transparent to-transparent">
-          <div className="flex min-h-full items-end justify-center px-4 pb-6 pt-4 pb-safe pl-safe pr-safe sm:items-center">
-          <div className="start-card w-full max-w-md border border-[#22314d] bg-[#04060d]/92 px-5 py-5">
+          {/* Top padding on phones is the mini-map's berth: the
+              corner map floats at top-6 and stands 104px tall, so
+              the card starts below its bottom edge (24 + 104 + a
+              small gap) instead of sliding underneath it. The card
+              is also shorter than it was — trimmed copy and, on
+              phones, smaller choice buttons below — so on most
+              phones the whole card fits under the map without
+              scrolling; on short screens it scrolls, top first,
+              rather than hiding its title behind the map. */}
+          <div className="flex min-h-full items-start justify-center px-4 pb-6 pt-[140px] pb-safe pl-safe pr-safe lg:items-center lg:pt-4">
+          <div className="start-card w-full max-w-md border border-[#22314d] bg-[#04060d]/92 px-4 py-4 lg:px-5 lg:py-5">
             <div className="font-mono text-[11px] tracking-[0.3em] text-[#6fd8e7]">DEEP SPACE NAVIGATION</div>
             <h1 className="mt-1 font-mono text-2xl font-bold tracking-wide">SYSTEM: SOL</h1>
-            <p className="mt-2 text-sm leading-relaxed text-[#c6d2e4]">
-              Twenty-seven worlds on their real orbits, every one wearing its real
-              photograph — and every one hiding two discoveries. Fly out from Earth
-              in the shuttle: land where you can, scan the giants from orbit, walk
-              the surfaces on foot. Or skip the flying entirely — open the map and
-              just wander.
+            <p className="mt-1.5 text-[13px] leading-snug text-[#c6d2e4] lg:mt-2 lg:text-sm lg:leading-relaxed">
+              27 worlds on real orbits, each in its real photograph, each hiding
+              two discoveries. Fly from Earth: land where you can, scan the
+              giants from orbit, walk the rest on foot. Or tap the corner map
+              and just wander — no flying needed.
             </p>
-            <p className="mt-3 font-mono text-[11px] leading-relaxed tracking-wider text-[#8fa3bf]">
-              ONCE YOU'RE FLYING, THE CONTROLS & THE FULL BRIEFING LIVE IN THE ☰ MENU (TOP RIGHT).
+            <p className="mt-2 font-mono text-[11px] leading-relaxed tracking-wider text-[#8fa3bf] lg:mt-3">
+              CONTROLS & FULL BRIEFING: IN THE ☰ MENU, ONCE YOU'RE FLYING.
             </p>
             {/* The two starting choices: camera and starting
                 place. Each is a pair of buttons; the picked one
                 fills cyan, the way the menu's toggles do. START
                 EXPLORING below applies both at once. */}
-            <div className="mt-4">
+            {/* The choice buttons run a step smaller on phones
+                (the player's call, Dec 10): tighter padding and
+                type below the lg breakpoint — so a phone on its
+                side gets the compact size too — full size again
+                on desktop and the board. Together with the
+                trimmed copy above, the shorter card is what buys
+                the mini-map its clear berth at the top. */}
+            <div className="mt-3 lg:mt-4">
               <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">CAMERA</div>
-              <div className="mt-1.5 grid grid-cols-2 gap-1.5" role="group" aria-label="Choose first or third person">
+              <div className="mt-1 grid grid-cols-2 gap-1.5 lg:mt-1.5" role="group" aria-label="Choose first or third person">
                 <button
                   type="button"
                   aria-label="First person — cockpit view"
                   aria-pressed={startView === "first"}
                   onClick={() => setStartView("first")}
-                  className={`border px-3 py-2.5 font-mono text-[12px] font-bold tracking-widest ${
+                  className={`border px-2 py-1.5 font-mono text-[11px] font-bold tracking-widest lg:px-3 lg:py-2.5 lg:text-[12px] ${
                     startView === "first"
                       ? "border-[#6fd8e7] bg-[#6fd8e7] text-[#04060d]"
                       : "border-[#22314d] text-[#c6d2e4]"
                   }`}
                 >
                   1ST PERSON
-                  <span className="mt-0.5 block text-[10px] font-normal tracking-wider">COCKPIT VIEW</span>
+                  <span className="block text-[9px] font-normal leading-tight tracking-wider lg:mt-0.5 lg:text-[10px]">COCKPIT VIEW</span>
                 </button>
                 <button
                   type="button"
                   aria-label="Third person — chase view"
                   aria-pressed={startView === "third"}
                   onClick={() => setStartView("third")}
-                  className={`border px-3 py-2.5 font-mono text-[12px] font-bold tracking-widest ${
+                  className={`border px-2 py-1.5 font-mono text-[11px] font-bold tracking-widest lg:px-3 lg:py-2.5 lg:text-[12px] ${
                     startView === "third"
                       ? "border-[#6fd8e7] bg-[#6fd8e7] text-[#04060d]"
                       : "border-[#22314d] text-[#c6d2e4]"
                   }`}
                 >
                   3RD PERSON
-                  <span className="mt-0.5 block text-[10px] font-normal tracking-wider">CHASE VIEW</span>
+                  <span className="block text-[9px] font-normal leading-tight tracking-wider lg:mt-0.5 lg:text-[10px]">CHASE VIEW</span>
                 </button>
               </div>
             </div>
-            <div className="mt-3">
+            <div className="mt-2.5 lg:mt-3">
               <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">STARTING PLACE</div>
-              <div className="mt-1.5 grid grid-cols-2 gap-1.5" role="group" aria-label="Choose starting place">
+              <div className="mt-1 grid grid-cols-2 gap-1.5 lg:mt-1.5" role="group" aria-label="Choose starting place">
                 <button
                   type="button"
                   aria-label="Start in orbit around Earth"
                   aria-pressed={startLocation === "orbit"}
                   onClick={() => setStartLocation("orbit")}
-                  className={`border px-3 py-2.5 font-mono text-[12px] font-bold tracking-widest ${
+                  className={`border px-2 py-1.5 font-mono text-[11px] font-bold tracking-widest lg:px-3 lg:py-2.5 lg:text-[12px] ${
                     startLocation === "orbit"
                       ? "border-[#6fd8e7] bg-[#6fd8e7] text-[#04060d]"
                       : "border-[#22314d] text-[#c6d2e4]"
                   }`}
                 >
                   ◎ IN ORBIT
-                  <span className="mt-0.5 block text-[10px] font-normal tracking-wider">AROUND EARTH</span>
+                  <span className="block text-[9px] font-normal leading-tight tracking-wider lg:mt-0.5 lg:text-[10px]">AROUND EARTH</span>
                 </button>
                 <button
                   type="button"
                   aria-label="Start at the observation point for Earth and the Moon"
                   aria-pressed={startLocation === "observation"}
                   onClick={() => setStartLocation("observation")}
-                  className={`border px-3 py-2.5 font-mono text-[12px] font-bold tracking-widest ${
+                  className={`border px-2 py-1.5 font-mono text-[11px] font-bold tracking-widest lg:px-3 lg:py-2.5 lg:text-[12px] ${
                     startLocation === "observation"
                       ? "border-[#6fd8e7] bg-[#6fd8e7] text-[#04060d]"
                       : "border-[#22314d] text-[#c6d2e4]"
                   }`}
                 >
                   ◉ OBSERVATION POINT
-                  <span className="mt-0.5 block text-[10px] font-normal tracking-wider">EARTH & THE MOON</span>
+                  <span className="block text-[9px] font-normal leading-tight tracking-wider lg:mt-0.5 lg:text-[10px]">EARTH & THE MOON</span>
                 </button>
               </div>
-              <p className="mt-1.5 text-[12px] leading-relaxed text-[#8fa3bf]" role="status">
+              <p className="mt-1 text-[11px] leading-snug text-[#8fa3bf] lg:mt-1.5 lg:text-[12px] lg:leading-relaxed" role="status">
                 {startLocation === "orbit"
-                  ? "You begin already circling Earth — the orbit holds you, and you fly a lap of home before heading out."
-                  : "You begin hanging back from Earth and the Moon, both in view together — no orbit holding you, free to look around and fly."}
+                  ? "You start circling Earth — the orbit holds you for one lap of home before you head out."
+                  : "You start back from Earth and the Moon, both in view — no orbit holding you, free to fly."}
               </p>
             </div>
             <button
@@ -1524,7 +1539,7 @@ export function App() {
                 setViewMode(startView);
                 setStarted(true);
               }}
-              className="mt-4 w-full bg-[#f2b544] px-4 py-3.5 font-mono text-sm font-bold tracking-widest text-[#04060d]"
+              className="mt-3 w-full bg-[#f2b544] px-4 py-3 font-mono text-sm font-bold tracking-widest text-[#04060d] lg:mt-4 lg:py-3.5"
             >
               ▶ START EXPLORING
             </button>
@@ -1536,10 +1551,10 @@ export function App() {
               type="button"
               aria-label="Open the system map before starting"
               onClick={openMap}
-              className="mt-2 w-full border border-[#31527a] px-4 py-3 font-mono text-[13px] font-bold tracking-widest text-[#6fd8e7]"
+              className="mt-2 w-full border border-[#31527a] px-4 py-2.5 font-mono text-[13px] font-bold tracking-widest text-[#6fd8e7] lg:py-3"
             >
               ◈ OPEN THE MAP
-              <span className="mt-0.5 block text-[10px] font-normal tracking-wider text-[#8fa3bf]">NO FLYING — JUST LOOK AROUND & MARK A WORLD</span>
+              <span className="mt-0.5 block text-[10px] font-normal tracking-wider text-[#8fa3bf]">OR TAP THE CORNER MAP — NO FLYING, JUST LOOK & MARK A WORLD</span>
             </button>
             <p className="mt-2 font-mono text-[10px] tracking-widest text-[#8fa3bf]">
               © 2026 Brant Fuller
