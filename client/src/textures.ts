@@ -23,11 +23,12 @@
 //     photograph exists in the local sources — the planet game's
 //     only ice is a weapon effect), so the Lake Baikal tile stays
 //     embedded the way it always was.
-//   - The Andromeda sky photo is the 960×631 andromeda.jpg the game
-//     already used. The package also holds a sharper 3000×1971
-//     h-alpha version (andromeda-h-alpha-3000.jpg), but that swap
-//     is Brant's call and still open, so it stays out — it is not
-//     in client/textures/ and nothing here points at it.
+//   - The Andromeda sky photo (andromeda.jpg) is Adam Evans'
+//     "Andromeda Galaxy (with h-alpha)" (Wikimedia Commons,
+//     CC BY 2.0), downscaled to 1500×986 from the 3000×1971
+//     original. Brant approved the swap Dec 10, 2026, replacing
+//     the earlier 960×631 copy of the same photo — same framing,
+//     so its rotation, placement, tilt, and label are unchanged.
 
 // Preview fallback (Dec 10, 2026): the Muse artifact preview only
 // serves files the bundler itself emits — its manifest covers
