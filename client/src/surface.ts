@@ -1152,8 +1152,14 @@ export class SurfaceWorld {
     // the whole walk on the night side — on Mercury and Mars, whose
     // skies and fog are near-black, that read as pitch dark with
     // nothing visible at all. Walking far enough around the sphere
-    // still crosses into night, but the fill below and the suit
-    // light keep even that readable — dim, never a black void.
+    // still crosses into night, and the night side used to go pitch
+    // black with it: the hemisphere fill shades by the WORLD-space
+    // normal, so wherever local up points away from world +Y it
+    // contributes only its dark ground colour, and the old ambient
+    // floor was too faint against the dark rock albedo and the ACES
+    // curve to lift the terrain out of black. The fill below is the
+    // walked-surface version of the flight view's shadowed-never-
+    // black terminator — starlight / earthshine, dim but legible.
     const { north } = this.tangentsFor(this.landingNormal);
     const sunDir = this.landingNormal.clone()
       .addScaledVector(north, 0.85)
@@ -1162,10 +1168,23 @@ export class SurfaceWorld {
     sun.position.copy(sunDir).multiplyScalar(600);
     scene.add(sun);
     scene.add(new THREE.HemisphereLight(0xbdd3ff, 0x33261a, 1.25));
+    // Starlight fill from the anti-sun direction: it lights only
+    // the night hemisphere (a surface facing the sun gets none of
+    // it, so the day side is untouched), fades in smoothly through
+    // the terminator as the sun fades out, and — being directional
+    // — still shades crater walls and slopes, so the relief reads
+    // at night instead of flattening to one dim tone the way a
+    // pure ambient lift would. Pale blue, like earthshine.
+    const starlight = new THREE.DirectionalLight(0xa9c2e0, 1.25);
+    starlight.position.copy(sunDir).multiplyScalar(-600);
+    scene.add(starlight);
     // Direction-independent floor: hemisphere light shades by the
     // world-space normal, so on a sphere world it alone leaves the
-    // underside unlit. The ambient guarantees a minimum everywhere.
-    scene.add(new THREE.AmbientLight(0x8fa3c7, 0.5));
+    // underside unlit. The ambient guarantees a minimum everywhere,
+    // including the terminator band where neither the sun nor the
+    // starlight fill reaches; against the day side's full sun its
+    // lift is a few percent, so daylight keeps its feel.
+    scene.add(new THREE.AmbientLight(0x8fa3c7, 0.8));
     // Suit light: a soft lamp that rides with the camera (position
     // synced in updateCamera), so the ground at your feet is always
     // lit, day side or night side.
