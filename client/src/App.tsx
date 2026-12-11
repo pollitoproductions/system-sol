@@ -839,7 +839,18 @@ export function App() {
           under ✕ FLY; on the surface the surface HUD has its own
           MENU.) */}
       <div className="hud-topbar pointer-events-none absolute inset-x-3 top-6 flex flex-wrap items-start gap-2 pt-safe pl-safe pr-safe">
-        <div className="hud-minimap w-[132px] shrink-0">
+        {/* Before the first START, the start card's overlay covers
+            the whole screen and would swallow every tap — so until
+            then the mini-map wrapper lifts itself above that
+            overlay (relative + z-30): the corner map stays tappable
+            on the start screen, and tapping it opens the full map
+            without starting the flight (the player's ask, Dec 10 —
+            "just go map mode"). The rest of the start overlay keeps
+            blocking the canvas, so a stray drag on the backdrop
+            can't steer the parked shuttle behind the card. Once the
+            game starts the wrapper drops back to its plain stacking
+            and nothing about the flight HUD changes. */}
+        <div className={`hud-minimap w-[132px] shrink-0 ${!started ? "relative z-30" : ""}`}>
           {mode !== "map" && mode !== "surface" && (
             <>
               <MiniMap engineRef={engineRef} targetId={target?.body.id ?? null} onOpen={openMap} />
@@ -1402,16 +1413,24 @@ export function App() {
       )}
 
       {/* ---------- start card ---------- */}
-      {!started && (
+      {/* The card stands down while the full map is open, so the
+          map can be browsed before the first START (from the card's
+          own OPEN THE MAP button, or by tapping the corner
+          mini-map, which lifts itself above this overlay until the
+          game starts). Closing the map lands back here, because
+          `started` is still false. */}
+      {!started && mode !== "map" && (
         <div className="absolute inset-0 overflow-y-auto bg-gradient-to-t from-[#04060d] via-transparent to-transparent">
           <div className="flex min-h-full items-end justify-center px-4 pb-6 pt-4 pb-safe pl-safe pr-safe sm:items-center">
           <div className="start-card w-full max-w-md border border-[#22314d] bg-[#04060d]/92 px-5 py-5">
             <div className="font-mono text-[11px] tracking-[0.3em] text-[#6fd8e7]">DEEP SPACE NAVIGATION</div>
             <h1 className="mt-1 font-mono text-2xl font-bold tracking-wide">SYSTEM: SOL</h1>
             <p className="mt-2 text-sm leading-relaxed text-[#c6d2e4]">
-              Fly a shuttle through the real solar system — every world on its own orbit,
-              wearing its real photograph, each with two discoveries to log. Land where
-              you can, scan the giants from orbit, and explore the surfaces on foot.
+              Twenty-seven worlds on their real orbits, every one wearing its real
+              photograph — and every one hiding two discoveries. Fly out from Earth
+              in the shuttle: land where you can, scan the giants from orbit, walk
+              the surfaces on foot. Or skip the flying entirely — open the map and
+              just wander.
             </p>
             <p className="mt-3 font-mono text-[11px] leading-relaxed tracking-wider text-[#8fa3bf]">
               THE CONTROLS & THE FULL BRIEFING LIVE IN THE ☰ MENU (TOP RIGHT).
@@ -1504,6 +1523,19 @@ export function App() {
             >
               ▶ START EXPLORING
             </button>
+            {/* Map mode without the game: the full system chart,
+                openable before the first flight. Closing it (✕ BACK)
+                returns to this card untouched — nothing starts until
+                START EXPLORING is pressed. */}
+            <button
+              type="button"
+              aria-label="Open the system map before starting"
+              onClick={openMap}
+              className="mt-2 w-full border border-[#31527a] px-4 py-3 font-mono text-[13px] font-bold tracking-widest text-[#6fd8e7]"
+            >
+              ◈ OPEN THE MAP
+              <span className="mt-0.5 block text-[10px] font-normal tracking-wider text-[#8fa3bf]">NO FLYING — JUST LOOK AROUND & MARK A WORLD</span>
+            </button>
             <p className="mt-2 font-mono text-[10px] tracking-widest text-[#8fa3bf]">
               © 2026 Brant Fuller
             </p>
@@ -1525,7 +1557,13 @@ export function App() {
             className="pointer-events-none absolute inset-0 shadow-[inset_0_0_0_1px_rgba(111,216,231,0.14),inset_0_0_140px_rgba(2,8,20,0.6)]"
           />
           <div className="flex items-stretch justify-between px-4 pt-[calc(env(safe-area-inset-top,0px)+1.75rem)] pl-safe pr-safe">
-            <div className="pointer-events-auto border border-[#31527a] bg-[#04060d]/85 px-3 py-2 shadow-[0_0_28px_rgba(111,216,231,0.12)] backdrop-blur-[2px]">
+            {/* min-w-0 on the panel: at phone width the panel's
+                unwrappable button row would otherwise hold the row
+                at full content width and shove the ✕ / MENU stack
+                off the right edge (the probe caught ✕ BACK 13 px
+                past a 390 px viewport) — the panel may shrink, its
+                descriptions wrap, and its button row wraps. */}
+            <div className="pointer-events-auto min-w-0 border border-[#31527a] bg-[#04060d]/85 px-3 py-2 shadow-[0_0_28px_rgba(111,216,231,0.12)] backdrop-blur-[2px]">
               <div className="flex items-baseline gap-2 whitespace-nowrap">
                 <span className="font-mono text-[13px] leading-none font-bold tracking-[0.22em] text-[#6fd8e7]">◈ SYSTEM MAP</span>
               </div>
@@ -1535,7 +1573,7 @@ export function App() {
               <div className="map-desc mt-1 text-[12px] leading-snug text-[#8fa3bf]">
                 Locked onto a world? Tap it again in the list below to clear the mark and look around freely.
               </div>
-              <div className="mt-2 flex gap-1.5">
+              <div className="mt-2 flex flex-wrap gap-1.5">
                 <button
                   type="button"
                   aria-label="Zoom map in one step"
@@ -1579,14 +1617,14 @@ export function App() {
                 </button>
               </div>
             </div>
-            <div className="flex flex-col items-end">
+            <div className="flex shrink-0 flex-col items-end">
               <button
                 type="button"
-                aria-label="Close map and fly"
+                aria-label={started ? "Close map and fly" : "Close map and return to the start screen"}
                 onClick={closeMap}
-                className="pointer-events-auto bg-[#f2b544] px-4 py-3 font-mono text-[13px] font-bold tracking-widest text-[#04060d]"
+                className="pointer-events-auto whitespace-nowrap bg-[#f2b544] px-4 py-3 font-mono text-[13px] font-bold tracking-widest text-[#04060d]"
               >
-                ✕ FLY
+                {started ? "✕ FLY" : "✕ BACK"}
               </button>
               <button
                 type="button"

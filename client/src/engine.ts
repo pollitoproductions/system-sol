@@ -4763,8 +4763,14 @@ export class ExplorerEngine {
       const camDist = this.mapCam.position.distanceTo(this.shipPos);
       // The mini-map's breathing pulse too: your mark is the one
       // that moves, so it stays findable among the still worlds.
-      const pulse = 1 + 0.18 * Math.sin(performance.now() / 280);
-      this.mapShipMark.scale.setScalar(camDist * 0.05 * pulse);
+      // Both the size (5% → 3.8% of camera distance) and the pulse
+      // (±18% fast → ±7% slow) were dialled down together with the
+      // mini-map's mark after the player called the shuttle's
+      // presence on the map "quite intense" (Dec 10); the shared
+      // softening — thinner outline, slightly translucent hull —
+      // lives in buildShipMapMark.
+      const pulse = 1 + 0.07 * Math.sin(performance.now() / 650);
+      this.mapShipMark.scale.setScalar(camDist * 0.038 * pulse);
       this.mapShipMark.visible = true;
     } else {
       this.mapShipMark.visible = false;

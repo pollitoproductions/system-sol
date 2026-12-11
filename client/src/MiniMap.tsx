@@ -126,13 +126,16 @@ export function MiniMap({
     // units long draws at a couple of pixels and is for all practical
     // purposes invisible (worse in landscape, where the map shrinks
     // to 92 px). The model is ~4.5 units nose-to-tail, so the inner
-    // scale below makes the mark ~4.2M long (~9 px) — the size the
-    // old caret reached when the camera pulled back to fit Pluto's
-    // aphelion. The model's black silhouette twin does the outlining
-    // the caret's black cone used to do.
+    // scale below makes the mark ~3.2M long (~7 px). It was ~4.2M
+    // (~9 px) until the player called the shuttle's presence on the
+    // map "quite intense" (Dec 10) — this is as small as it can go
+    // while staying clearly findable, and the softening is shared
+    // with the full map: a thinner outline twin and a slightly
+    // translucent hull in buildShipMapMark, and a gentler pulse
+    // in the frame loop below.
     const shipMark = new THREE.Group();
     const shipGlyph = buildShipMapMark();
-    shipGlyph.scale.setScalar(922000);
+    shipGlyph.scale.setScalar(712000);
     shipMark.add(shipGlyph);
     scene.add(shipMark);
     let caretYaw = 0; // kept while nearly stopped, so the arrow holds its heading
@@ -217,10 +220,13 @@ export function MiniMap({
           caretYaw = Math.atan2(-v.x, -v.z);
         }
         shipMark.rotation.y = caretYaw;
-        // A gentle breathing pulse on your own blip — it's the one
-        // mark on this map that is YOU, it should be findable at a
-        // glance among eleven still dots.
-        shipMark.scale.setScalar(1 + 0.18 * Math.sin(performance.now() / 280));
+        // A slow, shallow breathing pulse on your own blip — it's
+        // the one mark on this map that is YOU, it should be
+        // findable at a glance among eleven still dots. It used to
+        // swell ±18% four times a second; with the smaller mark
+        // above, ±7% over a ~4 s swell is presence without shouting
+        // (the player's "quite intense" note, Dec 10).
+        shipMark.scale.setScalar(1 + 0.07 * Math.sin(performance.now() / 650));
         if (targetId) {
           // The ring circles the dot as DRAWN — a targeted moon's
           // dot may have been nudged out beside its planet above.

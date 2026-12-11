@@ -382,6 +382,11 @@ export function buildShipMapMark(): THREE.Group {
   const { group } = buildShipModel();
   const wrap = new THREE.Group();
 
+  // The mark's outline twin hugs the ship closely (1.12×, was
+  // 1.22×): the fat black halo was half of what made the shuttle
+  // shout on the map — the player called the representation
+  // "quite intense" (Dec 10) — so the outline is a rim now, not
+  // a shadow twice the ship's visual weight.
   const silhouette = group.clone();
   silhouette.traverse((o) => {
     if (o instanceof THREE.Mesh) {
@@ -391,14 +396,16 @@ export function buildShipMapMark(): THREE.Group {
       o.renderOrder = 19;
     }
   });
-  silhouette.scale.setScalar(1.22);
+  silhouette.scale.setScalar(1.12);
   wrap.add(silhouette);
 
   group.traverse((o) => {
     if (o instanceof THREE.Mesh) {
       const m = o.material as THREE.MeshBasicMaterial;
       o.material = new THREE.MeshBasicMaterial({
-        color: m.color, map: m.map ?? null, depthTest: false, transparent: true,
+        // Slightly translucent (0.88) for the same reason: the
+        // mark sits ON the map rather than standing off it.
+        color: m.color, map: m.map ?? null, depthTest: false, transparent: true, opacity: 0.88,
       });
       o.renderOrder = 20;
     }
