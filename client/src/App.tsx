@@ -1445,6 +1445,17 @@ export function App() {
               giants from orbit, walk the rest on foot. Or tap the corner map
               and just zoom in — no flying needed.
             </p>
+            {/* Short version of the scale note (player's call, Dec
+                10): the full note — real order and relative speeds,
+                distances and sizes compressed, time warp — lives in
+                small print in the log panel, and stays the only full
+                statement. This one line up front covers the start
+                card's own "real orbits" claim and the Sun's stylised
+                3.5×-Jupiter size, in the space the trimmed intro
+                freed. */}
+            <p className="mt-2 font-mono text-[11px] leading-relaxed tracking-wider text-[#8fa3bf] lg:mt-3">
+              DISTANCES AND SIZES COMPRESSED SO THE WHOLE SYSTEM FITS ONE MAP.
+            </p>
             <p className="mt-2 font-mono text-[11px] leading-relaxed tracking-wider text-[#8fa3bf] lg:mt-3">
               CONTROLS & FULL BRIEFING: IN THE ☰ MENU, ONCE YOU'RE FLYING.
             </p>

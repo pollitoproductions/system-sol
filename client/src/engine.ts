@@ -546,11 +546,19 @@ function bodyGeometry(def: BodyDef, r: number): THREE.BufferGeometry {
 const EARTH_RADIUS_KM = 6371;
 const periodSeconds = (years: number) => 1440 * Math.pow(years, 0.55);
 
-// The Sun at four times its original display diameter (player's call,
-// Dec 5): radius 217,600. Mercury's orbit (~808,000 since the Dec 8
-// doubling) clears the surface by ~590,000 units, so no orbit had to
-// move.
-const SUN_R = 217600;
+// The Sun sized against Jupiter (player's call, Dec 10): Jupiter
+// draws at displayRadius ≈ 71,594 (8000 × 11.21^0.62 × its sizeScale
+// 2), and the player asked for the Sun at three to four times
+// Jupiter's diameter — a stylised step up, not real proportions.
+// Radius 250,600 is 3.5× Jupiter's drawn radius, mid-band. (Before
+// this it was 217,600 — the Dec 5 four-times-original size — which
+// worked out to only ≈3.0× Jupiter.) Mercury's orbit (~808,000
+// since the Dec 8 doubling) still clears the surface by ~557,000
+// units, so no orbit had to move. Everything else that keys off
+// the Sun — the glow halo (3.53 radii), the tap-to-target pick
+// range (3 radii), the point light at its centre — scales from
+// this one constant.
+const SUN_R = 250600;
 const LANDABLE_APPROACH = 3.2; // multiples of body radius
 const SCAN_APPROACH = 4.2;
 const WORLD_LIMIT = 34400000; // soft wall, past even Pluto's aphelion (~28184000 on its ellipse)
