@@ -850,7 +850,7 @@ export function App() {
             can't steer the parked shuttle behind the card. Once the
             game starts the wrapper drops back to its plain stacking
             and nothing about the flight HUD changes. */}
-        <div className={`hud-minimap w-[132px] shrink-0 ${!started ? "relative z-30" : ""}`}>
+        <div className={`hud-minimap w-[104px] shrink-0 ${!started ? "relative z-30" : ""}`}>
           {mode !== "map" && mode !== "surface" && (
             <>
               <MiniMap engineRef={engineRef} targetId={target?.body.id ?? null} onOpen={openMap} />
@@ -956,7 +956,12 @@ export function App() {
                 in the stack. Only a big portrait screen still
                 shows this copy. */}
             <div className="hud-right-stack ml-auto flex shrink-0 flex-col items-end gap-1">
-              {mode !== "surface" && mode !== "map" && (
+              {/* No MENU button before the first START (the
+                  player's call, Dec 10): until START EXPLORING is
+                  tapped the game hasn't begun, and the button just
+                  crowded the start screen's corner. From the first
+                  flight on it is always here. */}
+              {started && mode !== "surface" && mode !== "map" && (
                 <button
                   type="button"
                   aria-label="Open menu"
@@ -1433,7 +1438,7 @@ export function App() {
               just wander.
             </p>
             <p className="mt-3 font-mono text-[11px] leading-relaxed tracking-wider text-[#8fa3bf]">
-              THE CONTROLS & THE FULL BRIEFING LIVE IN THE ☰ MENU (TOP RIGHT).
+              ONCE YOU'RE FLYING, THE CONTROLS & THE FULL BRIEFING LIVE IN THE ☰ MENU (TOP RIGHT).
             </p>
             {/* The two starting choices: camera and starting
                 place. Each is a pair of buttons; the picked one
@@ -1626,14 +1631,20 @@ export function App() {
               >
                 {started ? "✕ FLY" : "✕ BACK"}
               </button>
-              <button
-                type="button"
-                aria-label="Open menu"
-                onClick={() => setMenuOpen(true)}
-                className="pointer-events-auto border border-[#22314d] bg-[#04060d]/80 px-3 py-2 font-mono text-[12px] tracking-widest text-[#eef2ff]"
-              >
-                ☰ MENU
-              </button>
+              {/* The map panel's MENU button follows the same
+                  rule as the flight HUD's: hidden until the game
+                  has started, so the pre-start map (opened from
+                  the start screen) shows only ✕ BACK up here. */}
+              {started && (
+                <button
+                  type="button"
+                  aria-label="Open menu"
+                  onClick={() => setMenuOpen(true)}
+                  className="pointer-events-auto border border-[#22314d] bg-[#04060d]/80 px-3 py-2 font-mono text-[12px] tracking-widest text-[#eef2ff]"
+                >
+                  ☰ MENU
+                </button>
+              )}
             </div>
           </div>
           <div className="pointer-events-auto flex gap-1.5 overflow-x-auto px-3 pb-4 pb-safe pl-safe pr-safe">
@@ -2546,7 +2557,7 @@ export function App() {
 
         /* Short landscape screens — a phone on its side is only
            ~360–430px tall. At full size the HUD spends that height
-           like a portrait screen (132px mini-map, a three-line
+           like a portrait screen (104px mini-map, a three-line
            velocity box, 72px buttons, stacks floating 104px up) and
            the flight view is squashed into the slit left between
            them: everything reads crunched and flattened. This pass

@@ -24,7 +24,13 @@ export function MiniMap({
     if (!canvas) return;
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(132, 132, false);
+    // 104px, trimmed down from 132 (the player's call, Dec 10):
+    // on the start screen the 132px box hung low enough to overlap
+    // the start card's DEEP SPACE NAVIGATION line; at 104 its
+    // bottom edge clears it. The camera below is untouched, so the
+    // map still frames the same ~62M units — everything on it just
+    // draws a step smaller.
+    renderer.setSize(104, 104, false);
     const scene = new THREE.Scene();
     const cam = new THREE.PerspectiveCamera(55, 1, 1, 112000000);
     // The camera sits higher than it used to (60M, was 30M, and
@@ -122,12 +128,12 @@ export function MiniMap({
     // blip spawned inside Earth's much bigger dot and was swallowed
     // by it, so your own mark was the one thing the map hid.
     // SIZE IS LOAD-BEARING: the camera frames ~62 million units
-    // across 132 px (~474k units per pixel), so a mark under ~3M
+    // across 104 px (~596k units per pixel), so a mark under ~3M
     // units long draws at a couple of pixels and is for all practical
     // purposes invisible (worse in landscape, where the map shrinks
     // to 92 px). The model is ~4.5 units nose-to-tail, so the inner
-    // scale below makes the mark ~3.2M long (~7 px). It was ~4.2M
-    // (~9 px) until the player called the shuttle's presence on the
+    // scale below makes the mark ~3.2M long (~5 px). It was ~4.2M
+    // until the player called the shuttle's presence on the
     // map "quite intense" (Dec 10) — this is as small as it can go
     // while staying clearly findable, and the softening is shared
     // with the full map: a thinner outline twin and a slightly
@@ -267,7 +273,7 @@ export function MiniMap({
         // browser restores the context on its own.
       }
     };
-    const onRestored = () => renderer.setSize(132, 132, false);
+    const onRestored = () => renderer.setSize(104, 104, false);
     canvas.addEventListener("webglcontextrestored", onRestored);
     document.addEventListener("visibilitychange", recoverContext);
     window.addEventListener("pageshow", recoverContext);
@@ -286,9 +292,9 @@ export function MiniMap({
       type="button"
       onClick={onOpen}
       aria-label="Open full system map"
-      className="pointer-events-auto block h-[132px] w-[132px] overflow-hidden rounded-md border border-[#22314d] bg-[#04060d]/80 shadow-[0_0_18px_rgba(0,0,0,0.6)]"
+      className="pointer-events-auto block h-[104px] w-[104px] overflow-hidden rounded-md border border-[#22314d] bg-[#04060d]/80 shadow-[0_0_18px_rgba(0,0,0,0.6)]"
     >
-      <canvas ref={canvasRef} className="h-full w-full" width={132} height={132} />
+      <canvas ref={canvasRef} className="h-full w-full" width={104} height={104} />
     </button>
   );
 }
