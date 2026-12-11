@@ -5,9 +5,14 @@
 // normal on the sphere plus a yaw/pitch, terrain height comes from a
 // seeded noise function, and the camera rides at terrain height + eye
 // height with "up" = the surface normal — exactly the planet game's
-// model. Scenery (pines, rocks, ice crystals) is scattered over the
-// surface along the normals, and the body's two discoveries stand out
-// in the landscape as tall light beacons: walk to one to log it.
+// model. Over the noise sits a seeded field of impact craters —
+// rimmed bowls with ejecta aprons, dense on the old airless worlds
+// (the Moon, Callisto, the asteroids), sparse and shallow where the
+// real surface is young or resurfaced (Europa, Titan, Deimos), none
+// at all on volcanic Io or eroded Earth. Scenery (pines, rocks, ice
+// crystals) is scattered over the surface along the normals, and the
+// body's two discoveries stand out in the landscape as tall light
+// beacons: walk to one to log it.
 
 import * as THREE from "three";
 import type { BodyDef } from "./planets";
@@ -269,6 +274,125 @@ const GRAVITY: Record<string, number> = {
 const DEFAULT_GRAVITY = 14;
 
 // ---------------------------------------------------------------------
+// Ambient crater fields: the craters scattered all over a world,
+// beyond the two sculpted discovery features below. Each world gets
+// the density its real surface carries — the Moon and Callisto are
+// saturated, Mars carries a moderate scattering (its southern
+// highlands are heavily cratered, its northern plains much less),
+// the asteroids and small moons are cratered end to end, and the
+// young or resurfaced worlds stay nearly clean: Europa's ice is too
+// young, Titan's craters are few and eroded, Deimos's are filled in
+// by its dust blanket (many, but shallow and soft), Io has none at
+// all (volcanoes pave it over) and Earth's are erased by erosion and
+// oceans. `count` craters are seeded over the whole sphere with
+// radii between `min` and `max` radians (skewed small, the way real
+// size distributions run: many little ones, a few big basins),
+// `depth` scales how deep they cut, and `rough` adds fine noise
+// octaves so the ground between craters has varied topography under-
+// foot instead of reading smooth. At R = 260 a 0.05 rad crater is
+// ~26 units across and cuts ~3 units deep — a landform you walk
+// down into, not a dimple.
+
+interface CraterFieldSpec {
+  count: number;
+  min: number;
+  max: number;
+  depth: number;
+  rough: number;
+  /** Ultra-massive basins on top of the regular field: a handful
+   *  of giants with rim radius 0.15 rad up to `giantMax` — over a
+   *  hundred units across, the Hellas / South Pole–Aitken class of
+   *  landform you cross like a country, not a bowl. */
+  giants?: number;
+  giantMax?: number;
+}
+
+const CRATER_FIELDS: Record<string, CraterFieldSpec> = {
+  earth: { count: 0, min: 0.032, max: 0.11, depth: 1, rough: 0 },
+  mars: { count: 115, min: 0.035, max: 0.13, depth: 0.85, rough: 1.15, giants: 4, giantMax: 0.23 },
+  moon: { count: 200, min: 0.032, max: 0.125, depth: 1, rough: 1.25, giants: 5, giantMax: 0.23 },
+  mercury: { count: 185, min: 0.032, max: 0.12, depth: 1, rough: 1.25, giants: 5, giantMax: 0.22 },
+  titan: { count: 16, min: 0.035, max: 0.10, depth: 0.5, rough: 0.25, giants: 1, giantMax: 0.17 },
+  ceres: { count: 135, min: 0.032, max: 0.115, depth: 0.9, rough: 1.1, giants: 3, giantMax: 0.19 },
+  io: { count: 0, min: 0.032, max: 0.11, depth: 1, rough: 0.45 },
+  europa: { count: 14, min: 0.03, max: 0.07, depth: 0.55, rough: 0.3 },
+  ganymede: { count: 115, min: 0.032, max: 0.11, depth: 0.8, rough: 1.0, giants: 3, giantMax: 0.20 },
+  callisto: { count: 215, min: 0.032, max: 0.125, depth: 0.9, rough: 1.25, giants: 6, giantMax: 0.23 },
+  enceladus: { count: 55, min: 0.03, max: 0.09, depth: 0.7, rough: 0.5 },
+  charon: { count: 95, min: 0.032, max: 0.11, depth: 0.85, rough: 1.1, giants: 2, giantMax: 0.18 },
+  triton: { count: 25, min: 0.03, max: 0.08, depth: 0.6, rough: 0.55 },
+  pluto: { count: 75, min: 0.032, max: 0.11, depth: 0.8, rough: 0.9, giants: 2, giantMax: 0.19 },
+  vesta: { count: 145, min: 0.032, max: 0.12, depth: 0.95, rough: 1.2, giants: 2, giantMax: 0.18 },
+  phobos: { count: 125, min: 0.03, max: 0.10, depth: 0.9, rough: 1.1, giants: 1, giantMax: 0.16 },
+  deimos: { count: 75, min: 0.03, max: 0.09, depth: 0.38, rough: 0.35 },
+  mimas: { count: 175, min: 0.032, max: 0.11, depth: 0.95, rough: 1.2, giants: 2, giantMax: 0.18 },
+  iapetus: { count: 155, min: 0.032, max: 0.12, depth: 0.9, rough: 1.15, giants: 3, giantMax: 0.20 },
+  eros: { count: 85, min: 0.03, max: 0.10, depth: 0.8, rough: 1.0, giants: 1, giantMax: 0.16 },
+  bennu: { count: 50, min: 0.03, max: 0.08, depth: 0.7, rough: 1.2 },
+  ryugu: { count: 60, min: 0.03, max: 0.09, depth: 0.75, rough: 1.15 },
+};
+
+const DEFAULT_CRATER_FIELD: CraterFieldSpec = {
+  count: 90, min: 0.032, max: 0.11, depth: 0.85, rough: 0.9,
+};
+
+/** One ambient crater, precomputed for the height-field query. */
+interface Crater {
+  x: number;
+  y: number;
+  z: number;
+  /** Rim radius, radians (≈ chord on the unit sphere). */
+  size: number;
+  /** Bowl depth in height-frac units. */
+  depth: number;
+  /** Raised-rim height in height-frac units. */
+  rim: number;
+  /** Rim width as a fraction of size: fresh craters sharp, old soft. */
+  sigma: number;
+  /** Central-peak height (big craters only), height-frac units. */
+  peak: number;
+  /** How strongly the ejecta brightens / floor darkens the ground. */
+  tintScale: number;
+  /** cos(reach): a point with a smaller dot product is untouched. */
+  cosReach: number;
+}
+
+// Craters are bucketed into a coarse 3D grid so a height query only
+// tests the handful of craters in neighbouring cells instead of the
+// whole field — the terrain build asks ~140k times. The cell is
+// wider than a regular crater's reach (0.13 × 1.75 ≈ 0.23), so the
+// 27 neighbouring cells always cover every regular crater that can
+// matter; the few ultra-massive giants reach farther than a cell,
+// so they sit outside the grid and are tested on every query.
+const CRATER_CELL = 0.24;
+const CRATER_GRID_N = 10; // cells per axis, covering [-1.2, 1.2]
+
+/** For each grid cell, the keys of itself and its 26 neighbours —
+ *  precomputed once so a height query is a flat loop over keys. */
+const CRATER_NEIGHBORS: number[][] = (() => {
+  const lists: number[][] = [];
+  for (let ix = 0; ix < CRATER_GRID_N; ix++) {
+    for (let iy = 0; iy < CRATER_GRID_N; iy++) {
+      for (let iz = 0; iz < CRATER_GRID_N; iz++) {
+        const keys: number[] = [];
+        for (let dx = -1; dx <= 1; dx++) {
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dz = -1; dz <= 1; dz++) {
+              const jx = ix + dx, jy = iy + dy, jz = iz + dz;
+              if (jx < 0 || jy < 0 || jz < 0) continue;
+              if (jx >= CRATER_GRID_N || jy >= CRATER_GRID_N || jz >= CRATER_GRID_N) continue;
+              keys.push((jx * CRATER_GRID_N + jy) * CRATER_GRID_N + jz);
+            }
+          }
+        }
+        lists.push(keys);
+      }
+    }
+  }
+  return lists;
+})();
+
+// ---------------------------------------------------------------------
 // Discovery features: each world's two discoveries are real terrain,
 // sculpted into the height field at the beacon sites — not just a
 // beam of light over flat ground. Olympus Mons is a broad shield
@@ -427,6 +551,15 @@ interface FeatureFrame {
   north: THREE.Vector3;
   /** Beyond this angular distance the feature has no effect. */
   reach: number;
+  /** cos(reach) with margin, for a cheap dot-product reject before
+   *  the local-frame math — the terrain build asks ~140k times and
+   *  almost every point is far from both features. */
+  cosReach: number;
+  /** cos(size) with margin, the same reject for the tint damp. */
+  cosSize: number;
+  /** cos/sin of the feature's long-axis angle, precomputed. */
+  ca: number;
+  sa: number;
   tintColor: THREE.Color | null;
 }
 
@@ -468,7 +601,17 @@ export class SurfaceWorld {
 
   private def: BodyDef;
   private palette: Palette;
+  private craterSpec: CraterFieldSpec;
+  private craters: Crater[] = [];
+  /** The ultra-massive basins, tested on every height query. */
+  private giantCraters: Crater[] = [];
+  private craterGrid: (number[] | null)[] = [];
   private heightFrac: (nx: number, ny: number, nz: number) => number;
+  /** Height plus the crater field's ground tint (bright ejecta,
+   *  dark floors) at the same point, for the terrain colouring. */
+  private heightParts: (
+    nx: number, ny: number, nz: number,
+  ) => { frac: number; tint: number };
   private landingNormal: THREE.Vector3;
   private flatFrac: number;
 
@@ -495,6 +638,7 @@ export class SurfaceWorld {
   ) {
     this.def = def;
     this.palette = PALETTES[def.id] ?? PALETTES.moon!;
+    this.craterSpec = CRATER_FIELDS[def.id] ?? DEFAULT_CRATER_FIELD;
     this.landingNormal = landingNormal.clone().normalize();
     this.playerNormal = this.landingNormal.clone();
 
@@ -518,6 +662,10 @@ export class SurfaceWorld {
         w: 0.14 + rnd() * 0.06,
       });
     }
+    // Fine octaves scaled by the world's roughness (see
+    // CRATER_FIELDS): the cratered worlds get varied ground between
+    // craters; Earth (rough 0) keeps its exact old terrain.
+    const rough = this.craterSpec.rough;
     const rawFrac = (nx: number, ny: number, nz: number): number => {
       const u = nx * 3.7 + ny * 1.3 + s1;
       const v = nz * 3.7 + ny * 2.1 + s2;
@@ -525,37 +673,71 @@ export class SurfaceWorld {
       let h = 0.36;
       h += Math.sin(u * 4.1) * Math.cos(v * 4.1) * 0.2;
       h += Math.sin(u * 7.2 + 1.2) * Math.cos(v * 7.2 + 2.5) * 0.055;
-      h += Math.sin(u * 14 + 3.7) * Math.cos(v * 14 + 1.1) * 0.018;
+      h += Math.sin(u * 14 + 3.7) * Math.cos(v * 14 + 1.1) * (0.018 + 0.014 * rough);
+      h += Math.sin(u * 26 + 0.9) * Math.cos(v * 26 + 4.2) * (0.015 * rough);
       h += Math.sin(w * 5.5 + 5.1) * Math.cos(u * 5.5 + 6.3) * 0.06;
       const ridge = Math.abs(Math.sin(u * 3.2 + v * 1.6) * Math.cos(v * 3.2 - u * 1.6));
       h += ridge * ridge * 0.2;
+      // Peaks and bowls fade by exp(-d²/w²): past 3w the term is
+      // under a ten-thousandth, so skip the exp entirely — most of
+      // the sphere is far from most of them.
       for (const p of peaks) {
         const d2 = (nx - p.d.x) ** 2 + (ny - p.d.y) ** 2 + (nz - p.d.z) ** 2;
-        h += p.h * Math.exp(-d2 / (p.w * p.w));
+        if (d2 < 9 * p.w * p.w) h += p.h * Math.exp(-d2 / (p.w * p.w));
       }
       for (const b of bowls) {
         const d2 = (nx - b.d.x) ** 2 + (ny - b.d.y) ** 2 + (nz - b.d.z) ** 2;
-        h -= b.h * Math.exp(-d2 / (b.w * b.w));
+        if (d2 < 9 * b.w * b.w) h -= b.h * Math.exp(-d2 / (b.w * b.w));
       }
       return Math.max(0.02, Math.min(1.15, h));
     };
     // The discovery features are sculpted into the height field
-    // around their beacon sites (see FEATURES), so the featured
-    // height is what the landing flattening and everything downstream
-    // (terrain mesh, walking, the parked shuttle) all read.
+    // around their beacon sites (see FEATURES), over the ambient
+    // crater field, so the featured height is what the landing
+    // flattening and everything downstream (terrain mesh, walking,
+    // the parked shuttle) all read. Craters go in BEFORE the
+    // features: a mare or the Heart blending toward its plain then
+    // floods the craters inside it the way the real lava and ice
+    // did, and Olympus Mons rises out of cratered ground.
     this.featureFrames = this.buildFeatureFrames();
-    const featured = (nx: number, ny: number, nz: number) =>
-      this.applyFeatures(rawFrac(nx, ny, nz), nx, ny, nz);
-    this.flatFrac = featured(this.landingNormal.x, this.landingNormal.y, this.landingNormal.z);
-    // Flatten around the landing site so the shuttle sits on level ground.
-    this.heightFrac = (nx, ny, nz) => {
+    const allCraters = this.buildCraters();
+    this.giantCraters = allCraters.filter((c) => c.size > 0.13);
+    this.craters = allCraters.filter((c) => c.size <= 0.13);
+    this.buildCraterGrid();
+    const featured = (nx: number, ny: number, nz: number) => {
+      const cf = this.craterField(nx, ny, nz);
+      return {
+        h: this.applyFeatures(rawFrac(nx, ny, nz) + cf.dh, nx, ny, nz),
+        tint: cf.tint,
+      };
+    };
+    this.flatFrac = featured(
+      this.landingNormal.x, this.landingNormal.y, this.landingNormal.z,
+    ).h;
+    // Flatten around the landing site so the shuttle sits on level
+    // ground; the crater tint fades with the same blend so the pad
+    // carries no ghost of a crater the flattening erased. The blend
+    // ends at 0.11 rad (~29 units): the horizon at eye height is
+    // ~35 units out, so crater rims and hills already show at the
+    // edge of sight from the pad instead of the whole visible
+    // ground reading flattened smooth.
+    const cosFlatIn = Math.cos(0.05);
+    const cosFlatOut = Math.cos(0.11);
+    this.heightParts = (nx, ny, nz) => {
       const dot = Math.max(-1, Math.min(1,
         nx * this.landingNormal.x + ny * this.landingNormal.y + nz * this.landingNormal.z,
       ));
-      const ang = Math.acos(dot);
-      const f = smoothstep(0.05, 0.18, ang);
-      return this.flatFrac + (featured(nx, ny, nz) - this.flatFrac) * f;
+      // Only the small cap around the pad needs the angle itself;
+      // everywhere else the blend is already 0 or 1.
+      const f = dot <= cosFlatOut ? 1
+        : dot >= cosFlatIn ? 0
+        : smoothstep(0.05, 0.11, Math.acos(dot));
+      const feat = featured(nx, ny, nz);
+      let tint = feat.tint * f;
+      if (tint !== 0) tint *= this.flatFeatureDamp(nx, ny, nz);
+      return { frac: this.flatFrac + (feat.h - this.flatFrac) * f, tint };
     };
+    this.heightFrac = (nx, ny, nz) => this.heightParts(nx, ny, nz).frac;
 
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 7000);
     this.buildWorld(rnd);
@@ -567,6 +749,175 @@ export class SurfaceWorld {
 
   private radiusAt(n: THREE.Vector3): number {
     return R + (this.heightFrac(n.x, n.y, n.z) - BASE_FRAC) * TERRAIN_H;
+  }
+
+  // ------------------------------------------------------- craters
+
+  /** Seed this world's ambient crater field (see CRATER_FIELDS).
+   *  The field is seeded from the body id alone, so the geography is
+   *  the same on every visit; only the few craters that would land
+   *  on the landing pad or swallow a discovery feature's core are
+   *  turned away, and replacements are drawn until the count is met.
+   *  Small craters may pepper a feature's flanks — Olympus Mons and
+   *  the canyon walls carry them in reality too. */
+  private buildCraters(): Crater[] {
+    const spec = this.craterSpec;
+    if (spec.count === 0) return [];
+    const rnd = mulberry(seedFromId(this.def.id) * 104729 + 7);
+    const chord = (x: number, y: number, z: number, p: THREE.Vector3) =>
+      Math.sqrt(Math.max(0, 2 - 2 * (x * p.x + y * p.y + z * p.z)));
+    const craters: Crater[] = [];
+    const tryPlace = (size: number, giant: boolean): boolean => {
+      // Uniform direction on the sphere.
+      const z = rnd() * 2 - 1;
+      const phi = rnd() * Math.PI * 2;
+      const s = Math.sqrt(Math.max(0, 1 - z * z));
+      const x = s * Math.cos(phi);
+      const y = s * Math.sin(phi);
+      // Freshness: fresh craters cut deep with a sharp rim and
+      // bright ejecta; old ones are shallower, softer, and faded.
+      const q = rnd();
+      // Keep the landing pad out of a bowl's depths (a giant's
+      // centre stays farther off than a small crater's).
+      if (chord(x, y, z, this.landingNormal) < 0.085 + size * 0.3) return false;
+      for (const f of this.featureFrames) {
+        const d = chord(x, y, z, f.anchor);
+        if (f.spec.kind === "lake" && d < f.spec.size + size * 0.8) return false;
+        if (size > 0.06 && d < f.spec.size * 0.8 + Math.max(0, size - 0.13) * 0.8) return false;
+      }
+      // Giants are complex basins: a little shallower for their
+      // width than a small simple crater would scale to, but still
+      // cut deep in absolute terms — a 0.2 rad basin drops ~11
+      // units below the plain with its rim ~5 above it — and they
+      // carry a central peak. Their freshness floor is higher too:
+      // a basin that size reads as a landform even when old.
+      const depth = giant
+        ? size * 2.3 * spec.depth * (0.75 + 0.25 * q) * 1.15
+        : size * 2.3 * spec.depth * (0.5 + 0.5 * q);
+      craters.push({
+        x, y, z, size, depth,
+        rim: depth * 0.42,
+        // Rim width, with a floor so a small crater's rim still
+        // spans a terrain vertex or two instead of aliasing away.
+        sigma: Math.max(0.13 + 0.11 * (1 - q), 0.0085 / size),
+        peak: size > 0.08 && q > (giant ? 0.15 : 0.3) ? depth * 0.38 : 0,
+        // Ejecta tone fades with the world's depth scale too:
+        // Deimos's dust-filled craters barely tint the ground.
+        tintScale: (giant ? 0.35 + 0.65 * q * Math.sqrt(q) : q * Math.sqrt(q))
+          * (0.3 + 0.7 * spec.depth),
+        cosReach: Math.cos(size * 1.75),
+      });
+      return true;
+    };
+    // The ultra-massive basins first, then the regular field.
+    // Regular sizes skew small: many little craters, a few big ones.
+    const giants = spec.giants ?? 0;
+    const giantMax = spec.giantMax ?? 0.2;
+    let placedGiants = 0;
+    let guard = 0;
+    while (placedGiants < giants && guard++ < giants * 60 + 60) {
+      const size = 0.15 + (giantMax - 0.15) * Math.pow(rnd(), 1.5);
+      if (tryPlace(size, true)) placedGiants++;
+    }
+    let placed = 0;
+    guard = 0;
+    while (placed < spec.count && guard++ < spec.count * 30) {
+      const size = spec.min * Math.pow(spec.max / spec.min, Math.pow(rnd(), 1.7));
+      if (tryPlace(size, false)) placed++;
+    }
+    return craters;
+  }
+
+  private craterCell(x: number, y: number, z: number): [number, number, number] {
+    const axis = (v: number) =>
+      Math.max(0, Math.min(CRATER_GRID_N - 1, Math.floor((v + 1.2) / CRATER_CELL)));
+    return [axis(x), axis(y), axis(z)];
+  }
+
+  private buildCraterGrid() {
+    this.craterGrid = new Array<number[] | null>(CRATER_GRID_N ** 3).fill(null);
+    this.craters.forEach((c, i) => {
+      const [ix, iy, iz] = this.craterCell(c.x, c.y, c.z);
+      const key = (ix * CRATER_GRID_N + iy) * CRATER_GRID_N + iz;
+      const cell = this.craterGrid[key] ?? (this.craterGrid[key] = []);
+      cell.push(i);
+    });
+  }
+
+  /** One crater's contribution at a point, accumulated into `acc`:
+   *  a bowl dipping below the surrounding plain, a rim rising a
+   *  little above it, a low ejecta apron fading out beyond the
+   *  rim, and — on the big ones — a central peak. */
+  private craterContribution(
+    c: Crater, nx: number, ny: number, nz: number,
+    acc: { dh: number; tint: number },
+  ) {
+    const dot = nx * c.x + ny * c.y + nz * c.z;
+    if (dot <= c.cosReach) return;
+    const r = Math.sqrt(Math.max(0, 2 - 2 * dot));
+    const t = r / c.size;
+    if (t >= 1.75) return;
+    // The gaussians are negligible outside their bands, so skip
+    // the exp there — the terrain build evaluates this ~140k times
+    // and most points sit in a bowl centre or a far apron.
+    const bowl = -c.depth * (1 - smoothstep(0.35, 0.98, t));
+    const rim = t > 0.5 && t < 1.6
+      ? c.rim * Math.exp(-(((t - 1) / c.sigma) ** 2)) : 0;
+    const ejecta = t > 0.65
+      ? c.rim * 0.38 * Math.exp(-(((t - 1.38) / 0.34) ** 2)) : 0;
+    const peak = c.peak > 0 && t < 0.55
+      ? c.peak * Math.exp(-((t / 0.16) ** 2)) : 0;
+    acc.dh += bowl + rim + ejecta + peak;
+    acc.tint += c.tintScale * (
+      (t > 0.3 ? 0.55 * Math.exp(-(((t - 1.12) / 0.42) ** 2)) : 0)
+      - 0.38 * (1 - smoothstep(0.35, 0.95, t))
+      + (c.peak > 0 && t < 0.6 ? 0.2 * Math.exp(-((t / 0.2) ** 2)) : 0)
+    );
+  }
+
+  /** The crater field's contribution at a point: `dh` added to the
+   *  height frac, `tint` brightening ejecta and darkening floors. */
+  private craterField(nx: number, ny: number, nz: number): { dh: number; tint: number } {
+    if (this.craters.length === 0 && this.giantCraters.length === 0) {
+      return { dh: 0, tint: 0 };
+    }
+    const acc = { dh: 0, tint: 0 };
+    for (const c of this.giantCraters) this.craterContribution(c, nx, ny, nz, acc);
+    const [cx, cy, cz] = this.craterCell(nx, ny, nz);
+    const neighbors = CRATER_NEIGHBORS[(cx * CRATER_GRID_N + cy) * CRATER_GRID_N + cz] ?? [];
+    for (const key of neighbors) {
+      const cell = this.craterGrid[key];
+      if (!cell) continue;
+      for (const idx of cell) {
+        const c = this.craters[idx];
+        if (c) this.craterContribution(c, nx, ny, nz, acc);
+      }
+    }
+    let { dh, tint } = acc;
+    // Overlapping craters saturate instead of stacking without
+    // limit: a rim crossing another bowl stays a landform, not a
+    // spike, and nested bowls don't dig a bottomless pit. The caps
+    // sit beyond a single giant basin's own rim and floor, so a
+    // giant keeps its full relief and only true overlaps saturate.
+    if (dh > 0.18) dh = 0.18 + (dh - 0.18) * 0.35;
+    else if (dh < -0.36) dh = -0.36 + (dh + 0.36) * 0.35;
+    return { dh, tint: Math.max(-0.7, Math.min(0.9, tint)) };
+  }
+
+  /** How much of the crater tint survives inside a flat discovery
+   *  feature: a mare, the Heart, or a lake floods its craters, so
+   *  their bright ejecta shouldn't ghost through the plain. */
+  private flatFeatureDamp(nx: number, ny: number, nz: number): number {
+    let damp = 1;
+    for (const f of this.featureFrames) {
+      if (f.spec.kind !== "mare" && f.spec.kind !== "heart" && f.spec.kind !== "lake") continue;
+      if (nx * f.anchor.x + ny * f.anchor.y + nz * f.anchor.z <= f.cosSize) continue;
+      const { r } = this.featureLocal(f, nx, ny, nz);
+      if (r > f.spec.size) continue;
+      const mask = 1 - smoothstep(f.spec.size * 0.7, f.spec.size, r);
+      damp *= 1 - mask * 0.85;
+    }
+    return damp;
   }
 
   // ------------------------------------------------------- features
@@ -599,6 +950,10 @@ export class SurfaceWorld {
         east: t.east,
         north: t.north,
         reach,
+        cosReach: Math.cos(reach * 1.05),
+        cosSize: Math.cos(spec.size * 1.05),
+        ca: Math.cos(spec.angle ?? 0),
+        sa: Math.sin(spec.angle ?? 0),
         tintColor: spec.tint ? new THREE.Color(spec.tint) : null,
       };
     });
@@ -613,10 +968,10 @@ export class SurfaceWorld {
     const dz = nz - f.anchor.z;
     const x = dx * f.east.x + dy * f.east.y + dz * f.east.z;
     const z = dx * f.north.x + dy * f.north.y + dz * f.north.z;
-    const a = f.spec.angle ?? 0;
-    const ca = Math.cos(a);
-    const sa = Math.sin(a);
-    return { x, z, r: Math.hypot(x, z), u: x * ca + z * sa, v: -x * sa + z * ca };
+    return {
+      x, z, r: Math.hypot(x, z),
+      u: x * f.ca + z * f.sa, v: -x * f.sa + z * f.ca,
+    };
   }
 
   /** Sculpt one point of the height field: the base noise height
@@ -625,6 +980,7 @@ export class SurfaceWorld {
   private applyFeatures(base: number, nx: number, ny: number, nz: number): number {
     let h = base;
     for (const f of this.featureFrames) {
+      if (nx * f.anchor.x + ny * f.anchor.y + nz * f.anchor.z <= f.cosReach) continue;
       const { r, u, v } = this.featureLocal(f, nx, ny, nz);
       if (r > f.reach) continue;
       const s = f.spec;
@@ -715,6 +1071,7 @@ export class SurfaceWorld {
   private applyFeatureTints(nx: number, ny: number, nz: number, c: THREE.Color) {
     for (const f of this.featureFrames) {
       if (!f.tintColor && f.spec.kind !== "spots" && f.spec.kind !== "caldera") continue;
+      if (nx * f.anchor.x + ny * f.anchor.y + nz * f.anchor.z <= f.cosReach) continue;
       const { r, u, v } = this.featureLocal(f, nx, ny, nz);
       if (r > f.reach) continue;
       const s = f.spec;
@@ -815,8 +1172,15 @@ export class SurfaceWorld {
     this.suitLight = new THREE.PointLight(0xfff1d6, 14, 80, 1.7);
     scene.add(this.suitLight);
 
-    // Terrain: displaced, vertex-coloured sphere.
-    const geo = new THREE.SphereGeometry(R, 320, 224);
+    // Terrain: displaced, vertex-coloured sphere. Cratered worlds
+    // get the finer mesh — at 448×320 a vertex step is ~0.014 rad
+    // at the equator, so a small crater's bowl and rim (rim radius
+    // ~0.03 rad) span several vertices instead of aliasing into a
+    // single spike. Earth and Io, with no crater field to resolve,
+    // keep the old 320×224 mesh and its quicker build.
+    const geo = this.craterSpec.count > 0
+      ? new THREE.SphereGeometry(R, 448, 320)
+      : new THREE.SphereGeometry(R, 320, 224);
     const pos = geo.attributes.position as THREE.BufferAttribute;
     const colors = new Float32Array(pos.count * 3);
     const n = new THREE.Vector3();
@@ -828,7 +1192,7 @@ export class SurfaceWorld {
     const waterFrac = pal.water ?? 0.3;
     for (let i = 0; i < pos.count; i++) {
       n.fromBufferAttribute(pos, i).normalize();
-      const frac = this.heightFrac(n.x, n.y, n.z);
+      const { frac, tint } = this.heightParts(n.x, n.y, n.z);
       const r = R + (frac - BASE_FRAC) * TERRAIN_H;
       pos.setXYZ(i, n.x * r, n.y * r, n.z * r);
       if (frac < waterFrac + 0.02) tmpC.copy(cLow);
@@ -837,13 +1201,37 @@ export class SurfaceWorld {
       else tmpC.copy(cPeak);
       const jitter = 0.92 + 0.16 * ((Math.sin(n.x * 91.7 + n.y * 57.3 + n.z * 73.9) + 1) / 2);
       tmpC.multiplyScalar(jitter);
+      // Crater ground reads by tone as well as shape: fresh ejecta
+      // brightens around the rim, the bowl floor darkens — the way
+      // a ray crater or a dark-floored basin shows from a distance,
+      // before its relief does.
+      if (tint !== 0) tmpC.multiplyScalar(1 + 0.36 * tint);
       // The discovery features tint their own ground (see
       // applyFeatureTints) on top of the height bands.
       this.applyFeatureTints(n.x, n.y, n.z, tmpC);
-      colors.set([tmpC.r, tmpC.g, tmpC.b], i * 3);
+      colors[i * 3] = tmpC.r;
+      colors[i * 3 + 1] = tmpC.g;
+      colors[i * 3 + 2] = tmpC.b;
+    }
+    geo.computeVertexNormals();
+    // Slope shading on the cratered worlds: steep ground — crater
+    // walls above all — darkens in albedo, so the bowls keep their
+    // definition even where the sun, hemisphere fill, and suit
+    // light would otherwise wash the relief flat. Earth and Io,
+    // with no crater field, keep their old colouring untouched.
+    if (this.craterSpec.count > 0) {
+      const nor = geo.attributes.normal as THREE.BufferAttribute;
+      for (let i = 0; i < pos.count; i++) {
+        const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i);
+        const inv = 1 / Math.max(1e-6, Math.sqrt(px * px + py * py + pz * pz));
+        const dot = (nor.getX(i) * px + nor.getY(i) * py + nor.getZ(i) * pz) * inv;
+        const shade = 1 - Math.min(0.38, Math.max(0, 1 - dot) * 1.5);
+        colors[i * 3] = (colors[i * 3] ?? 0) * shade;
+        colors[i * 3 + 1] = (colors[i * 3 + 1] ?? 0) * shade;
+        colors[i * 3 + 2] = (colors[i * 3 + 2] ?? 0) * shade;
+      }
     }
     geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    geo.computeVertexNormals();
     // The ground wears its photograph (see the texture note at the
     // top of the file): grass on Earth, rock on the rocky worlds,
     // cracked ice on the icy ones — multiplied by the vertex colours

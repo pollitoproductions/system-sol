@@ -92,7 +92,9 @@
 // close to any body — moons included — offers ORBIT CAPTURE: the
 // shuttle matches the body's own velocity and settles into a slow
 // prograde circle around it, nose on the world, well inside landing /
-// scan range. From there LAND (or SCAN) is a tap. Any manual thrust,
+// scan range. From there scan or land to learn: SCAN reads any
+// world's facts from orbit, LAND (where survivable) sets down to
+// walk to them. Any manual thrust,
 // anchor, or hard stick input breaks the capture and hands control
 // straight back.
 //
@@ -4446,6 +4448,9 @@ export class ExplorerEngine {
     this.camPos.copy(this.shipPos).add(new THREE.Vector3(0, 2000, 6400));
   }
 
+  /** The headline approach action for the body in range. A landable
+   *  world can also be scanned from orbit — scan or land to learn —
+   *  but landing is the headline; a scan-only world headlines SCAN. */
   approachAction(): "land" | "scan" | null {
     if (!this.nearBody || this.mode !== "flight") return null;
     return this.nearBody.def.landable ? "land" : "scan";

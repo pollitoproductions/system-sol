@@ -629,8 +629,16 @@ export function App() {
     eng()?.beginLanding(proximity.body.id);
     setMode("landing");
   };
+  // Scan or land to learn (the player's line, Dec 11): every world
+  // in range can be scanned from orbit for its facts — the giants
+  // and Venus because landing is impossible, the landable worlds
+  // because nobody should have to land to learn. Scanning logs the
+  // body as scanned; landing later still works, and a body already
+  // logged by landing keeps its LANDED badge (re-logging is a no-op
+  // in both stores).
   const doScan = () => {
     if (!proximity) return;
+    setOrbitPick(null);
     record.mutate({ bodyId: proximity.body.id, method: "orbit" });
     setCard({ body: proximity.body, method: "orbit" });
   };
@@ -765,25 +773,32 @@ export function App() {
   // either one drives the same flight.
   const approachButtons = proximity ? (
     <>
-      {proximity.body.landable ? (
+      {/* Scan or land to learn: a landable world offers BOTH — LAND
+          filled amber as the headline act, SCAN outlined beside it
+          for the facts without the touchdown. A world nobody can
+          land on offers SCAN alone, filled cyan. */}
+      {proximity.body.landable && (
         <button
           type="button"
           aria-label={`Land on ${proximity.body.name}`}
           onClick={doLand}
-          className="shrink-0 bg-[#f2b544] px-2.5 py-1.5 font-mono text-[12px] font-bold tracking-widest text-[#04060d]"
+          className="shrink-0 bg-[#f2b544] px-2.5 py-1.5 font-mono text-[12px] font-bold tracking-wide text-[#04060d]"
         >
           ▼ LAND
         </button>
-      ) : (
-        <button
-          type="button"
-          aria-label={`Scan ${proximity.body.name} from orbit`}
-          onClick={doScan}
-          className="shrink-0 bg-[#6fd8e7] px-2.5 py-1.5 font-mono text-[12px] font-bold tracking-widest text-[var(--on-accent)]"
-        >
-          ◎ SCAN
-        </button>
       )}
+      <button
+        type="button"
+        aria-label={`Scan ${proximity.body.name} from orbit`}
+        onClick={doScan}
+        className={
+          proximity.body.landable
+            ? "shrink-0 border border-[#6fd8e7]/70 px-2.5 py-1.5 font-mono text-[12px] font-bold tracking-wide text-[#6fd8e7]"
+            : "shrink-0 bg-[#6fd8e7] px-2.5 py-1.5 font-mono text-[12px] font-bold tracking-wide text-[var(--on-accent)]"
+        }
+      >
+        ◎ SCAN
+      </button>
       {orbitInfo.captured?.id !== proximity.body.id && (
         <button
           type="button"
@@ -1023,7 +1038,7 @@ export function App() {
                       proximity.body.landable ? "text-[#f2b544]" : "text-[#6fd8e7]"
                     }`}
                   >
-                    {proximity.body.landable ? "IN LANDING RANGE OF" : "IN SCAN RANGE OF"}
+                    {proximity.body.landable ? "IN RANGE OF" : "IN SCAN RANGE OF"}
                   </div>
                   <div className="flex flex-wrap items-baseline justify-end gap-x-1.5">
                     <span className="text-[13px] font-semibold leading-tight">
@@ -1165,7 +1180,7 @@ export function App() {
                       proximity.body.landable ? "text-[#f2b544]" : "text-[#6fd8e7]"
                     }`}
                   >
-                    {proximity.body.landable ? "IN LANDING RANGE OF" : "IN SCAN RANGE OF"}
+                    {proximity.body.landable ? "IN RANGE OF" : "IN SCAN RANGE OF"}
                   </span>
                   <span className="text-base font-semibold leading-tight">
                     {proximity.body.name}
@@ -1486,9 +1501,10 @@ export function App() {
             <h1 className="mt-1 font-mono text-2xl font-bold tracking-wide">SYSTEM: SOL</h1>
             <p className="mt-1.5 text-[13px] leading-snug text-[#c6d2e4] lg:mt-2 lg:text-sm lg:leading-relaxed">
               27 worlds on real orbits, each in its real photograph, each hiding
-              two discoveries. Fly from Earth: land where you can, scan the
-              giants from orbit, walk the rest on foot. Or tap the corner map
-              and just zoom in — no flying needed.
+              two discoveries. Scan or land to learn — scan any world from
+              orbit for its facts, or set down where you can and walk to its
+              discoveries on foot. Or tap the corner map and just zoom in —
+              no flying needed.
             </p>
             {/* Short version of the scale note (player's call, Dec
                 10): the full note — real order and relative speeds,
@@ -1768,7 +1784,26 @@ export function App() {
                 </div>
               ))}
             </div>
+            {card.body.landable && (
+              <p className="mt-2.5 text-[13px] leading-relaxed text-[#8fa3bf]">
+                Scanned from orbit — you can still land and walk to both
+                discoveries on foot whenever you like.
+              </p>
+            )}
             <div className="mt-3 flex gap-2">
+              {card.body.landable && proximity?.body.id === card.body.id && (
+                <button
+                  type="button"
+                  aria-label={`Land on ${card.body.name}`}
+                  onClick={() => {
+                    setCard(null);
+                    doLand();
+                  }}
+                  className="bg-[#f2b544] px-4 py-3 font-mono text-sm font-bold tracking-widest text-[#04060d]"
+                >
+                  ▼ LAND
+                </button>
+              )}
               <button
                 type="button"
                 aria-label="Continue flying"
@@ -2008,9 +2043,10 @@ export function App() {
                 for you, and the system is huge: your shuttle is a speck next to even the
                 Moon, from one planet the next is a tiny disc, and crossing the system
                 takes real flying. Fly out, catch each world, and log what's unique about
-                it. Where landing is survivable you set down and explore the surface on
-                foot; the giants and Venus you scan from orbit. One drive, no drag in
-                space — and a gravity anchor to stop you.
+                it. Scan or land to learn: scan any world from orbit for its facts,
+                or — where landing is survivable — set down and walk to its
+                discoveries on foot. The giants and Venus are scan-only. One
+                drive, no drag in space — and a gravity anchor to stop you.
               </p>
               <p className="mt-2 text-sm leading-relaxed text-[#c6d2e4]">
                 Every sphere wears its real photograph, from NASA mission imagery —
@@ -2039,7 +2075,7 @@ export function App() {
                 <li>· No drag in space: you coast until you drop the anchor</li>
                 <li>· TAP THE MAP (top left) — swing the whole system in 3D, pick a target, and zoom right in on any world, not just the Sun</li>
                 <li>· 1ST / 3RD PERSON (in the menu's FLIGHT DECK) — tap it to sit in the cockpit and fly from the pilot's seat, tap again for the chase view behind the shuttle</li>
-                <li>· Get close to any world — planet or moon — then ◎ ENTER ORBIT: the shuttle matches its speed and circles it; then LAND or SCAN</li>
+                <li>· Get close to any world — planet or moon — then ◎ ENTER ORBIT: the shuttle matches its speed and circles it. Scan or land to learn: ◎ SCAN logs a world's facts from orbit, ▼ LAND sets you down to walk to its discoveries</li>
                 <li>· Entering orbit, you pick the tilt — FLAT (equatorial), TILTED, or POLAR — and the capture flies that plane: a polar lap runs straight over the poles, down one side and up the opposite one. Real satellites do fly near-polar paths, but this capture isn't copying any one real satellite's orbit</li>
                 <li>· Or pick APPROACH TRAJECTORY in the same chooser to enter orbit along the line you flew in on — the capture keeps the plane of your approach instead of a preset tilt. The O key does that same approach capture straight away, with no chooser</li>
                 <li>· SET COURSE (discovery log or map) marks a world with a pulsing ring and draws your course line on the corner map — or skip the flight: ⚡ WARP TO in the log jumps you straight there</li>
@@ -2189,7 +2225,7 @@ export function App() {
                     ) : (
                       <p className="mt-1.5 text-sm text-[#8fa3bf]">
                         {b.landable
-                          ? "Land here to log what's unique about this world."
+                          ? "Scan or land to learn what's unique about this world."
                           : "Too hostile to land — get close and scan it from orbit."}
                       </p>
                     )}
