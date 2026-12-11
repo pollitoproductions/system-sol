@@ -341,7 +341,11 @@ export function App() {
   // cockpit / third-person chase) and the starting place (already
   // in orbit around Earth / the Earth–Moon observation point).
   // The defaults are the game's long-standing open — cockpit,
-  // in orbit — so a player who just taps START gets that.
+  // in orbit — so a player who just taps START gets that. The
+  // camera choice is also the menu's pending camera before the
+  // first start (see toggleMenuViewMode), and a pre-start WARP TO
+  // applies it while letting the warp destination replace the
+  // starting place.
   const [startView, setStartView] = useState<ViewMode>("first");
   const [startLocation, setStartLocation] = useState<StartLocation>("orbit");
   const [mode, setMode] = useState<UiMode>("flight");
@@ -571,8 +575,23 @@ export function App() {
 
   /** WARP TO: jump the shuttle straight to a world and make it the
    *  course target, from wherever the player is — flying, on the
-   *  map, or standing on another world's surface. */
+   *  map, or standing on another world's surface. Before the first
+   *  START it is also a way INTO the game (the player's call,
+   *  Dec 11): opening the menu from the start screen, picking a
+   *  world in the discovery log (or warping to a marked target),
+   *  and tapping WARP TO starts the flight right there instead of
+   *  dropping the player back on the start card at the new world.
+   *  The warp destination replaces the start card's starting
+   *  place, but the chosen camera still applies, and audio
+   *  unlocks on the tap just as it does on START EXPLORING — so
+   *  the arrival is exactly "started normally, then warped". */
   const doWarp = (id: string) => {
+    if (!started) {
+      eng()?.unlockAudio();
+      eng()?.setViewMode(startView);
+      setViewMode(startView);
+      setStarted(true);
+    }
     eng()?.warpTo(id);
     pickTarget(id);
     setSurfaceBody(null);
@@ -581,6 +600,25 @@ export function App() {
     setOrbitPick(null);
     setBlurbFor(null);
     setMode("flight");
+    setMenuOpen(false);
+    setLogOpen(false);
+  };
+
+  // The menu's camera button names the camera the player will
+  // actually get. Once flying, that is the engine's live view;
+  // before the first start, the engine is still parked in its
+  // opening cockpit shot, so the button names — and toggles —
+  // the pending start-card choice instead. Either way there is
+  // one chosen perspective: pick third person on the start card
+  // and the menu says so, flip it in the menu and the start card
+  // (and a pre-start warp) honor the flip.
+  const menuViewMode = started ? viewMode : startView;
+  const toggleMenuViewMode = () => {
+    if (started) {
+      eng()?.toggleViewMode();
+    } else {
+      setStartView(startView === "first" ? "third" : "first");
+    }
   };
 
   const doLand = () => {
@@ -1563,8 +1601,9 @@ export function App() {
             </button>
             {/* Map mode without the game: the full system chart,
                 openable before the first flight. Closing it (✕ BACK)
-                returns to this card untouched — nothing starts until
-                START EXPLORING is pressed. */}
+                returns to this card untouched — the map itself
+                starts nothing, though warping from its menu does
+                (see doWarp). */}
             <button
               type="button"
               aria-label="Open the system map before starting"
@@ -1890,25 +1929,28 @@ export function App() {
               {/* First / third person: one tap sits you in the
                   cockpit, the next puts you back behind the shuttle.
                   It names the view you ARE in, like the STEER/LOOK
-                  button names its mode. It used to sit under the
-                  corner map on the flight screen; the player asked
-                  for it here in the FLIGHT DECK instead. */}
+                  button names its mode — or, before the first start,
+                  the pending camera you have chosen on the start
+                  card, which this button then flips (menuViewMode).
+                  It used to sit under the corner map on the flight
+                  screen; the player asked for it here in the FLIGHT
+                  DECK instead. */}
               <button
                 type="button"
                 aria-label={
-                  viewMode === "first"
+                  menuViewMode === "first"
                     ? "Cockpit view on — tap to switch to third person chase view"
                     : "Chase view on — tap to switch to first person cockpit view"
                 }
-                aria-pressed={viewMode === "first"}
-                onClick={() => eng()?.toggleViewMode()}
+                aria-pressed={menuViewMode === "first"}
+                onClick={toggleMenuViewMode}
                 className={`mt-2 w-full border px-4 py-3 text-left font-mono text-[13px] tracking-widest ${
-                  viewMode === "first"
+                  menuViewMode === "first"
                     ? "border-[#6fd8e7] bg-[#6fd8e7] font-bold text-[#04060d]"
                     : "border-[#22314d] text-[#eef2ff]"
                 }`}
               >
-                {viewMode === "first" ? "1ST PERSON — COCKPIT VIEW" : "3RD PERSON — CHASE VIEW"}
+                {menuViewMode === "first" ? "1ST PERSON — COCKPIT VIEW" : "3RD PERSON — CHASE VIEW"}
               </button>
               <div className="mt-3 flex items-center gap-3">
                 <span className="font-mono text-[11px] tracking-widest text-[#8fa3bf]">TIME WARP</span>
