@@ -1443,7 +1443,7 @@ export function App() {
               27 worlds on real orbits, each in its real photograph, each hiding
               two discoveries. Fly from Earth: land where you can, scan the
               giants from orbit, walk the rest on foot. Or tap the corner map
-              and just wander — no flying needed.
+              and just zoom in — no flying needed.
             </p>
             <p className="mt-2 font-mono text-[11px] leading-relaxed tracking-wider text-[#8fa3bf] lg:mt-3">
               CONTROLS & FULL BRIEFING: IN THE ☰ MENU, ONCE YOU'RE FLYING.
