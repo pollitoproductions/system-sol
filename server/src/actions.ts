@@ -5,7 +5,7 @@
 // survives reloads and follows the player across devices.
 
 import { defineAction, z, type ActionsModule } from "@hatch/space-sdk";
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import * as schema from "./schema";
 
 const discoveryShape = z.object({
@@ -44,7 +44,7 @@ export const Actions = {
 
   logDiscovery: defineAction({
     description:
-      "Records that the player reached a body and logged it, either by landing on it or scanning it from orbit. Re-logging the same body is a no-op.",
+      "Records that the player reached a body and logged it, either by landing on it or scanning it from orbit. Re-logging the same body is a no-op, except that landing after a scan upgrades the entry to landed.",
     request: z.object({
       bodyId: z.string().min(1).max(40),
       method: z.enum(["landed", "orbit"]),
@@ -59,7 +59,16 @@ export const Actions = {
         .select()
         .from(schema.discoveries)
         .limit(100);
-      if (existing.some((row) => row.bodyId === args.bodyId)) {
+      const prev = existing.find((row) => row.bodyId === args.bodyId);
+      if (prev) {
+        // Scan-then-land upgrades the badge from scanned to LANDED.
+        if (prev.method === "orbit" && args.method === "landed") {
+          await db
+            .update(schema.discoveries)
+            .set({ method: "landed" })
+            .where(eq(schema.discoveries.bodyId, args.bodyId));
+          ctx.invalidateQueries();
+        }
         return { ok: true as const, alreadyLogged: true };
       }
       await db.insert(schema.discoveries).values({

@@ -393,7 +393,7 @@ const CRATER_NEIGHBORS: number[][] = (() => {
 })();
 
 // ---------------------------------------------------------------------
-// Discovery features: each world's two discoveries are real terrain,
+// Discovery features: most of each world's two discoveries are real terrain,
 // sculpted into the height field at the beacon sites — not just a
 // beam of light over flat ground. Olympus Mons is a broad shield
 // volcano with a caldera you climb; Valles Marineris is a canyon you
@@ -520,16 +520,18 @@ const FEATURES: Record<string, [FeatureSpec, FeatureSpec]> = {
     { kind: "mountain", size: 0.13, height: 0.5 },
   ],
   eros: [
-    // Himeros, the great saddle; then a smooth dust "pond" of the
-    // kind NEAR photographed pooled in Eros's low ground.
-    { kind: "crater", size: 0.14, height: 0.30 },
+    // Index-matched to the discoveries: first the smooth dust
+    // "pond" NEAR came down beside (first orbit, first landing),
+    // then Himeros, the great saddle.
     { kind: "mare", size: 0.12, height: 0, tint: 0xc9ae7d, tintAmt: 0.35 },
+    { kind: "crater", size: 0.14, height: 0.30 },
   ],
   bennu: [
-    // Nightingale's crater, then the equatorial bulge of the
-    // spinning top itself.
-    { kind: "crater", size: 0.11, height: 0.26 },
+    // Index-matched to the discoveries: first the equatorial bulge
+    // of the spinning top itself (a top made of rubble), then
+    // Nightingale's crater.
     { kind: "mountain", size: 0.12, height: 0.4 },
+    { kind: "crater", size: 0.11, height: 0.26 },
   ],
   ryugu: [
     // The equatorial ridge first — the top's rim — then the
@@ -578,6 +580,18 @@ function seedFromId(id: string): number {
   let s = 11;
   for (const ch of id) s = (s * 31 + ch.charCodeAt(0)) % 100000;
   return s;
+}
+
+/** Uniform direction on the sphere from a seeded RNG — geography
+ *  drawn this way is identical on every visit. (THREE's
+ *  randomDirection is unseeded: peaks/bowls/scatter drawn with it
+ *  moved between landings and could sit on a discovery or the
+ *  shuttle.) */
+function seededDirection(rnd: () => number): THREE.Vector3 {
+  const z = rnd() * 2 - 1;
+  const phi = rnd() * Math.PI * 2;
+  const r = Math.sqrt(Math.max(0, 1 - z * z));
+  return new THREE.Vector3(r * Math.cos(phi), r * Math.sin(phi), z);
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -631,11 +645,17 @@ export class SurfaceWorld {
   private time = 0;
   private disposables: { dispose: () => void }[] = [];
 
+  private lite: boolean;
+  private alreadyFound: boolean;
+
   constructor(
     def: BodyDef,
     landingNormal: THREE.Vector3,
     private events: { onDiscoveryFound: (index: number) => void },
+    opts: { lite?: boolean; alreadyFound?: boolean } = {},
   ) {
+    this.lite = opts.lite ?? false;
+    this.alreadyFound = opts.alreadyFound ?? false;
     this.def = def;
     this.palette = PALETTES[def.id] ?? PALETTES.moon!;
     this.craterSpec = CRATER_FIELDS[def.id] ?? DEFAULT_CRATER_FIELD;
@@ -646,19 +666,40 @@ export class SurfaceWorld {
     const seed = seedFromId(def.id);
     const rnd = mulberry(seed * 7919 + 13);
     const s1 = rnd() * 6.28, s2 = rnd() * 6.28, s3 = rnd() * 6.28;
+    // Feature frames first, so peaks/bowls can be kept clear of the
+    // discovery sites (and the landing spot) below.
+    this.featureFrames = this.buildFeatureFrames();
+    const keepClear = [
+      this.landingNormal,
+      ...this.featureFrames.map((f) => f.anchor),
+    ];
+    // A peak/bowl's strength fades out near a kept-clear site: the
+    // mountain itself is seeded per body (same place every visit),
+    // but it can never sit on a discovery or the shuttle, wherever
+    // the player happens to touch down.
+    const clearDamp = (d: THREE.Vector3) => {
+      let damp = 1;
+      for (const site of keepClear) {
+        const ang = Math.acos(Math.max(-1, Math.min(1, d.dot(site))));
+        damp = Math.min(damp, smoothstep(0.16, 0.42, ang));
+      }
+      return damp;
+    };
     const peaks: { d: THREE.Vector3; h: number; w: number }[] = [];
     for (let i = 0; i < 6; i++) {
+      const d = seededDirection(rnd);
       peaks.push({
-        d: new THREE.Vector3().randomDirection(),
-        h: 0.22 + rnd() * 0.3,
+        d,
+        h: (0.22 + rnd() * 0.3) * clearDamp(d),
         w: 0.1 + rnd() * 0.07,
       });
     }
     const bowls: { d: THREE.Vector3; h: number; w: number }[] = [];
     for (let i = 0; i < 3; i++) {
+      const d = seededDirection(rnd);
       bowls.push({
-        d: new THREE.Vector3().randomDirection(),
-        h: 0.3 + rnd() * 0.18,
+        d,
+        h: (0.3 + rnd() * 0.18) * clearDamp(d),
         w: 0.14 + rnd() * 0.06,
       });
     }
@@ -699,7 +740,6 @@ export class SurfaceWorld {
     // features: a mare or the Heart blending toward its plain then
     // floods the craters inside it the way the real lava and ice
     // did, and Olympus Mons rises out of cratered ground.
-    this.featureFrames = this.buildFeatureFrames();
     const allCraters = this.buildCraters();
     this.giantCraters = allCraters.filter((c) => c.size > 0.13);
     this.craters = allCraters.filter((c) => c.size <= 0.13);
@@ -1197,9 +1237,11 @@ export class SurfaceWorld {
     // ~0.03 rad) span several vertices instead of aliasing into a
     // single spike. Earth and Io, with no crater field to resolve,
     // keep the old 320×224 mesh and its quicker build.
-    const geo = this.craterSpec.count > 0
-      ? new THREE.SphereGeometry(R, 448, 320)
-      : new THREE.SphereGeometry(R, 320, 224);
+    const geo = this.lite
+      ? new THREE.SphereGeometry(R, 224, 160)
+      : this.craterSpec.count > 0
+        ? new THREE.SphereGeometry(R, 448, 320)
+        : new THREE.SphereGeometry(R, 320, 224);
     const pos = geo.attributes.position as THREE.BufferAttribute;
     const colors = new Float32Array(pos.count * 3);
     const n = new THREE.Vector3();
@@ -1289,11 +1331,11 @@ export class SurfaceWorld {
 
     // Stars for the airless / thin-sky worlds.
     if (this.def.id !== "earth" && this.def.id !== "titan") {
-      const count = 900;
+      const count = this.lite ? 400 : 900;
       const sp = new Float32Array(count * 3);
       const v = new THREE.Vector3();
       for (let i = 0; i < count; i++) {
-        v.randomDirection().multiplyScalar(3200);
+        v.copy(seededDirection(rnd)).multiplyScalar(3200);
         sp.set([v.x, v.y, v.z], i * 3);
       }
       const sGeo = new THREE.BufferGeometry();
@@ -1349,8 +1391,9 @@ export class SurfaceWorld {
       let placed = 0;
       let guard = 0;
       while (placed < count && guard++ < count * 30) {
-        const dir = new THREE.Vector3().randomDirection();
+        const dir = seededDirection(rnd);
         if (dir.angleTo(this.landingNormal) < 0.09) continue;
+        if (this.featureFrames.some((f) => dir.angleTo(f.anchor) < 0.07)) continue;
         const frac = this.heightFrac(dir.x, dir.y, dir.z);
         if (frac < minFrac) continue;
         const r = this.radiusAt(dir);
@@ -1376,12 +1419,13 @@ export class SurfaceWorld {
       // Trunk and canopy share every placement matrix, so each pine
       // stands on its own trunk, rooted 0.2 into the ground.
       const { trunkGeo, coneGeo, trunkMat, coneMat } = this.pineParts();
+      const pineCount = this.lite ? 200 : 420;
       place(
         [
-          new THREE.InstancedMesh(trunkGeo, trunkMat, 420),
-          new THREE.InstancedMesh(coneGeo, coneMat, 420),
+          new THREE.InstancedMesh(trunkGeo, trunkMat, pineCount),
+          new THREE.InstancedMesh(coneGeo, coneMat, pineCount),
         ],
-        420, waterFrac + 0.03, 0.8, 1.7,
+        pineCount, waterFrac + 0.03, 0.8, 1.7,
       );
     }
     const rockGeo = new THREE.DodecahedronGeometry(1.1);
@@ -1399,9 +1443,10 @@ export class SurfaceWorld {
       ? new THREE.OctahedronGeometry(1.2)
       : rockGeo;
     if (pal.scatter === "crystal") rockGeo.dispose();
+    const rockCount = this.lite ? 150 : 320;
     place(
-      new THREE.InstancedMesh(rockGeoUsed, rockMat, 320),
-      320,
+      new THREE.InstancedMesh(rockGeoUsed, rockMat, rockCount),
+      rockCount,
       0.03,
       0.5,
       pal.scatter === "crystal" ? 2.2 : 1.6,
@@ -1467,7 +1512,14 @@ export class SurfaceWorld {
       group.add(light);
       this.scene.add(group);
       this.disposables.push(beam.geometry, beamMat, gem.geometry, gemMat);
-      this.beacons.push({ normal: dir, index, found: false, group, gem });
+      // A body already logged by landing does not re-arm its
+      // discoveries: the beacons start found (and hidden), and the
+      // count starts full, matching the log.
+      if (this.alreadyFound) {
+        group.visible = false;
+        this.foundCount++;
+      }
+      this.beacons.push({ normal: dir, index, found: this.alreadyFound, group, gem });
     });
   }
 

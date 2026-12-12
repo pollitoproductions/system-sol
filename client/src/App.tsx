@@ -137,11 +137,11 @@ const CREDIT_GROUPS: {
       },
       {
         name: "Mercury",
-        text: "The most cratered face in the game: Mercury has no real atmosphere to burn up incoming rocks, so billions of years of impacts are all still written on it. It is the smallest planet and the closest to the Sun, yet water ice survives in craters at its poles that sunlight never reaches.",
+        text: "The most cratered of the eight planets: Mercury has no real atmosphere to burn up incoming rocks, so billions of years of impacts are all still written on it. It is the smallest planet and the closest to the Sun, yet water ice survives in craters at its poles that sunlight never reaches.",
       },
       {
         name: "Venus",
-        text: "Venus wears its atmosphere map — the swirled sulphuric-acid clouds — because that is all any camera in visible light has ever seen of it. The rock underneath, mapped by radar instead, is the hottest ground in the solar system: hot enough to melt lead, under air pressure like the bottom of an ocean.",
+        text: "Venus wears its atmosphere map — the swirled sulphuric-acid clouds — because that is all any camera in visible light has ever seen of it. The rock underneath, mapped by radar instead, is the hottest ground in the solar system: hot enough to melt lead, under air pressure of about 92 atmospheres — like standing some 900 metres down in an ocean.",
       },
       {
         name: "Earth — day map and clouds",
@@ -169,7 +169,7 @@ const CREDIT_GROUPS: {
       },
       {
         name: "Neptune",
-        text: "The deepest blue world and the windiest place in the solar system: Neptune's storms drive winds past 2,000 km/h. It was found with mathematics before telescopes — its position was predicted from wobbles in Uranus's orbit, then seen almost exactly where the numbers said to look.",
+        text: "The deepest blue world and the windiest place in the solar system: Neptune's storms drive winds past 2,000 km/h. It was found by mathematics before it was ever seen — its position was predicted from wobbles in Uranus's orbit, then seen almost exactly where the numbers said to look.",
       },
     ],
   },
@@ -197,7 +197,7 @@ const CREDIT_GROUPS: {
       },
       {
         name: "Pluto",
-        text: "The New Horizons global mosaic, pieced together as the spacecraft swept past in 2015. The bright heart is Sputnik Planitia, a glacier of nitrogen ice bigger than Texas that slowly churns like a lava lamp — and may be the weight that tipped the whole dwarf planet off balance.",
+        text: "The New Horizons global mosaic, pieced together as the spacecraft swept past in 2015. The bright heart is Sputnik Planitia, a glacier of nitrogen ice bigger than Texas that slowly churns like a lava lamp — and may be the weight that tipped the whole dwarf planet off balance. One caveat, on the record: Pluto's far south lay in winter darkness during the flyby and has never been photographed, so the southern cap of this globe is smeared, duplicated data stretched from the edge of what New Horizons saw — a placeholder, not a portrait.",
       },
     ],
   },
@@ -231,7 +231,7 @@ const CREDIT_GROUPS: {
     items: [
       {
         name: "Charon",
-        text: "Pluto's great moon, mapped by New Horizons in 2015: a canyon system at its equator longer and deeper than the Grand Canyon, and a dark red cap at the north pole that the mission team nicknamed Mordor — the colour is Pluto's own air, escaped, frozen onto Charon's winter pole and cooked by sunlight.",
+        text: "Pluto's great moon, photographed by New Horizons in 2015 — but only its northern hemisphere: the south lay in darkness during the flyby and no spacecraft has ever seen it. What the cameras did catch is a canyon system at its equator longer and deeper than the Grand Canyon, and a dark red cap at the north pole that the mission team nicknamed Mordor — the colour is Pluto's own air, escaped, frozen onto Charon's winter pole and cooked by sunlight. The southern hemisphere in this model duplicates that northern terrain, mirrored down across the equator, because there are no photographs of the real south to show.",
       },
       {
         name: "Phobos",
@@ -257,11 +257,11 @@ const CREDIT_GROUPS: {
   {
     source: "WIKIMEDIA COMMONS",
     intro:
-      "Four of the seven new worlds wear maps shared through Wikimedia Commons — public-domain mission imagery, hosted where anyone may use it. The game carries its own copy of each one; Iapetus's original is so large that its copy was made from the Commons 3,840-pixel-wide version rather than the full-size file. A fifth Commons picture hangs in the sky itself — the Andromeda Galaxy, below.",
+      "Four worlds wear maps shared through Wikimedia Commons — public-domain mission imagery, hosted where anyone may use it. The game carries its own copy of each one; Iapetus's original is so large that its copy was made from the Commons 3,840-pixel-wide version rather than the full-size file. A fifth Commons picture hangs in the sky itself — the Andromeda Galaxy, below.",
     items: [
       {
         name: "Vesta",
-        text: "Dawn spent a year orbiting Vesta and photographed it some 2,500 times from its high mapping orbit; the USGS stitched those frames into the global mosaic this globe wears. The giant basin filling the south is Rheasilvia — about 500 km wide and 19 km deep on a world only about 525 km across, with one of the tallest central peaks known. The dark cap at the top is honest: the far north lay in polar shadow and was never fully photographed, so the map leaves it dark rather than inventing it.",
+        text: "Dawn spent a year orbiting Vesta and photographed it some 2,500 times from its high mapping orbit; the USGS stitched those frames into the global mosaic this globe wears. The giant basin filling the south is Rheasilvia — about 500 km wide and 19 km deep on a world only about 525 km across, with one of the tallest central peaks known. One caveat, on the record: the far north lay in polar shadow and was never fully photographed, so the cap at the top of this globe is terrain mirrored up from just below it, standing in for ground Dawn's cameras never saw.",
       },
       {
         name: "Mimas",
@@ -269,7 +269,7 @@ const CREDIT_GROUPS: {
       },
       {
         name: "Iapetus",
-        text: "A colour map of the two-tone moon, built from Cassini and Voyager photographs: a leading face black as coal, a trailing face of bright ice, and the 1,300 km equatorial ridge running round the middle like the seam on a walnut. One caveat, on the record: of the seven new worlds this map is the least complete — Cassini essentially finished the other great icy moons, but a few areas of Iapetus were still unmapped when its tour ended.",
+        text: "A colour map of the two-tone moon, built from Cassini and Voyager photographs: a leading face black as coal, a trailing face of bright ice, and the 1,300 km equatorial ridge running about a third of the way round its equator like the seam on a walnut. One caveat, on the record: this map is among the least complete here — Cassini essentially finished the other great icy moons, but a few areas of Iapetus were still unmapped when its tour ended.",
       },
       {
         name: "Bennu",
@@ -315,11 +315,15 @@ const CREDIT_GROUPS: {
   {
     source: "THE GROUND UNDER YOUR FEET",
     intro:
-      "When you land, the ground itself is photographic too — six real photos, tiled under your boots.",
+      "When you land, the ground itself is photographic too — six real photos, tiled under your boots. One more photograph rides out in the belts, on every tumbling rock.",
     items: [
       {
         name: "Grass, foliage, rock, water and bark",
         text: "Five of the ground tiles — grass, pine foliage, rock, liquid water and furrowed bark — come from the maker's own earlier planet game, Vocabulario Español, reused here: grass for Earth's fields, foliage and bark for its pine trees, rock for the rocky worlds and their boulders, water for Earth's seas and its blue-marble lake.",
+      },
+      {
+        name: "The belt rocks",
+        text: "Every rock in the asteroid belt and the Kuiper belt wears the same granite texture, reused from the maker's earlier game Generation Ship, where it was the rock of that world. It is sharper than the rocky ground tile below, so it reads as stone even on a tumbling boulder seen from far off.",
       },
       {
         name: "The ice tile",
@@ -483,7 +487,9 @@ export function App() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const engine = new ExplorerEngine(canvas, {
+    let engine: ExplorerEngine;
+    try {
+      engine = new ExplorerEngine(canvas, {
       onProximity: (info) => setProximity(info),
       onOrbitInfo: (info) => setOrbitInfo(info),
       onVelocity: (info) => setVelocity(info),
@@ -495,10 +501,10 @@ export function App() {
           prev?.body.id === body?.id ? prev : body ? { body } : null,
         );
       },
-      onEnterSurface: (body) => {
+      onEnterSurface: (body, foundCount) => {
         setMode("surface");
         setSurfaceBody(body);
-        setSurfaceFound(0);
+        setSurfaceFound(foundCount);
         setFoundCard(null);
       },
       onDiscoveryFound: (body, index, foundCount) => {
@@ -512,7 +518,14 @@ export function App() {
       onLookSteerChange: (m) => setLookSteer(m),
       onViewModeChange: (m) => setViewMode(m),
       onError: (m) => setErrorMsg(m),
-    });
+      });
+    } catch (err) {
+      // No WebGL: say so plainly instead of a silent black screen.
+      setErrorMsg(
+        err instanceof Error ? err.message : "The game could not start on this device.",
+      );
+      return;
+    }
     engineRef.current = engine;
     // No course is set at spawn: the target ring (and the mini-map
     // course line) only appear once the player actually sets a
@@ -526,6 +539,15 @@ export function App() {
   }, []);
 
   const eng = useCallback(() => engineRef.current, []);
+
+  // Bodies already logged by landing keep their discoveries found on
+  // a revisit; the engine reads this when building the surface.
+  useEffect(() => {
+    const landed = (log.data?.discoveries ?? [])
+      .filter((d) => d.method === "landed")
+      .map((d) => d.bodyId);
+    engineRef.current?.setLoggedLanded(landed);
+  }, [log.data]);
 
   // The tilt chooser only lives while its body is still the capture
   // on offer: a capture engaging, or the body dropping out of both
@@ -543,12 +565,19 @@ export function App() {
   }, [orbitPick, proximity, orbitInfo]);
 
   const openMap = () => {
-    eng()?.enterMap();
-    setMode("map");
+    // Respect an engine refusal (mid-landing/takeoff/surface): the
+    // HUD must never claim map mode the engine is not in.
+    if (eng()?.enterMap()) setMode("map");
   };
   const closeMap = () => {
     eng()?.exitMap();
     setMode("flight");
+  };
+  // Closing the log always disarms the reset confirm: reopening it
+  // later must not present a live TAP AGAIN — ERASE button.
+  const closeLog = () => {
+    setLogOpen(false);
+    setConfirmReset(false);
   };
   const pickTarget = (id: string) => {
     eng()?.setTargetById(id);
@@ -601,7 +630,7 @@ export function App() {
     setBlurbFor(null);
     setMode("flight");
     setMenuOpen(false);
-    setLogOpen(false);
+    closeLog();
   };
 
   // The menu's camera button names the camera the player will
@@ -626,16 +655,15 @@ export function App() {
     // Land on the body the card names, not whatever is nearest by the
     // time the tap lands (Earth and the Moon are often in range at once).
     setOrbitPick(null);
-    eng()?.beginLanding(proximity.body.id);
-    setMode("landing");
+    if (eng()?.beginLanding(proximity.body.id)) setMode("landing");
   };
   // Scan or land to learn (the player's line, Dec 11): every world
   // in range can be scanned from orbit for its facts — the giants
   // and Venus because landing is impossible, the landable worlds
   // because nobody should have to land to learn. Scanning logs the
   // body as scanned; landing later still works, and a body already
-  // logged by landing keeps its LANDED badge (re-logging is a no-op
-  // in both stores).
+  // logged by landing keeps its LANDED badge; landing after a scan
+  // upgrades the badge to LANDED in both stores.
   const doScan = () => {
     if (!proximity) return;
     setOrbitPick(null);
@@ -656,21 +684,44 @@ export function App() {
     setOrbitPick(null);
   };
   const doTakeoff = () => {
-    eng()?.takeOff();
+    if (!eng()?.takeOff()) return;
     setFoundCard(null);
     setSurfaceBody(null);
     setMode("takeoff");
-    window.setTimeout(() => setMode("flight"), 2800);
+    // Only complete the takeoff if nothing else (warp, map, a new
+    // landing) has taken over the mode in the meantime.
+    window.setTimeout(
+      () => setMode((prev) => (prev === "takeoff" ? "flight" : prev)),
+      2800,
+    );
   };
 
-  const holdProps = (set: (on: boolean) => void) => ({
+  // Hold-buttons (ANCHOR, JUMP) track the pointer that pressed them:
+  // a second finger touching, leaving, or lifting must not release a
+  // hold the first finger is still making (and vice versa).
+  const holdPointer = useRef(new Map<string, number>());
+  const holdProps = (key: string, set: (on: boolean) => void) => ({
     onPointerDown: (e: React.PointerEvent) => {
       e.preventDefault();
+      if (holdPointer.current.has(key)) return;
+      holdPointer.current.set(key, e.pointerId);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // capture is a nicety, not a requirement
+      }
       set(true);
     },
-    onPointerUp: () => set(false),
-    onPointerLeave: () => set(false),
-    onPointerCancel: () => set(false),
+    onPointerUp: (e: React.PointerEvent) => {
+      if (holdPointer.current.get(key) !== e.pointerId) return;
+      holdPointer.current.delete(key);
+      set(false);
+    },
+    onPointerCancel: (e: React.PointerEvent) => {
+      if (holdPointer.current.get(key) !== e.pointerId) return;
+      holdPointer.current.delete(key);
+      set(false);
+    },
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   });
 
@@ -904,16 +955,25 @@ export function App() {
             game starts the wrapper drops back to its plain stacking
             and nothing about the flight HUD changes. */}
         <div className={`hud-minimap w-[104px] shrink-0 ${!started && !menuOpen ? "relative z-30" : ""}`}>
-          {mode !== "map" && mode !== "surface" && (
+          {/* Kept mounted (hidden) in map/surface modes: unmounting
+              destroyed its WebGL context and remounting allocated a
+              new one on every map close — the iPhone crash. Hidden,
+              it draws nothing and the context survives. */}
+          <div className={mode === "map" || mode === "surface" ? "hidden" : undefined}>
             <>
-              <MiniMap engineRef={engineRef} targetId={target?.body.id ?? null} onOpen={openMap} />
+              <MiniMap
+                engineRef={engineRef}
+                targetId={target?.body.id ?? null}
+                onOpen={openMap}
+                disabled={mode === "landing" || mode === "takeoff"}
+              />
               {/* The first / third person toggle used to sit right
                   underneath the map; the player asked for it off the
                   flight screen entirely — it lives in the menu's
                   FLIGHT DECK section now, with full screen, lite
                   mode, time warp and volume. */}
             </>
-          )}
+          </div>
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <div className="hud-top-row flex items-start gap-2">
@@ -1078,7 +1138,7 @@ export function App() {
           wraps onto its own full-width row under the mini-map /
           velocity row (the top bar wraps), giving it the whole
           screen width in portrait: the range label sits on one line
-          beside the body's full name, and LAND / SCAN, ENTER ORBIT,
+          beside the body's full name, and LAND / SCAN, ORBIT,
           RELEASE and ABOUT share one button line inside the same
           box — LAND and RELEASE side by side when the shuttle is
           orbiting the very world in range. ABOUT opens a dropdown
@@ -1103,7 +1163,7 @@ export function App() {
           ☰ MENU button (see the right stack above), so there the
           row hides and the box itself only appears when it still
           has something to say — the ABOUT dropdown, the
-          different-body orbit line, or the ENTER ORBIT prompt;
+          different-body orbit line, or the ORBIT prompt;
           otherwise it is bare and hides too (the .prompt-box-bare
           class, set in the render above). Landscape and desktop
           keep the box exactly as it was. */}
@@ -1258,8 +1318,8 @@ export function App() {
                 carried by the same box. */}
             {!orbitInfo.captured && orbitInfo.available && !showApproach && !orbitPick && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                {/* One button carries the whole prompt — "◎ ENTER
-                    ORBIT — EARTH" — with no separate label line
+                {/* One button carries the whole prompt — "◎ ORBIT
+                    — EARTH" — with no separate label line
                     beside it: at portrait width the label and the
                     button wrapped onto two lines, the box grew a
                     second row, and its bottom hung below the
@@ -1271,7 +1331,7 @@ export function App() {
                   onClick={() => setOrbitPick(orbitInfo.available)}
                   className="border border-[#6fd8e7]/60 px-3 py-1.5 font-mono text-[11px] font-bold tracking-widest text-[#6fd8e7]"
                 >
-                  ◎ ENTER ORBIT — {orbitInfo.available.name.toUpperCase()}
+                  ◎ ORBIT — {orbitInfo.available.name.toUpperCase()}
                 </button>
               </div>
             )}
@@ -1327,7 +1387,7 @@ export function App() {
           <button
             type="button"
             aria-label="Anchor — hold to kill your speed"
-            {...holdProps((on) => eng()?.setBrake(on))}
+            {...holdProps("anchor", (on) => eng()?.setBrake(on))}
             className="ctl-round right-4"
           >
             ANCHOR
@@ -1401,7 +1461,7 @@ export function App() {
           <button
             type="button"
             aria-label="Jump — hold to hop"
-            {...holdProps((on) => eng()?.setJump(on))}
+            {...holdProps("jump", (on) => eng()?.setJump(on))}
             className="ctl-round ctl-second right-[104px]"
           >
             JUMP
@@ -1500,22 +1560,21 @@ export function App() {
             <div className="font-mono text-[11px] tracking-[0.3em] text-[#6fd8e7]">DEEP SPACE NAVIGATION</div>
             <h1 className="mt-1 font-mono text-2xl font-bold tracking-wide">SYSTEM: SOL</h1>
             <p className="mt-1.5 text-[13px] leading-snug text-[#c6d2e4] lg:mt-2 lg:text-sm lg:leading-relaxed">
-              27 worlds on real orbits, each in its real photograph, each hiding
-              two discoveries. Scan or land to learn — scan any world from
+              27 worlds in their real order, each wearing a real spacecraft
+              photograph, each hiding two discoveries. Scan or land to learn — scan any world from
               orbit for its facts, or set down where you can and walk to its
               discoveries on foot. Or tap the corner map and just zoom in —
               no flying needed.
             </p>
             {/* Short version of the scale note (player's call, Dec
-                10): the full note — real order and relative speeds,
-                distances and sizes compressed, time warp — lives in
+                10): the full note — real order, layout and
+                directions; distances, sizes and speeds compressed;
+                the Sun drawn Jupiter-sized; time warp — lives in
                 small print in the log panel, and stays the only full
-                statement. This one line up front covers the start
-                card's own "real orbits" claim and the Sun's stylised
-                3.5×-Jupiter size, in the space the trimmed intro
-                freed. */}
+                statement. This line up front covers the start card's
+                own claim in the space the trimmed intro freed. */}
             <p className="mt-2 font-mono text-[11px] leading-relaxed tracking-wider text-[#8fa3bf] lg:mt-3">
-              DISTANCES AND SIZES COMPRESSED SO THE WHOLE SYSTEM FITS ONE MAP.
+              REAL ORDER AND LAYOUT; DISTANCES, SIZES AND SPEEDS COMPRESSED TO FIT ONE MAP — THE SUN IS DRAWN JUPITER-SIZED.
             </p>
             <p className="mt-2 font-mono text-[11px] leading-relaxed tracking-wider text-[#8fa3bf] lg:mt-3">
               CONTROLS & FULL BRIEFING: IN THE ☰ MENU, TOP RIGHT.
@@ -1766,7 +1825,7 @@ export function App() {
           <div className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto border border-[#6fd8e7]/50 bg-[#04060d]/94 px-4 py-4">
             <div className="flex items-baseline justify-between">
               <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">
-                ◎ ORBITAL SCAN — LOGGED
+                ◎ SCAN — LOGGED
               </div>
               <div className="font-mono text-[11px] text-[#8fa3bf]">
                 {logged.size}/{BODIES.length}
@@ -2039,7 +2098,7 @@ export function App() {
             <div className="mt-3 border border-[#22314d] bg-[#0b1220] px-4 py-3">
               <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">ABOUT THIS GAME</div>
               <p className="mt-2 text-sm leading-relaxed text-[#c6d2e4]">
-                The planets are out there on their real orbits — they won't wait in a line
+                The planets are out there in their real order, on compressed orbits — they won't wait in a line
                 for you, and the system is huge: your shuttle is a speck next to even the
                 Moon, from one planet the next is a tiny disc, and crossing the system
                 takes real flying. Fly out, catch each world, and log what's unique about
@@ -2049,8 +2108,11 @@ export function App() {
                 drive, no drag in space — and a gravity anchor to stop you.
               </p>
               <p className="mt-2 text-sm leading-relaxed text-[#c6d2e4]">
-                Every sphere wears its real photograph, from NASA mission imagery —
-                and every photograph is credited, one by one, on its own page.
+                Every sphere wears a real spacecraft photograph, from NASA, ESA
+                and JAXA missions. Where no spacecraft has ever seen a
+                hemisphere, the seen half is duplicated to fill it — and that
+                world's credit says so plainly. Every photograph is credited,
+                one by one, on its own page.
               </p>
               <button
                 type="button"
@@ -2070,12 +2132,12 @@ export function App() {
               <ul className="mt-2 space-y-1.5 text-sm leading-relaxed text-[#c6d2e4]">
                 <li>· LEFT STICK / W S — thrust forward and back</li>
                 <li>· DRAG or RIGHT STICK — steer (STEER mode) or look around (LOOK mode); tap the round button bottom right to switch — the same choice works in the cockpit (1ST PERSON) too</li>
-                <li>· ANCHOR — it's a gravity anchor: hold it and it kills your speed; the VELOCITY readout (top centre) shows it falling to zero</li>
-                <li>· VELOCITY (top centre, between the map and the menu) — if it isn't 0.0 you're drifting: there's no drag in space, so hold ANCHOR until it reads ANCHORED</li>
+                <li>· ANCHOR — it's a gravity anchor: hold it and it kills your speed; the VELOCITY readout (top center) shows it falling to zero</li>
+                <li>· VELOCITY (top center, between the map and the menu) — if it isn't 0.0 you're drifting: there's no drag in space, so hold ANCHOR until it reads ANCHORED</li>
                 <li>· No drag in space: you coast until you drop the anchor</li>
                 <li>· TAP THE MAP (top left) — swing the whole system in 3D, pick a target, and zoom right in on any world, not just the Sun</li>
                 <li>· 1ST / 3RD PERSON (in the menu's FLIGHT DECK) — tap it to sit in the cockpit and fly from the pilot's seat, tap again for the chase view behind the shuttle</li>
-                <li>· Get close to any world — planet or moon — then ◎ ENTER ORBIT: the shuttle matches its speed and circles it. Scan or land to learn: ◎ SCAN logs a world's facts from orbit, ▼ LAND sets you down to walk to its discoveries</li>
+                <li>· Get close to any world — planet or moon — then ◎ ORBIT: the shuttle matches its speed and circles it. Scan or land to learn: ◎ SCAN logs a world's facts from orbit, ▼ LAND sets you down to walk to its discoveries</li>
                 <li>· Entering orbit, you pick the tilt — FLAT (equatorial), TILTED, or POLAR — and the capture flies that plane: a polar lap runs straight over the poles, down one side and up the opposite one. Real satellites do fly near-polar paths, but this capture isn't copying any one real satellite's orbit</li>
                 <li>· Or pick APPROACH TRAJECTORY in the same chooser to enter orbit along the line you flew in on — the capture keeps the plane of your approach instead of a preset tilt. The O key does that same approach capture straight away, with no chooser</li>
                 <li>· SET COURSE (discovery log or map) marks a world with a pulsing ring and draws your course line on the corner map — or skip the flight: ⚡ WARP TO in the log jumps you straight there</li>
@@ -2090,7 +2152,7 @@ export function App() {
                 <li>· LEFT STICK / WASD — walk · DRAG — look around</li>
                 <li>· SPACE / JUMP — hop (floatier on small worlds) · RUN — hold to sprint</li>
                 <li>· Keep holding RUN and slide your finger off it to steer while you run</li>
-                <li>· Each discovery is the real landform — the mountain, canyon, crater — with a light beam over it; the SURFACE MAP (upper right) shows where both sites and your shuttle are</li>
+                <li>· Each discovery is marked by a light beam — most are the real landform itself, the mountain, canyon or crater; a few mark a story instead, like where a probe came down. The SURFACE MAP (upper right) shows where both sites and your shuttle are</li>
               </ul>
             </div>
           </div>
@@ -2106,9 +2168,12 @@ export function App() {
                 <div className="font-mono text-[11px] tracking-[0.25em] text-[#6fd8e7]">MISSION IMAGERY</div>
                 <h2 className="mt-0.5 font-mono text-xl font-bold">PHOTO CREDITS</h2>
                 <p className="mt-1.5 max-w-md text-[13px] leading-relaxed text-[#8fa3bf]">
-                  Every world in this game wears its real photograph — no paintings, no
-                  artist's impressions. Each one is credited below, with the story of the
-                  picture and a fact or two about the place it shows. Everything else you
+                  Every world in this game wears a real spacecraft photograph — from
+                  NASA, ESA and JAXA missions; no paintings, no artist's impressions.
+                  Where a hemisphere has never been photographed, the seen half is
+                  duplicated to fill it, and that world's entry below says so plainly.
+                  Each one is credited below, with the story of the picture and a fact
+                  or two about the place it shows. Everything else you
                   see — the painted stand-in each sphere wears while its photo loads, the
                   shuttle's brushed metal — the game generates itself.
                 </p>
@@ -2131,7 +2196,15 @@ export function App() {
                   <a
                     href={group.link.href}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
+                    onClick={(e) => {
+                      // In the offline app's WebView a plain link can
+                      // navigate the game itself away with no way
+                      // back. Open externally; if the host refuses a
+                      // new window, stay in the game.
+                      e.preventDefault();
+                      window.open(group.link!.href, "_blank", "noopener,noreferrer");
+                    }}
                     className="mt-1.5 inline-block font-mono text-[11px] tracking-wider text-[#6fd8e7] underline"
                   >
                     {group.link.label}
@@ -2171,7 +2244,7 @@ export function App() {
               <button
                 type="button"
                 aria-label="Close discovery log"
-                onClick={() => setLogOpen(false)}
+                onClick={closeLog}
                 className="border border-[#22314d] px-3 py-2 font-mono text-[13px] text-[#c6d2e4]"
               >
                 ✕ CLOSE
@@ -2195,11 +2268,13 @@ export function App() {
                             ? `MOON OF ${b.parent?.toUpperCase()}`
                             : b.kind === "dwarf"
                               ? "DWARF PLANET"
-                              : b.kind === "asteroid"
-                                ? "ASTEROID"
-                                : b.kind === "comet"
-                                  ? "COMET"
-                                  : "PLANET"}
+                              : b.kind === "protoplanet"
+                                ? "PROTOPLANET"
+                                : b.kind === "asteroid"
+                                  ? "ASTEROID"
+                                  : b.kind === "comet"
+                                    ? "COMET"
+                                    : "PLANET"}
                         </span>
                       </div>
                       <div className="shrink-0 font-mono text-[11px] tracking-widest">
@@ -2235,7 +2310,7 @@ export function App() {
                         aria-label={`Set course for ${b.name}`}
                         onClick={() => {
                           pickTarget(b.id);
-                          setLogOpen(false);
+                          closeLog();
                           if (mode === "map") closeMap();
                         }}
                         className="border border-[#22314d] px-3 py-1.5 font-mono text-[11px] tracking-widest text-[#6fd8e7]"
@@ -2247,7 +2322,7 @@ export function App() {
                         aria-label={`Warp to ${b.name}`}
                         onClick={() => {
                           doWarp(b.id);
-                          setLogOpen(false);
+                          closeLog();
                         }}
                         className="border border-[#f2b544]/70 px-3 py-1.5 font-mono text-[11px] font-bold tracking-widest text-[#f2b544]"
                       >
@@ -2270,7 +2345,7 @@ export function App() {
                   setSurfaceBody(null);
                   setFoundCard(null);
                   setMode("flight");
-                  setLogOpen(false);
+                  closeLog();
                 }}
                 className="border border-[#22314d] px-4 py-2.5 font-mono text-[12px] tracking-widest text-[#c6d2e4]"
               >
@@ -2297,8 +2372,9 @@ export function App() {
               )}
             </div>
             <p className="mt-4 font-mono text-[10px] leading-relaxed tracking-wider text-[#5f718c]">
-              ORBITS: REAL ORDER AND RELATIVE SPEEDS, DISTANCES AND SIZES COMPRESSED SO THE
-              WHOLE SYSTEM FITS ONE MAP. TIME WARP CHANGES HOW FAST THE PLANETS TRAVEL.
+              ORBITS: REAL ORDER, LAYOUT AND DIRECTIONS; DISTANCES, SIZES AND SPEEDS
+              COMPRESSED SO THE WHOLE SYSTEM FITS ONE MAP. THE SUN IS DRAWN THE SAME
+              SIZE AS JUPITER. TIME WARP CHANGES HOW FAST THE PLANETS TRAVEL.
             </p>
           </div>
         </div>
@@ -2645,7 +2721,7 @@ export function App() {
            appeared — so the button is alone in the stack and
            takes the velocity box's whole height in every state.
            And the prompt box centres on its full-width line, in
-           every state: the lone ◎ ENTER ORBIT button and the
+           every state: the lone ◎ ORBIT button and the
            LAND / RELEASE / ABOUT line alike. This pass sits
            after the desktop-landscape pass so its auto margins
            win over that pass's margin-left: 0 (and over the
@@ -2725,7 +2801,7 @@ export function App() {
             /* The band spans the full width now and the box
                centres in the middle of the screen on its line
                (the player's ask) — whichever state the box is in:
-               the lone ◎ ENTER ORBIT button or the LAND /
+               the lone ◎ ORBIT button or the LAND /
                RELEASE / ABOUT line. It sits below the velocity
                readout, clear of the shrunk map beside it on all
                but the narrowest screens. */
@@ -2808,7 +2884,7 @@ export function App() {
            hides whenever it would be left empty (the
            .prompt-box-bare class) — it still appears for the
            ABOUT dropdown, the different-body orbit line, and the
-           ENTER ORBIT prompt. Wide and landscape screens are
+           ORBIT prompt. Wide and landscape screens are
            untouched: this pass needs BOTH portrait orientation
            and a phone-narrow width, so the desktop top band and
            the short-landscape band above keep their header and

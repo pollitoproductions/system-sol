@@ -32,6 +32,11 @@ export type AboardMode = "flight" | "surface" | "off";
 
 export class ShipAudio {
   private ctx: AudioContext | null = null;
+  /** True only after unlock() from a user gesture. The per-frame
+   *  update must never create/resume a context before that — browsers
+   *  warn/block it, and on iOS it can leave the context wedged in
+   *  "interrupted" so the real unlock never sounds. */
+  private unlocked = false;
   private master: GainNode | null = null;
   private nodes: BurnNodes | null = null;
   private volume = 1;
@@ -78,6 +83,7 @@ export class ShipAudio {
 
   /** Create/resume the context. Call from a user gesture (START tap). */
   unlock() {
+    this.unlocked = true;
     this.ensure();
     try {
       if (this.ctx && this.ctx.state !== "running") {
@@ -93,7 +99,7 @@ export class ShipAudio {
    *  unattended; resume when the player comes back. */
   setSuspended(hidden: boolean) {
     try {
-      if (!this.ctx) return;
+      if (!this.ctx || !this.unlocked) return;
       if (hidden) {
         const p = this.ctx.suspend();
         if (p && typeof p.catch === "function") p.catch(() => {});
@@ -184,9 +190,9 @@ export class ShipAudio {
    */
   update(thrust: number, aboard: AboardMode) {
     try {
-      this.ensure();
+      if (!this.unlocked) return;
       if (!this.ctx || !this.nodes) return;
-      if (this.ctx.state !== "running") {
+      if (this.ctx.state === "suspended") {
         const p = this.ctx.resume();
         if (p && typeof p.catch === "function") p.catch(() => {});
       }

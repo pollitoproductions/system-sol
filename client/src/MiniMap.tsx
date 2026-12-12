@@ -12,18 +12,41 @@ export function MiniMap({
   engineRef,
   targetId,
   onOpen,
+  disabled = false,
 }: {
   engineRef: React.RefObject<ExplorerEngine | null>;
   targetId: string | null;
   onOpen: () => void;
+  disabled?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  // The marked world, read by the frame loop through a ref: retargeting
+  // must NEVER rebuild the renderer. This effect used to depend on
+  // targetId, so every retarget tore the WebGL renderer down and built
+  // a new one — and cleanup only called renderer.dispose(), leaking
+  // the geometries, materials and the context itself. iOS Safari has a
+  // tight WebGL context/GPU-memory budget, so each rebuild burned more
+  // of it until the tab crashed — exactly the reported crash on
+  // leaving the map / recentering, the moments that retarget. Now the
+  // renderer and scene are created once for the component's lifetime
+  // (App also keeps this component mounted, hidden, while the full map
+  // or surface is up, so map open/close allocates nothing), retargeting
+  // only updates this ref, and unmount disposes everything properly.
+  const targetRef = useRef<string | null>(targetId);
+  targetRef.current = targetId;
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    } catch {
+      // No WebGL for the corner map: the button still opens the full
+      // map (which reports its own trouble), it just draws nothing.
+      return;
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     // 104px, trimmed down from 132 (the player's call, Dec 10):
     // on the start screen the 132px box hung low enough to overlap
     // the start card's DEEP SPACE NAVIGATION line; at 104 its
@@ -79,7 +102,7 @@ export function MiniMap({
 
     const dots = new Map<string, THREE.Mesh>();
     const dotRadius = new Map<string, number>();
-    const ringMat = new THREE.LineBasicMaterial({ color: 0x2c4a66, transparent: true, opacity: 0.6 });
+    const ringMat = new THREE.LineBasicMaterial({ color: 0x2c4a66, transparent: true, opacity: 0.6, depthWrite: false });
     for (const def of BODIES) {
       if (!def.parent) {
         // Sampled through the same heliocentricPoint the engine
@@ -115,9 +138,15 @@ export function MiniMap({
     // smaller, fainter dots leave it a dusting with gaps.
     const beltDots = (inner: number, outer: number, count: number, color: number) => {
       const pos = new Float32Array(count * 3);
+      // Fixed-seed dusting: the same specks every visit, never a reshuffle.
+      let rngState = (inner ^ count) >>> 0;
+      const rand = () => {
+        rngState = (rngState * 1664525 + 1013904223) >>> 0;
+        return rngState / 4294967296;
+      };
       for (let i = 0; i < count; i++) {
-        const a = Math.random() * Math.PI * 2;
-        const r = inner + Math.random() * (outer - inner);
+        const a = rand() * Math.PI * 2;
+        const r = inner + rand() * (outer - inner);
         pos[i * 3] = Math.cos(a) * r;
         pos[i * 3 + 1] = 0;
         pos[i * 3 + 2] = Math.sin(a) * r;
@@ -211,6 +240,9 @@ export function MiniMap({
     const loop = () => {
       if (disposed) return;
       raf = requestAnimationFrame(loop);
+      // Hidden while the full map / surface is up (App keeps this
+      // mounted so the context survives): skip the draw entirely.
+      if (canvas.getClientRects().length === 0) return;
       const engine = engineRef.current;
       if (engine) {
         for (const def of BODIES) {
@@ -270,10 +302,11 @@ export function MiniMap({
         // above, ±7% over a ~4 s swell is presence without shouting
         // (the player's "quite intense" note, Dec 10).
         shipMark.scale.setScalar(1 + 0.07 * Math.sin(performance.now() / 650));
-        if (targetId) {
+        const markedId = targetRef.current;
+        if (markedId) {
           // The ring circles the dot as DRAWN — a targeted moon's
           // dot may have been nudged out beside its planet above.
-          const tp = dots.get(targetId)?.position ?? engine.bodyPosition(targetId);
+          const tp = dots.get(markedId)?.position ?? engine.bodyPosition(markedId);
           if (tp) {
             targetRing.position.copy(tp);
             targetRing.visible = true;
@@ -311,22 +344,48 @@ export function MiniMap({
       }
     };
     const onRestored = () => renderer.setSize(104, 104, false);
+    // preventDefault on loss is what allows the browser to restore
+    // the context at all; without it the loss is permanent.
+    const onLost = (ev: Event) => ev.preventDefault();
+    canvas.addEventListener("webglcontextlost", onLost);
     canvas.addEventListener("webglcontextrestored", onRestored);
     document.addEventListener("visibilitychange", recoverContext);
     window.addEventListener("pageshow", recoverContext);
     return () => {
       disposed = true;
       cancelAnimationFrame(raf);
+      canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);
       document.removeEventListener("visibilitychange", recoverContext);
       window.removeEventListener("pageshow", recoverContext);
+      // Release every GPU buffer, then the context itself — a bare
+      // renderer.dispose() left both behind, which is what burned
+      // iOS Safari's context budget on every rebuild.
+      scene.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (mesh.geometry) mesh.geometry.dispose();
+        const mat = (obj as THREE.Mesh).material as
+          | THREE.Material
+          | THREE.Material[]
+          | undefined;
+        if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
+        else if (mat) mat.dispose();
+      });
       renderer.dispose();
+      try {
+        renderer.forceContextLoss();
+      } catch {
+        // Already gone: nothing left to release.
+      }
     };
-  }, [engineRef, targetId]);
+    // Once for the component's lifetime — see targetRef above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [engineRef]);
 
   return (
     <button
       type="button"
+      disabled={disabled}
       onClick={onOpen}
       aria-label="Open full system map"
       className="pointer-events-auto block h-[104px] w-[104px] overflow-hidden rounded-md border border-[#22314d] bg-[#04060d]/80 shadow-[0_0_18px_rgba(0,0,0,0.6)]"

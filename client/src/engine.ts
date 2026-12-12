@@ -334,7 +334,7 @@ export interface EngineEvents {
   onTarget: (body: BodyDef | null, distance: number) => void;
   onOrbitInfo: (info: OrbitInfo) => void;
   onVelocity: (info: VelocityInfo) => void;
-  onEnterSurface: (body: BodyDef) => void;
+  onEnterSurface: (body: BodyDef, foundCount: number) => void;
   onDiscoveryFound: (body: BodyDef, index: number, foundCount: number) => void;
   onLookSteerChange: (mode: "steer" | "look") => void;
   onViewModeChange: (mode: ViewMode) => void;
@@ -365,7 +365,7 @@ const displayRadius = (def: BodyDef) =>
  *  - deimos: the 15×12×11 km triaxial potato, gentler — the
  *    smooth sister.
  *  - iapetus: a touch oblate, plus the equatorial ridge that runs
- *    1,300 km around the walnut.
+ *    1,300 km — about a third of the way round the walnut.
  *  - vesta: oblate (446 km pole-to-pole against 572 across) with
  *    the Rheasilvia basin dented into the south pole.
  */
@@ -1271,9 +1271,9 @@ const SKY_LINES: [string, string][] = [
  *  shipped with the game ever since, first packed as text and now
  *  as a file in the local texture folder.) */
 
-function skyTexture(withFigures: boolean): THREE.Texture {
-  const W = 4096;
-  const H = 2048;
+function skyTexture(withFigures: boolean, lite = false): THREE.Texture {
+  const W = lite ? 2048 : 4096;
+  const H = lite ? 1024 : 2048;
   const { c, g } = makeCanvas(W, H);
   // A fixed-seed RNG stands in for Math.random throughout: the sky
   // is painted twice at startup — once with the constellation stick
@@ -2296,11 +2296,14 @@ const WARP_FRAGMENT = /* glsl */ `
  *  whole scene at 3840×2160 into a multisampled half-float target
  *  before the warp pass — the fill cost that leaves a slow board
  *  stepping frame by frame. At the cap the same frame costs roughly
- *  a fifth of the pixels. Lite mode changes NOTHING else: same
- *  scene, same geometry, same flight model, same frame timing —
- *  only the resolution the frame is drawn at, and the scene
- *  target's MSAA samples (4 → 0), which are pure GPU cost. */
-const LITE_MAX_EDGE = 1600;
+ *  a fifth of the pixels. The cap is 1152, not the old 1600: at
+ *  1600 a 1366×768 DPR-1 Chromebook never engaged it at all, and a
+ *  phone barely felt it. Lite also drops the scene target's MSAA
+ *  samples (4 → 0), paints the sky at half size, and builds surface
+ *  terrain/scatter at reduced detail (see setLiteMode / SurfaceWorld)
+ *  — all pure GPU/CPU cost, no change to the flight model, timing,
+ *  layout, or non-lite visuals. */
+const LITE_MAX_EDGE = 1152;
 const LITE_KEY = "systemSolLiteMode_v1";
 
 export class ExplorerEngine {
@@ -2457,8 +2460,19 @@ export class ExplorerEngine {
   jumpHeld = false;
   private jumpLatch = false; // a press, however brief, always buys one hop
   private landAnim = 0;
+  // Landing/takeoff endpoints as offsets FROM THE BODY'S CENTRE, not
+  // frozen world points: the body keeps travelling during the 3.2 s
+  // descent (Earth moves ~22,000 units in that span), so a frozen
+  // endpoint left the ship descending onto empty space the planet had
+  // already vacated. stepLanding re-anchors both ends to the body's
+  // live centre every frame.
   private landFrom = new THREE.Vector3();
   private landTo = new THREE.Vector3();
+  /** Bodies already logged by landing: their discoveries do not
+   *  re-arm on a revisit (App keeps this in sync with the log). */
+  private loggedLanded = new Set<string>();
+  private lastErrorMsg = "";
+  private lastErrorAt = 0;
   private landOut = new THREE.Vector3(0, 1, 0);
   private landedBody: BodyNode | null = null;
   private surface: SurfaceWorld | null = null;
@@ -2473,8 +2487,25 @@ export class ExplorerEngine {
   private soundThrust = 0;
   private onVisibility = () => {
     this.audio.setSuspended(document.hidden);
-    if (!document.hidden) this.recoverAfterReturn();
+    if (document.hidden) this.clearHeldInput();
+    else this.recoverAfterReturn();
   };
+  private onBlur = () => this.clearHeldInput();
+  /** Alt-tab / backgrounding must not leave thrust keys, sticks, or
+   *  hold-buttons stuck on: the keyup/pointerup that would release
+   *  them may never arrive. */
+  private clearHeldInput() {
+    this.keys.clear();
+    this.brakeHeld = false;
+    this.sprintHeld = false;
+    this.jumpHeld = false;
+    this.jumpLatch = false;
+    if (this.stickL) this.stickHide(this.stickL);
+    if (this.stickR) this.stickHide(this.stickR);
+    this.dragPointerId = null;
+    this.steerDragYaw = 0;
+    this.steerDragPitch = 0;
+  }
   private onPageShow = () => this.recoverAfterReturn();
 
   // WebGL context loss (see recoverAfterReturn). Our own flag is
@@ -2523,7 +2554,17 @@ export class ExplorerEngine {
     } catch {
       // storage unavailable: lite mode just starts off
     }
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    try {
+      // antialias:false — the scene renders into the MSAA render
+      // target below and only the warp quad touches the canvas, so
+      // canvas MSAA was pure waste (and on some mobile GPUs a second
+      // full-screen buffer to allocate).
+      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+    } catch {
+      throw new Error(
+        "WebGL isn't available on this device, so the solar system can't be drawn. Try a browser with WebGL enabled.",
+      );
+    }
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.1;
@@ -2533,10 +2574,7 @@ export class ExplorerEngine {
     // pass applies tone mapping (an 8-bit target would clip the
     // Sun's highlights first and change the picture); samples keep
     // the MSAA the direct-to-canvas render had.
-    this.renderTarget = new THREE.WebGLRenderTarget(1, 1, {
-      type: THREE.HalfFloatType,
-      samples: this.liteMode ? 0 : 4,
-    });
+    this.renderTarget = this.makeRenderTarget(1, 1);
     this.warpMat = new THREE.ShaderMaterial({
       uniforms: {
         tDiffuse: { value: this.renderTarget.texture },
@@ -2614,7 +2652,8 @@ export class ExplorerEngine {
         ) {
           this.resize();
         }
-        const dt = Math.min(this.clock.getDelta(), 0.05);
+        const rawDt = this.clock.getDelta();
+        const dt = Number.isFinite(rawDt) ? Math.min(Math.max(rawDt, 0), 0.05) : 0;
         this.step(dt);
         if (this.mode === "map") {
           this.controls.update();
@@ -2625,7 +2664,16 @@ export class ExplorerEngine {
           this.renderView(this.scene, this.flightCam);
         }
       } catch (err) {
-        this.events.onError(err instanceof Error ? err.message : String(err));
+        // A fault that recurs every frame must not spam the banner
+        // (and React) at 60 Hz: report each distinct message at most
+        // once per five seconds.
+        const msg = err instanceof Error ? err.message : String(err);
+        const now = performance.now();
+        if (msg !== this.lastErrorMsg || now - this.lastErrorAt > 5000) {
+          this.lastErrorMsg = msg;
+          this.lastErrorAt = now;
+          this.events.onError(msg);
+        }
       }
     };
     loop();
@@ -2748,8 +2796,8 @@ export class ExplorerEngine {
     // twice — figured and bare — so the map's constellations toggle
     // can hide the stick figures as well as the names (the swap
     // itself happens per frame in updateMapMarkers).
-    this.skyWithFigures = skyTexture(true);
-    this.skyBare = skyTexture(false);
+    this.skyWithFigures = skyTexture(true, this.liteMode);
+    this.skyBare = skyTexture(false, this.liteMode);
     scene.background = this.skyWithFigures;
 
     // Constellation name labels for the map (see CONSTELLATION_LABELS
@@ -2923,7 +2971,7 @@ export class ExplorerEngine {
       }
       const line = new THREE.Line(
         new THREE.BufferGeometry().setFromPoints(pts),
-        new THREE.LineBasicMaterial({ color: 0x2c4a66, transparent: true, opacity: 0.13 }),
+        new THREE.LineBasicMaterial({ color: 0x2c4a66, transparent: true, opacity: 0.13, depthWrite: false }),
       );
       // Faint while flying — just enough to orient by; enterMap
       // brings the same lines up to full strength.
@@ -3239,7 +3287,15 @@ export class ExplorerEngine {
         node.prevPos.copy(local);
         node.prevInit = true;
       } else if (dt > 0) {
-        node.vel.copy(local).sub(node.prevPos).divideScalar(dt);
+        // Velocity is the body's own (1×) speed, never the warped
+        // displacement rate: at 20× warp the raw quotient is twenty
+        // times the body's real sim speed, and anything that copies
+        // node.vel (capture, warp-to, takeoff) would inherit that as
+        // physics velocity. At warp 0 the body is frozen but its
+        // intrinsic velocity is unchanged, so keep the last value.
+        if (this.timeWarp > 0) {
+          node.vel.copy(local).sub(node.prevPos).divideScalar(dt * this.timeWarp);
+        }
         node.prevPos.copy(local);
       }
       // The same motion at REAL scale (km/s), for the velocity
@@ -3358,6 +3414,68 @@ export class ExplorerEngine {
     else this.audio.update(this.mode === "map" ? 0 : this.soundThrust, "flight");
   }
 
+  /** Swept segment-vs-sphere push-out against every body and the Sun:
+   *  the ship slides around surfaces instead of passing through them.
+   *  Forgiving by design — no damage, no bounce; only the inward
+   *  radial velocity (relative to the body) is removed, so tangential
+   *  flight along a limb keeps its speed. The segment test catches a
+   *  fast ship whose frame step jumps clean across a small world, and
+   *  a capture burn-in whose intercept line crosses the body. */
+  private resolveCollisions(prev: THREE.Vector3) {
+    const seg = this.shipPos.clone().sub(prev);
+    const segLenSq = seg.lengthSq();
+    const test = (center: THREE.Vector3, radius: number, bodyVel: THREE.Vector3) => {
+      const floor = radius + 2;
+      const rel = prev.clone().sub(center);
+      let t = 0;
+      if (segLenSq > 1e-9) {
+        t = THREE.MathUtils.clamp(-rel.dot(seg) / segLenSq, 0, 1);
+      }
+      const closest = prev.clone().addScaledVector(seg, t);
+      const off = closest.clone().sub(center);
+      const dist = off.length();
+      if (dist >= floor) return;
+      // Push out along the closest-approach normal; if the segment
+      // passes through the centre, fall back to the current offset,
+      // then to straight up.
+      let normal = off;
+      if (dist < 1e-6) {
+        normal = this.shipPos.clone().sub(center);
+        if (normal.lengthSq() < 1e-6) normal.set(0, 1, 0);
+      }
+      normal.normalize();
+      this.shipPos.copy(center).addScaledVector(normal, floor);
+      const relVel = this.vel.clone().sub(bodyVel);
+      const inward = relVel.dot(normal);
+      if (inward < 0) this.vel.addScaledVector(normal, -inward);
+    };
+    test(ZERO_VEL, SUN_R, ZERO_VEL);
+    for (const node of this.nodes.values()) {
+      test(node.group.position, displayRadius(node.def), node.vel);
+    }
+    this.ship.position.copy(this.shipPos);
+  }
+
+  /** NaN/infinity guard: if physics ever produces a non-finite ship
+   *  state, recover beside Earth instead of vanishing forever. */
+  private guardShipState() {
+    const ok =
+      Number.isFinite(this.shipPos.x) && Number.isFinite(this.shipPos.y) &&
+      Number.isFinite(this.shipPos.z) && Number.isFinite(this.vel.x) &&
+      Number.isFinite(this.vel.y) && Number.isFinite(this.vel.z);
+    if (ok) return;
+    const earth = this.nodes.get("earth");
+    if (earth) {
+      this.shipPos.copy(earth.group.position).add(new THREE.Vector3(34000, 12000, 37000));
+      this.vel.copy(earth.vel);
+    } else {
+      this.shipPos.set(0, 4, 80);
+      this.vel.set(0, 0, 0);
+    }
+    this.capture = null;
+    this.ship.position.copy(this.shipPos);
+  }
+
   private stepFlight(dt: number) {
     // Orbit capture flies the ship; manual input inside stepCapture
     // breaks it and hands control back.
@@ -3407,7 +3525,10 @@ export class ExplorerEngine {
     if (this.brakeHeld || k.has(" ") || k.has("b")) {
       this.vel.multiplyScalar(Math.max(0, 1 - BRAKE_RATE * dt));
     }
+    const prevPos = this.shipPos.clone();
     this.shipPos.addScaledVector(this.vel, dt);
+    this.resolveCollisions(prevPos);
+    this.guardShipState();
     if (this.shipPos.length() > WORLD_LIMIT) {
       this.shipPos.setLength(WORLD_LIMIT);
       this.vel.multiplyScalar(0.4);
@@ -3517,16 +3638,32 @@ export class ExplorerEngine {
   private stepLanding(dt: number) {
     // Landing / takeoff are watched from outside, cockpit or not.
     this.ship.visible = true;
-    this.landAnim += dt / (this.mode === "landing" ? 3.2 : 2.6);
+    const duration = this.mode === "landing" ? 3.2 : 2.6;
+    this.landAnim += dt / duration;
     const t = Math.min(1, this.landAnim);
     const eased = t * t * (3 - 2 * t);
-    this.shipPos.lerpVectors(this.landFrom, this.landTo, eased);
+    const body = this.landedBody;
+    if (body) {
+      // Body-relative endpoints, re-anchored to the live centre: the
+      // ship stays glued to the moving world through the whole
+      // descent/ascent instead of aiming at where it used to be.
+      const center = body.group.position;
+      const rel = this.landFrom.clone().lerp(this.landTo, eased);
+      this.shipPos.copy(center).add(rel);
+      // Velocity = the body's own + the eased path's derivative, so
+      // at touchdown/liftoff-complete the ship is travelling WITH
+      // the world — takeoff used to zero the velocity and leave the
+      // ship at Sun-rest while the planet receded.
+      const dEased = (6 * t * (1 - t)) / duration;
+      this.vel
+        .copy(body.vel)
+        .addScaledVector(this.landTo.clone().sub(this.landFrom), dEased);
+    }
     this.ship.position.copy(this.shipPos);
-    this.vel.set(0, 0, 0);
+    this.guardShipState();
     this.flame.visible = this.mode === "takeoff";
     if (this.flame.visible) this.animateFlame(dt);
     this.soundThrust = this.mode === "takeoff" ? 1 : 0;
-    const body = this.landedBody;
     if (body) {
       const center = body.group.position;
       const out = this.landOut;
@@ -3547,6 +3684,12 @@ export class ExplorerEngine {
         this.enterSurface(this.landedBody);
       } else {
         this.mode = "flight";
+        // Departure velocity: the body's own, plus a gentle push
+        // away from the surface so the ship clears the world it
+        // just left instead of hovering at matched speed in its path.
+        if (body) {
+          this.vel.copy(body.vel).addScaledVector(this.landOut, 600);
+        }
         this.landedBody = null;
         this.flame.visible = false;
         // No camera hand-off work: the rigid chase camera re-derives
@@ -3566,10 +3709,14 @@ export class ExplorerEngine {
           this.events.onDiscoveryFound(body.def, index, this.surface.foundCount);
         }
       },
+    }, {
+      lite: this.liteMode,
+      // Already logged by landing: discoveries stay found, no re-arm.
+      alreadyFound: this.loggedLanded.has(body.def.id),
     });
     this.surface.setAspect(this.flightCam.aspect);
     this.mode = "surface";
-    this.events.onEnterSurface(body.def);
+    this.events.onEnterSurface(body.def, this.surface.foundCount);
   }
 
   private stepSurface(dt: number) {
@@ -4050,6 +4197,7 @@ export class ExplorerEngine {
     // a real burn-in from far off, a quick settle from close in.
     cap.residual.multiplyScalar(Math.exp(-cap.settleRate * dt));
     if (cap.residual.lengthSq() < 0.002) cap.residual.set(0, 0, 0);
+    const prevPos = this.shipPos.clone();
     this.shipPos.copy(center).addScaledVector(dir, cap.orbitR).add(cap.residual);
     // Velocity = the body's own + the orbital swing, so releasing the
     // capture leaves you travelling alongside the world, not behind it.
@@ -4057,6 +4205,10 @@ export class ExplorerEngine {
       .crossVectors(cap.axis, dir)
       .multiplyScalar(cap.orbitR * omega);
     this.vel.copy(cap.node.vel).add(swing);
+    // The burn-in intercept must not cut through the body (or a
+    // neighbour): slide around the surface while the residual decays.
+    this.resolveCollisions(prevPos);
+    this.guardShipState();
     this.ship.position.copy(this.shipPos);
     // Nose on the world: you circle facing what you're about to land on.
     const to = center.clone().sub(this.shipPos);
@@ -4157,14 +4309,54 @@ export class ExplorerEngine {
     }
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     this.renderTarget.dispose();
-    this.renderTarget = new THREE.WebGLRenderTarget(size.x, size.y, {
-      type: THREE.HalfFloatType,
-      samples: on ? 0 : 4,
-    });
+    this.renderTarget = this.makeRenderTarget(size.x, size.y);
     if (this.warpMat) {
       this.warpMat.uniforms.tDiffuse!.value = this.renderTarget.texture;
     }
+    // The sky paintings shrink/grow with lite mode too: two 4096×2048
+    // canvases are ~64 MB of GPU texture a weak board does not need.
+    // Terrain detail follows on the next landing (SurfaceWorld reads
+    // the flag at build); the pixel-ratio cap applies in resize now.
+    const oldFigured = this.skyWithFigures;
+    const oldBare = this.skyBare;
+    this.skyWithFigures = skyTexture(true, on);
+    this.skyBare = skyTexture(false, on);
+    if (this.scene.background === oldFigured) this.scene.background = this.skyWithFigures;
+    else if (this.scene.background === oldBare) this.scene.background = this.skyBare;
+    oldFigured.dispose();
+    oldBare.dispose();
     this.resize();
+  }
+
+  /** The scene render target, with graceful fallbacks: HalfFloat +
+   *  4×MSAA where the GPU supports them, plain 8-bit / no samples
+   *  where it does not — never a black screen over a missing
+   *  extension. Lite mode always takes the cheap path. */
+  private makeRenderTarget(w: number, h: number): THREE.WebGLRenderTarget {
+    const gl2 = this.renderer.capabilities.isWebGL2;
+    let halfFloat = false;
+    try {
+      halfFloat =
+        this.renderer.extensions.has("EXT_color_buffer_float") ||
+        this.renderer.extensions.has("EXT_color_buffer_half_float");
+    } catch {
+      halfFloat = false;
+    }
+    const attempts: THREE.RenderTargetOptions[] = [
+      {
+        type: halfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType,
+        samples: this.liteMode || !gl2 ? 0 : 4,
+      },
+      { type: THREE.UnsignedByteType, samples: 0 },
+    ];
+    for (const opts of attempts) {
+      try {
+        return new THREE.WebGLRenderTarget(w, h, opts);
+      } catch {
+        // Try the plainer target.
+      }
+    }
+    return new THREE.WebGLRenderTarget(w, h);
   }
 
   setVolume(v: number) {
@@ -4356,7 +4548,12 @@ export class ExplorerEngine {
   }
 
   setTimeWarp(w: number) {
-    this.timeWarp = w;
+    this.timeWarp = Number.isFinite(w) ? THREE.MathUtils.clamp(w, 0, 20) : 1;
+  }
+
+  /** Keep the logged-by-landing set in sync (App owns the log). */
+  setLoggedLanded(ids: Iterable<string>) {
+    this.loggedLanded = new Set(ids);
   }
 
   setTargetById(id: string | null) {
@@ -4388,8 +4585,23 @@ export class ExplorerEngine {
       this.surface = null;
       this.landedBody = null;
     }
+    // Leaving the map by this route must stand the map down too:
+    // OrbitControls disabled, orbit lines back to flight strength,
+    // pinch state cleared — otherwise the controls keep answering
+    // drags in flight view.
+    if (this.mode === "map") {
+      this.mapPointers.clear();
+      this.mapPinchDist = null;
+      this.controls.enabled = false;
+      for (const line of this.orbitLines) {
+        (line.material as THREE.LineBasicMaterial).opacity = 0.13;
+      }
+    }
+    this.landAnim = 0;
+    this.flame.visible = false;
     const p = earth.group.position;
     this.shipPos.set(p.x + 34000, p.y + 12000, p.z + 37000);
+    this.ship.position.copy(this.shipPos);
     this.vel.copy(earth.vel); // arrive travelling with Earth, not left behind
     this.capture = null;
     const to = p.clone().sub(this.shipPos);
@@ -4479,15 +4691,19 @@ export class ExplorerEngine {
    * nearest can flip between the card rendering and the tap, so the
    * card's body is passed explicitly and is the one that lands.
    */
-  beginLanding(bodyId?: string) {
+  beginLanding(bodyId?: string): boolean {
     const body = bodyId ? (this.nodes.get(bodyId) ?? null) : this.nearBody;
-    if (!body || this.mode !== "flight") return;
+    if (!body || this.mode !== "flight") return false;
+    // Never land on a scan-only world (Venus, the giants), however
+    // this is called — the approach card hides LAND there, but the
+    // engine is the last line of defence.
+    if (!body.def.landable) return false;
     if (bodyId) {
       const surfaceDist =
         this.shipPos.distanceTo(body.group.position) - displayRadius(body.def);
       const limit =
-        displayRadius(body.def) * (body.def.landable ? LANDABLE_APPROACH : SCAN_APPROACH) * 1.15;
-      if (surfaceDist > limit) return;
+        displayRadius(body.def) * LANDABLE_APPROACH * 1.15;
+      if (surfaceDist > limit) return false;
     }
     this.capture = null;
     const center = body.group.position.clone();
@@ -4496,16 +4712,19 @@ export class ExplorerEngine {
     out.normalize();
     const r = displayRadius(body.def);
     this.landOut.copy(out);
-    this.landFrom.copy(this.shipPos);
-    this.landTo.copy(center).addScaledVector(out, r + 0.4);
+    // Offsets from the centre (see landFrom): stepLanding tracks the
+    // moving body, so the touchdown point travels with it.
+    this.landFrom.copy(this.shipPos).sub(center);
+    this.landTo.copy(out).multiplyScalar(r + 0.4);
     this.landedBody = body;
     this.landAnim = 0;
     this.mode = "landing";
+    return true;
   }
 
-  takeOff() {
+  takeOff(): boolean {
     const body = this.landedBody;
-    if (!body || this.mode !== "surface") return;
+    if (!body || this.mode !== "surface") return false;
     // Takeoff puts you back in STEER mode. Orbit capture drops
     // you into LOOK automatically (so admiring a world can't
     // steer you out of its orbit), and that setting otherwise
@@ -4522,11 +4741,11 @@ export class ExplorerEngine {
     }
     this.surface?.dispose();
     this.surface = null;
-    const center = body.group.position.clone();
     const r = displayRadius(body.def);
-    this.landFrom.copy(center).addScaledVector(this.landOut, r + 0.4);
-    this.shipPos.copy(this.landFrom);
-    this.landTo.copy(center).addScaledVector(this.landOut, r * 4 + 10);
+    // Body-relative, like landing: the ascent rides the moving world.
+    this.landFrom.copy(this.landOut).multiplyScalar(r + 0.4);
+    this.shipPos.copy(body.group.position).add(this.landFrom);
+    this.landTo.copy(this.landOut).multiplyScalar(r * 4 + 10);
     // Face away from the planet once airborne.
     this.shipYaw = Math.atan2(this.landOut.x, this.landOut.z);
     this.shipPitch = Math.asin(THREE.MathUtils.clamp(-this.landOut.y, -1, 1));
@@ -4534,10 +4753,11 @@ export class ExplorerEngine {
     this.rotateShuttle(0, 0);
     this.landAnim = 0;
     this.mode = "takeoff";
+    return true;
   }
 
-  enterMap() {
-    if (this.mode !== "flight") return;
+  enterMap(): boolean {
+    if (this.mode !== "flight") return false;
     // The map is a VIEW, not a state change: an orbit capture is
     // NOT released here (it used to be — opening the map quietly
     // threw the shuttle out of its orbit). The capture keeps
@@ -4553,6 +4773,7 @@ export class ExplorerEngine {
     this.resetMapView();
     this.controls.enabled = true;
     this.controls.update();
+    return true;
   }
 
   exitMap() {
@@ -4663,7 +4884,10 @@ export class ExplorerEngine {
         const trueSep = dir.length();
         if (trueSep < 1e-6) continue;
         const sep = Math.max(trueSep, edge + gap + moonR);
-        if (sep > trueSep) {
+        // Never spread the world the ship is captured around: the
+        // capture flies the ship around the node's group position,
+        // so nudging it would teleport the ship with the moon.
+        if (sep > trueSep && this.capture?.node !== moon) {
           moon.group.position
             .copy(parent.group.position)
             .addScaledVector(dir.normalize(), sep);
@@ -5280,6 +5504,19 @@ export class ExplorerEngine {
 
   // ------------------------------------------------------------- input
 
+  private inputDisposers: Array<() => void> = [];
+  /** Register a listener and remember how to remove it: dispose()
+   *  must leave no anonymous pointer/key handlers behind. */
+  private listen(
+    target: EventTarget,
+    type: string,
+    handler: EventListener,
+    opts?: AddEventListenerOptions,
+  ) {
+    target.addEventListener(type, handler, opts);
+    this.inputDisposers.push(() => target.removeEventListener(type, handler, opts));
+  }
+
   private bindInput() {
     const el = this.canvas;
     el.style.touchAction = "none";
@@ -5287,17 +5524,18 @@ export class ExplorerEngine {
     // The wheel is the engine's own map zoom (wheelMapZoom);
     // OrbitControls' zoom is disabled, so nothing else answers it.
     // Not passive: the page must not scroll under the map.
-    el.addEventListener(
+    this.listen(
+      el,
       "wheel",
-      (ev) => {
+      ((ev: WheelEvent) => {
         if (this.mode !== "map") return;
         ev.preventDefault();
         this.wheelMapZoom(ev);
-      },
+      }) as EventListener,
       { passive: false },
     );
 
-    el.addEventListener("pointerdown", (ev) => {
+    this.listen(el, "pointerdown", ((ev: PointerEvent) => {
       if (this.mode === "map") {
         // Track every finger on the canvas: two of them are a
         // pinch, and pinchMapDrag dollies from their spread on the
@@ -5347,9 +5585,9 @@ export class ExplorerEngine {
       } catch {
         // capture is a nicety, not a requirement
       }
-    });
+    }) as EventListener);
 
-    window.addEventListener("pointermove", (ev) => {
+    this.listen(window, "pointermove", ((ev: PointerEvent) => {
       if (this.mode === "map" && this.mapPointers.has(ev.pointerId)) {
         this.mapPointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
         if (this.mapPointers.size === 2) this.pinchMapDrag();
@@ -5378,7 +5616,7 @@ export class ExplorerEngine {
         this.lookDragYaw += dx;
         this.lookDragPitch += dy;
       }
-    });
+    }) as EventListener);
 
     const endPointer = (ev: PointerEvent) => {
       this.mapPointers.delete(ev.pointerId);
@@ -5418,10 +5656,10 @@ export class ExplorerEngine {
         this.mapTapStart = null;
       }
     };
-    window.addEventListener("pointerup", endPointer);
-    window.addEventListener("pointercancel", endPointer);
+    this.listen(window, "pointerup", endPointer as EventListener);
+    this.listen(window, "pointercancel", endPointer as EventListener);
 
-    window.addEventListener("keydown", (ev) => {
+    this.listen(window, "keydown", ((ev: KeyboardEvent) => {
       const k = ev.key.toLowerCase();
       this.keys.add(k);
       if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) ev.preventDefault();
@@ -5430,27 +5668,29 @@ export class ExplorerEngine {
         else this.engageOrbit();
       }
       if (k === " " && this.mode === "surface") this.jumpLatch = true;
-    });
-    window.addEventListener("keyup", (ev) => this.keys.delete(ev.key.toLowerCase()));
-    window.addEventListener("resize", this.onResize);
-    window.addEventListener("orientationchange", this.onOrientation);
+    }) as EventListener);
+    this.listen(window, "keyup", ((ev: KeyboardEvent) => {
+      this.keys.delete(ev.key.toLowerCase());
+    }) as EventListener);
+    this.listen(window, "blur", this.onBlur);
+    this.listen(window, "resize", this.onResize);
+    this.listen(window, "orientationchange", this.onOrientation);
     // The visual viewport is what the WebView actually shows; its
     // resize fires for rotations and chrome changes the window event
     // can lag or miss.
-    window.visualViewport?.addEventListener("resize", this.onResize);
+    if (window.visualViewport) {
+      this.listen(window.visualViewport, "resize", this.onResize);
+    }
     // The hum must not drone on in a background tab.
-    document.addEventListener("visibilitychange", this.onVisibility);
+    this.listen(document, "visibilitychange", this.onVisibility);
     // Return signals for the context recovery (see
     // recoverAfterReturn): a WebView foregrounding does not always
     // deliver visibilitychange, so pageshow (which also covers a
     // bfcache restore) and focus carry the same check.
-    window.addEventListener("pageshow", this.onPageShow);
-    window.addEventListener("focus", this.onPageShow);
-    this.canvas.addEventListener("webglcontextlost", this.onContextLost);
-    this.canvas.addEventListener(
-      "webglcontextrestored",
-      this.onContextRestored,
-    );
+    this.listen(window, "pageshow", this.onPageShow);
+    this.listen(window, "focus", this.onPageShow);
+    this.listen(this.canvas, "webglcontextlost", this.onContextLost);
+    this.listen(this.canvas, "webglcontextrestored", this.onContextRestored);
   }
 
   private pickAt(clientX: number, clientY: number) {
@@ -5530,15 +5770,92 @@ export class ExplorerEngine {
    * tap picking, via the helpers above) works in display space and
    * converts where it must.
    */
+  /** Dynamic near plane for the flight camera, the map's fix brought
+   *  to flight: at the old fixed 0.5/112M, one depth step at 1M units
+   *  is ~120,000 units, so Saturn's far ring arc and orbit lines
+   *  quantised to the disc's own depth and leaked through it. The
+   *  near plane now rides at a quarter of the distance to the nearest
+   *  drawn surface (capped), giving depth steps of a few units at
+   *  planet range. The ship itself is exempted by renderView's second
+   *  pass — the chase camera sits metres from it, so a near plane
+   *  scaled to the planets would clip the shuttle away. In the debris
+   *  belts the cap tightens so nearby rocks are not clipped. */
+  private flightNear(): number {
+    let nearest = this.flightCam.position.length() - SUN_R;
+    for (const node of this.nodes.values()) {
+      const d =
+        this.flightCam.position.distanceTo(node.group.position) -
+        displayRadius(node.def);
+      if (d < nearest) nearest = d;
+    }
+    const radial = Math.hypot(this.flightCam.position.x, this.flightCam.position.z);
+    const inBelt =
+      (radial > 2400000 && radial < 4700000 && Math.abs(this.flightCam.position.y) < 400000) ||
+      (radial > 18000000 && radial < 31000000 && Math.abs(this.flightCam.position.y) < 3000000);
+    const cap = inBelt ? 1200 : 60000;
+    return THREE.MathUtils.clamp(nearest * 0.25, 0.5, cap);
+  }
+
   private renderView(scene: THREE.Scene, cam: THREE.PerspectiveCamera) {
     const p = paniniParams(cam.fov, cam.aspect);
     const baseFov = cam.fov;
+    const baseNear = cam.near;
     cam.fov = fovDegFromTan(p.tanVr);
-    cam.updateProjectionMatrix();
     this.renderer.setRenderTarget(this.renderTarget);
-    this.renderer.render(scene, cam);
-    cam.fov = baseFov;
-    cam.updateProjectionMatrix();
+    try {
+      if (scene === this.scene && cam === this.flightCam) {
+        cam.near = this.flightNear();
+        cam.updateProjectionMatrix();
+        if (this.ship.visible) {
+          // Pass 1: the world, with the dynamic near plane, ship held
+          // out. Pass 2: depth cleared, near back to 0.5, only the
+          // ship — so occlusion among planets/rings/lines is exact at
+          // any range and the shuttle metres from the camera is never
+          // clipped. (A planet between camera and ship cannot occur:
+          // collision keeps the ship outside every surface and the
+          // camera rides 8.5 units behind it.)
+          this.ship.visible = false;
+          try {
+            this.renderer.render(scene, cam);
+          } finally {
+            this.ship.visible = true;
+          }
+          const hidden: THREE.Object3D[] = [];
+          for (const child of scene.children) {
+            if (child !== this.ship && child.visible && !(child instanceof THREE.Light)) {
+              child.visible = false;
+              hidden.push(child);
+            }
+          }
+          cam.near = 0.5;
+          cam.updateProjectionMatrix();
+          this.renderer.autoClear = false;
+          // The sky background is a depth-test-free quad three.js
+          // draws first; left in place it would paint over pass 1.
+          const bg = scene.background;
+          scene.background = null;
+          try {
+            this.renderer.clearDepth();
+            this.renderer.render(scene, cam);
+          } finally {
+            scene.background = bg;
+            this.renderer.autoClear = true;
+            for (const child of hidden) child.visible = true;
+          }
+        } else {
+          this.renderer.render(scene, cam);
+        }
+      } else {
+        cam.updateProjectionMatrix();
+        this.renderer.render(scene, cam);
+      }
+    } finally {
+      // Restore even on a render fault, so a thrown frame cannot
+      // compound the widened fov into the next one.
+      cam.fov = baseFov;
+      cam.near = baseNear;
+      cam.updateProjectionMatrix();
+    }
     const u = this.warpMat.uniforms;
     u.uTanV!.value = p.tanV;
     u.uTanH!.value = p.tanH;
@@ -5676,17 +5993,8 @@ export class ExplorerEngine {
   dispose() {
     this.disposed = true;
     cancelAnimationFrame(this.raf);
-    window.removeEventListener("resize", this.onResize);
-    window.removeEventListener("orientationchange", this.onOrientation);
-    window.visualViewport?.removeEventListener("resize", this.onResize);
-    document.removeEventListener("visibilitychange", this.onVisibility);
-    window.removeEventListener("pageshow", this.onPageShow);
-    window.removeEventListener("focus", this.onPageShow);
-    this.canvas.removeEventListener("webglcontextlost", this.onContextLost);
-    this.canvas.removeEventListener(
-      "webglcontextrestored",
-      this.onContextRestored,
-    );
+    for (const disposeListener of this.inputDisposers) disposeListener();
+    this.inputDisposers = [];
     this.clearRecoverTimers();
     this.audio.dispose();
     this.controls.dispose();

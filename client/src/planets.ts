@@ -1,8 +1,8 @@
 // The solar system catalog: real orbital data (semi-major axis in AU,
 // orbital period in Earth years, radius in Earth radii) plus the discoveries
-// the player logs at each body. Display distances and sizes are compressed
-// (see engine.ts) so the system fits on one map, but the ordering, relative
-// spacing, and relative orbital speeds stay true to the real thing.
+// the player logs at each body. Display distances, sizes and speeds are
+// compressed (see engine.ts) so the system fits on one map; the ordering,
+// relative layout and directions of travel stay true to the real thing.
 
 export interface Discovery {
   title: string;
@@ -12,7 +12,7 @@ export interface Discovery {
 export interface BodyDef {
   id: string;
   name: string;
-  kind: "planet" | "dwarf" | "moon" | "asteroid" | "comet";
+  kind: "planet" | "dwarf" | "protoplanet" | "moon" | "asteroid" | "comet";
   /** Semi-major axis in AU (for moons: distance from parent, display units). */
   au: number;
   /** Orbital period in Earth years (for moons: days). */
@@ -76,7 +76,7 @@ export interface BodyDef {
    *  against the flow of every other orbit in the game. */
   retrograde?: boolean;
   /** Orbital eccentricity (0 = a circle). Only Pluto sets one: its
-   *  real orbit is the most stretched of any planet or dwarf planet,
+   *  real orbit is more stretched than any of the eight planets',
    *  e ≈ 0.249 — close enough to the Sun at perihelion to cross
    *  inside Neptune's orbit, far beyond it at aphelion. */
   eccentricity?: number;
@@ -143,7 +143,7 @@ export const BODIES: BodyDef[] = [
     discoveries: [
       {
         title: "It spins backwards",
-        text: "Venus rotates in the opposite direction to most planets, and so slowly that one Venus day lasts longer than one Venus year.",
+        text: "Venus rotates in the opposite direction to most planets, and so slowly that one full turn takes 243 Earth days — longer than its 225-day year. Sunrise to sunrise is shorter, about 117 Earth days, because Venus spins backwards while it orbits.",
       },
       {
         title: "Hottest planet in the system",
@@ -359,7 +359,7 @@ export const BODIES: BodyDef[] = [
   {
     id: "vesta",
     name: "Vesta",
-    kind: "dwarf",
+    kind: "protoplanet",
     au: 2.361,
     periodYears: 3.63,
     realOrbitKms: 19.3,
@@ -369,7 +369,7 @@ export const BODIES: BodyDef[] = [
     shape: "vesta",
     landable: true,
     startAngle: 0.4,
-    blurb: "A surviving protoplanet riding in the asteroid belt — NASA's Dawn spacecraft orbited it for a year and mapped it whole, pole to pole.",
+    blurb: "A surviving protoplanet riding in the asteroid belt — NASA's Dawn spacecraft orbited it for a year and mapped nearly all of it; only the far north, lying in polar darkness, escaped its cameras.",
     discoveries: [
       {
         title: "Rheasilvia, the giant basin",
@@ -420,7 +420,7 @@ export const BODIES: BodyDef[] = [
     hazard:
       "Jupiter is a gas giant — there's no solid surface to land on, just deeper and deeper crushing atmosphere. The shuttle scans it from orbit.",
     startAngle: 1.9,
-    blurb: "The king — more massive than every other planet combined, twice over.",
+    blurb: "The king — more massive than every other planet combined, about two and a half times over.",
     discoveries: [
       {
         title: "The Great Red Spot",
@@ -499,7 +499,7 @@ export const BODIES: BodyDef[] = [
     discoveries: [
       {
         title: "Bigger than a planet",
-        text: "At 5,268 km across, Ganymede is the largest moon in the solar system — wider than the planet Mercury, and only a little smaller than Mars.",
+        text: "At 5,268 km across, Ganymede is the largest moon in the solar system — wider than the planet Mercury, and about three-quarters as wide as Mars.",
       },
       {
         title: "Auroras that rock",
@@ -520,7 +520,7 @@ export const BODIES: BodyDef[] = [
     color: 0x8a7d6d,
     landable: true,
     startAngle: 5.6,
-    blurb: "The most cratered world known — an ancient surface that has sat nearly unchanged for four billion years.",
+    blurb: "The most heavily cratered surface known — an ancient face that has sat nearly unchanged for four billion years.",
     discoveries: [
       {
         title: "Valhalla",
@@ -545,7 +545,7 @@ export const BODIES: BodyDef[] = [
     color: 0xe3cf9e,
     landable: false,
     hazard:
-      "Saturn is a gas giant with no solid surface to stand on. The shuttle scans it from orbit — and can hop down to its four moons: Mimas, Enceladus, Titan, and Iapetus.",
+      "Saturn is a gas giant with no solid surface to stand on. The shuttle scans it from orbit — and can hop down to the four Saturn moons in this game: Mimas, Enceladus, Titan, and Iapetus.",
     startAngle: 4.6,
     blurb: "The ringed jewel of the outer system.",
     discoveries: [
@@ -664,7 +664,7 @@ export const BODIES: BodyDef[] = [
       },
       {
         title: "The equatorial ridge",
-        text: "A ridge of mountains runs along Iapetus's equator for some 1,300 km — the whole way round — giving the moon the squeezed, walnut-like shape of a shell with a seam.",
+        text: "A ridge of mountains runs along Iapetus's equator for some 1,300 km — about a third of the way round it — giving the moon the squeezed, walnut-like shape of a shell with a seam.",
       },
     ],
   },
@@ -686,7 +686,7 @@ export const BODIES: BodyDef[] = [
     discoveries: [
       {
         title: "Tipped on its side",
-        text: "Uranus rotates at a tilt of about 98 degrees, probably knocked over by an ancient collision — so it rolls around the Sun on its side, and each pole gets 21 years of sunlight, then 21 of darkness.",
+        text: "Uranus rotates at a tilt of about 98 degrees, probably knocked over by an ancient collision — so it rolls around the Sun on its side, and each pole gets about 42 years of sunlight, then about 42 of darkness.",
       },
       {
         title: "The coldest atmosphere",
@@ -758,14 +758,14 @@ export const BODIES: BodyDef[] = [
     color: 0xcbb59a,
     landable: true,
     // Pluto's real Keplerian elements (standard published values,
-    // NASA/JPL planetary fact sheet): the most eccentric orbit of
-    // any planet or dwarf planet, tilted well out of the plane.
+    // NASA/JPL planetary fact sheet): more eccentric and more tilted
+    // than any of the eight planets' orbits.
     eccentricity: 0.2488,
     inclinationDeg: 17.16,
     lonAscNodeDeg: 110.3,
     argPeriDeg: 113.8,
     startAngle: 3.1,
-    blurb: "The beloved dwarf — a heart-bearing world on the solar system's most stretched, tilted orbit: an ellipse tipped 17° out of the plane that dives inside Neptune's path at its closest.",
+    blurb: "The beloved dwarf — a heart-bearing world on an orbit more stretched and tilted than any of the eight planets': an ellipse tipped 17° out of the plane that dives inside Neptune's path at its closest. One honest note about the map it wears: New Horizons photographed Pluto's northern hemisphere in 2015, but the far south lay in winter darkness and has never been photographed — so the southern cap of this globe is smeared, duplicated data stretched from the edge of what was seen, not real terrain.",
     discoveries: [
       {
         title: "The heart",
@@ -797,7 +797,7 @@ export const BODIES: BodyDef[] = [
     // balance point sits ≈ 1.8 Pluto radii from Pluto's centre.
     barycenterShare: 0.1085,
     startAngle: 0.9,
-    blurb: "Pluto's great companion — half its size, so the two waltz around a point in empty space between them.",
+    blurb: "Pluto's great companion — half its size, so the two waltz around a point in empty space between them. One honest note about the map it wears: New Horizons photographed only Charon's northern hemisphere in 2015 — the south lay in darkness and no spacecraft has ever seen it — so the southern hemisphere in this model duplicates the northern terrain, mirrored down across the equator, rather than showing ground nobody has photographed.",
     discoveries: [
       {
         title: "Mordor Macula",
