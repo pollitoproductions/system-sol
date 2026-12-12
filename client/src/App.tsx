@@ -250,7 +250,7 @@ const CREDIT_GROUPS: {
     items: [
       {
         name: "Triton",
-        text: "Voyager 2 is the only spacecraft ever to visit Triton — a single flyby in 1989 that photographed just one side of Neptune's great moon while its far north lay in winter darkness, where it has never been seen by anyone. Paul Schenk assembled those photographs into the USGS global mosaic: the wrinkled 'cantaloupe terrain', the frosty equator and the pink south polar cap — stained by nitrogen frost and sunlight — are all real. The unseen north in the game's map is filled in from the nearest photographed terrain, the same treatment the USGS's own filled mosaic describes. Triton itself is a captured world from the Kuiper Belt, circling Neptune backwards, with geysers of nitrogen gas erupting through its ice.",
+        text: "Voyager 2 is the only spacecraft ever to visit Triton — a single flyby in 1989 that photographed only the southern hemisphere of Neptune's great moon while its north lay in winter darkness, where no spacecraft has ever seen it. Paul Schenk assembled those photographs into the USGS global mosaic: the wrinkled 'cantaloupe terrain', the frosty equator and the pink south polar cap — stained by nitrogen frost and sunlight — are all real. The northern hemisphere in this model duplicates that southern terrain, mirrored up across the equator, because there are no photographs of the real north to show. Triton itself is a captured world from the Kuiper Belt, circling Neptune backwards, with geysers of nitrogen gas erupting through its ice.",
       },
     ],
   },

@@ -734,7 +734,7 @@ export const BODIES: BodyDef[] = [
     landable: true,
     retrograde: true,
     startAngle: 3.7,
-    blurb: "Neptune's great captured moon — a Kuiper Belt world of pink nitrogen ice and wrinkled cantaloupe terrain, circling its planet backwards. One honest note about the map it wears: Voyager 2 is the only spacecraft ever to visit Triton, and in 1989 it photographed just one side — the far north lay in darkness and has never been seen. So this map, the real Voyager mosaic, fills that unseen north in from the nearest photographed terrain.",
+    blurb: "Neptune's great captured moon — a Kuiper Belt world of pink nitrogen ice and wrinkled cantaloupe terrain, circling its planet backwards. One honest note about the map it wears: Voyager 2 is the only spacecraft ever to visit Triton, and in 1989 it photographed only the southern hemisphere — the north lay in darkness and no spacecraft has ever seen it. So the northern hemisphere in this model duplicates the southern terrain, mirrored up from the real Voyager mosaic, rather than showing ground nobody has photographed.",
     discoveries: [
       {
         title: "The cantaloupe terrain",
