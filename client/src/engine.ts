@@ -48,7 +48,12 @@
 // wherever it sits. The panel keeps + / − step buttons for mouse
 // users. Your shuttle (the real ship model, flattened), the
 // target's blinking ring, and the course line are drawn on the map
-// so you can find yourself and your destination at any zoom.
+// so you can find yourself and your destination at any zoom —
+// once you have actually spawned. The map opens before the first
+// START too (just looking, no flying), and until then there is no
+// ship to draw: the shuttle waits at its Earth berth behind the
+// start card, undrawn on either map, and only the target ring
+// shows (marking a world is not flying to it).
 //
 // The PINCH dolly is the engine's own (pinchMapZoom, applied inside
 // the pointermove handler — the same direct-apply pattern as
@@ -2362,6 +2367,18 @@ export class ExplorerEngine {
   // plus a roll that only orbit capture uses (see stepCapture); free
   // flight eases it back to zero, so steering stays roll-free.
   private ship = new THREE.Group();
+  /** Whether the shuttle exists yet. It is parked at its Earth
+   *  berth from buildScene so the start card's cockpit backdrop
+   *  and the orbit capture are ready, but the player has not
+   *  spawned until START EXPLORING (applyStartOptions) or a
+   *  pre-start WARP TO (warpTo) — and until then nothing draws
+   *  it: not the real model, not the full map's ship mark or
+   *  course line, not the corner mini-map's mark (it asks
+   *  hasSpawned()). Browsing the map before starting used to
+   *  show the mark stuck through Earth's exaggerated map disc,
+   *  a ship that was never launched (the player's Dec 15
+   *  screenshot). */
+  private spawned = false;
   private shipPos = new THREE.Vector3(0, 4, 80);
   private vel = new THREE.Vector3();
   private shipYaw = 0;
@@ -3055,6 +3072,9 @@ export class ExplorerEngine {
     light.position.set(0, 4, -3);
     this.ship.add(light);
     this.ship.scale.setScalar(0.8);
+    // Undrawn until spawned (see the spawned field); the chase
+    // camera and the map path re-assert visibility from there.
+    this.ship.visible = false;
   }
 
   /** The two debris belts, kept deliberately sparse — the player
@@ -3359,6 +3379,13 @@ export class ExplorerEngine {
     return this.shipPos.clone();
   }
 
+  /** Whether the shuttle has spawned yet (START EXPLORING or a
+   *  pre-start WARP TO). The corner mini-map asks before drawing
+   *  its ship mark and course line, matching the full map. */
+  hasSpawned(): boolean {
+    return this.spawned;
+  }
+
   /** World-space velocity (units/s) — the mini-map's caret points
    *  along it, so the arrow shows the direction of travel. */
   shipVelocity(): THREE.Vector3 {
@@ -3625,7 +3652,7 @@ export class ExplorerEngine {
       );
       return;
     }
-    this.ship.visible = true;
+    this.ship.visible = this.spawned;
     this.camPos
       .copy(this.shipPos)
       .addScaledVector(camFwd, -CAM_BACK)
@@ -4427,7 +4454,7 @@ export class ExplorerEngine {
   setViewMode(mode: ViewMode) {
     if (this.viewMode === mode) return;
     this.viewMode = mode;
-    if (mode === "third") this.ship.visible = true;
+    if (mode === "third") this.ship.visible = this.spawned;
     this.events.onViewModeChange(mode);
   }
 
@@ -4466,6 +4493,9 @@ export class ExplorerEngine {
   applyStartOptions(viewMode: ViewMode, startLocation: StartLocation) {
     const earth = this.nodes.get("earth");
     if (!earth || this.mode !== "flight") return;
+    // START EXPLORING is the spawn: from here the shuttle is
+    // drawn everywhere it belongs (flight, both maps).
+    this.spawned = true;
     if (startLocation === "orbit") {
       this.capture = null;
       const p = earth.group.position;
@@ -4633,6 +4663,10 @@ export class ExplorerEngine {
   warpTo(id: string) {
     const node = this.nodes.get(id);
     if (!node) return;
+    // A pre-start WARP TO starts the flight at the destination
+    // (App's doWarp), so it spawns the shuttle just as START
+    // EXPLORING does.
+    this.spawned = true;
     if (this.surface) {
       this.surface.dispose();
       this.surface = null;
@@ -4763,8 +4797,9 @@ export class ExplorerEngine {
     // threw the shuttle out of its orbit). The capture keeps
     // flying the ship while the map is open (see the map branch
     // in step()), so closing the map finds the orbit exactly as
-    // it was left.
-    this.ship.visible = true;
+    // it was left. Before the first spawn there is no ship to
+    // show at all — the pre-start map is just the chart.
+    this.ship.visible = this.spawned;
     this.mode = "map";
     for (const line of this.orbitLines) {
       (line.material as THREE.LineBasicMaterial).opacity = 0.65;
@@ -5097,15 +5132,18 @@ export class ExplorerEngine {
       // mark stays findable while the world shows through it.
       this.mapTargetRingMat.opacity = performance.now() % 1000 < 620 ? 0.5 : 0.08;
       this.mapTargetRing.visible = true;
+      // The ring alone shows before the spawn — marking a world
+      // from the pre-start map is allowed, but the course line
+      // runs FROM the ship, and there is no ship yet.
       this.mapCoursePos.setXYZ(0, this.shipPos.x, this.shipPos.y, this.shipPos.z);
       this.mapCoursePos.setXYZ(1, tp.x, tp.y, tp.z);
       this.mapCoursePos.needsUpdate = true;
-      this.mapCourseLine.visible = true;
+      this.mapCourseLine.visible = this.spawned;
     } else {
       this.mapTargetRing.visible = false;
       this.mapCourseLine.visible = false;
     }
-    if (inMap) {
+    if (inMap && this.spawned) {
       this.mapShipMark.position.copy(this.shipPos);
       // Point along the direction of travel; below ~0.5 km/s the
       // heading is noise, so fall back to the nose — the same rule

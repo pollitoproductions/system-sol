@@ -204,6 +204,12 @@ export function MiniMap({
     const shipGlyph = buildShipMapMark();
     shipGlyph.scale.setScalar(712000);
     shipMark.add(shipGlyph);
+    // No ship until the player spawns (START EXPLORING or a
+    // pre-start warp): this corner map sits on the start screen,
+    // and the frame loop only switches the mark on once the
+    // engine says the shuttle exists — the same rule the full
+    // map follows.
+    shipMark.visible = false;
     scene.add(shipMark);
     let caretYaw = 0; // kept while nearly stopped, so the arrow holds its heading
     const targetRingMat = new THREE.MeshBasicMaterial({
@@ -284,6 +290,8 @@ export function MiniMap({
             edge = sep + mr;
           }
         }
+        const spawned = engine.hasSpawned();
+        shipMark.visible = spawned;
         const sp = engine.shipPosition();
         shipMark.position.copy(sp);
         // Point the ship along the horizontal direction of travel.
@@ -316,7 +324,9 @@ export function MiniMap({
             coursePos.setXYZ(0, sp.x, sp.y, sp.z);
             coursePos.setXYZ(1, tp.x, tp.y, tp.z);
             coursePos.needsUpdate = true;
-            courseLine.visible = true;
+            // The ring marks the world even before the spawn;
+            // the line runs from the ship, so it waits for one.
+            courseLine.visible = spawned;
           }
         } else {
           targetRing.visible = false;
