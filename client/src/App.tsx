@@ -1689,7 +1689,7 @@ export function App() {
               <span className="mt-0.5 block text-[10px] font-normal tracking-wider text-[#8fa3bf]">OR TAP THE CORNER MAP — NO FLYING, JUST LOOK & MARK A WORLD</span>
             </button>
             <p className="mt-2 font-mono text-[10px] tracking-widest text-[#8fa3bf]">
-              © 2026 Brant Fuller
+              © 2026–2027 Brant Fuller
             </p>
           </div>
           </div>
